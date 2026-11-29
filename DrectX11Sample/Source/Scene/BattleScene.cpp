@@ -548,24 +548,37 @@ void BattleScene::RunActiveRound()
 		PlayerFacingSystem::Update(world);
 	}
 
+	// 入力履歴を更新する
 	InputHistorySystem::Update(world);
+	// コマンドが成立したかを判別する
 	CommandInputSystem::Update(world);
 
 	// ヒットストップ中は対戦オブジェクトの状態・移動・判定・モーションだけを止める。
 	// 入力履歴、タイマー、HUD、Debug 表示は止めず、硬直明けの先行入力や演出確認を保つ。
 	if (!hitStopActive)
 	{
+		// 今フレームのプレイヤーの状態を決定
 		StateUpdateSystem::Update(world);
+		// 決定した状態に基づき、行動ごとの処理を行う
 		PlayerControlSystem::Update(world);
+		// Velocity を Transform に反映する
 		MovementSystem::Update(world);
+		// カメラ位置を更新する
 		BattleCameraSystem::Update(world);
+		// 地面、壁、プレイヤー同士のめり込みを修正する
 		EmbedResolveSystem::Update(world);
+		// プレイヤーの状態を元に、今フレーム攻撃を受けるかを記録する
 		PlayerInvincibilitySystem::Update(world);
+		// 当たり判定を検証し、ヒット結果を作成する
 		HitCollisionSystem::Update(world);
+		// ヒット結果を元に、ダメージやスタン値に反映する
 		HitResolveSystem::Update(world);
+		// 攻撃を食らった場合、吹っ飛び用の値をVelocityに記録する
 		HitReactionSystem::Update(world);
 		PlayerInvincibilitySystem::Update(world);
+		// モーションを更新する
 		MotionSystem::Update(world);
+		// Transformコンポーネントの値を元に、画面に反映する
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 	}
 

@@ -23,6 +23,7 @@ namespace
 	constexpr const char* CommonIdleMotionDataId = "Common/Idle";
 	constexpr const char* CommonDownMotionDataId = "Common/Down";
 	constexpr const char* CommonAirToDownMotionDataId = "Common/AirToDown";
+	constexpr bool EnableMotionTransitionBlend = true;
 	constexpr int DefaultCommonBlendFrames = 3;
 	constexpr int NoMotionBlendFrames = 0;
 
@@ -338,20 +339,18 @@ const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 }
 
 /// <summary>
-/// モーション遷移時に何フレームかけて前フレーム姿勢から遷移先姿勢へ混ぜるかを取得する。
+/// モーション遷移時のブレンドフレーム数を取得する。全体設定が無効なら即時に切り替える。
 /// </summary>
 /// <param name="previousActionState">遷移前の PlayerActionState。</param>
 /// <param name="nextActionState">遷移後の PlayerActionState。</param>
 /// <returns>ブレンドするフレーム数。0 の場合は即時切り替え。</returns>
 int MotionSystem::GetMotionBlendFrames(PlayerActionState previousActionState, PlayerActionState nextActionState)
 {
-	if (previousActionState == nextActionState)
+	if (!EnableMotionTransitionBlend || previousActionState == nextActionState)
 	{
 		return NoMotionBlendFrames;
 	}
 
-	// 現段階ではゲームの手触りを優先し、攻撃・ジャンプ・被弾・ガードを含む全モーションをブレンド対象にする。
-	// 視認性を優先したい状態が出た場合は、ShouldBlendIntoActionState で対象 State だけ false にする。
 	return ShouldBlendIntoActionState(nextActionState) ? DefaultCommonBlendFrames : NoMotionBlendFrames;
 }
 
@@ -595,16 +594,19 @@ void MotionSystem::BlendBonePoses(
 		return;
 	}
 
+	// ブレンドの進行率を0～1でクランプ
 	const float blendRate = std::clamp(
-		static_cast<float>(blendFrame + 1) / static_cast<float>(blendDurationFrames),
-		0.0f,
-		1.0f);
+		static_cast<float>(blendFrame + 1) / static_cast<float>(blendDurationFrames), 0.0f, 1.0f);
 
+	// 全てのボーン分計算
 	for (size_t boneIndex = 0; boneIndex < targetPose.bonePoses.size(); ++boneIndex)
 	{
+		// 遷移先の姿勢
 		BonePose& target = targetPose.bonePoses[boneIndex];
+		// 遷移前の姿勢
 		const BonePose& from = blendFromBonePoses[boneIndex];
 
+		// 位置は線形、回転はスラープで補完
 		target.localPosition = Vector3::Lerp(from.localPosition, target.localPosition, blendRate);
 		target.localRotation = Quaternion::Slerp(from.localRotation, target.localRotation, blendRate);
 		target.localRotation.Normalize();
