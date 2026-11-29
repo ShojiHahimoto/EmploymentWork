@@ -32,14 +32,14 @@ struct CharacterParameterData
 	float forwardWalkSpeed = 0.14f;
 	float backwardWalkSpeed = 0.12f;
 	float jumpInitialVelocity = 1.02f;
-	float frontJumpHorizontalVelocity = 0.15f;
-	float backJumpHorizontalVelocity = -0.13f;
+	float frontJumpHorizontalVelocity = 0.23f;
+	float backJumpHorizontalVelocity = -0.20f;
 	float riseGravityPerFrame = -0.045f;
 	float fallGravityPerFrame = -0.040f;
 	int maxHp = 10000;
 	DirectX::SimpleMath::Vector3 modelScale = DirectX::SimpleMath::Vector3(0.05f, 0.05f, 0.05f);
-	CharacterBoxParameterData pushBox = { DirectX::SimpleMath::Vector2(-0.0f, 4.5f), DirectX::SimpleMath::Vector2(4.0f, 9.5f) };
-	CharacterBoxParameterData hurtBox = { DirectX::SimpleMath::Vector2(-0.0f, 4.5f), DirectX::SimpleMath::Vector2(3.5f, 9.0f) };
+	CharacterBoxParameterData pushBox = { DirectX::SimpleMath::Vector2(0.5f, 4.5f), DirectX::SimpleMath::Vector2(3.5f, 9.5f) };
+	CharacterBoxParameterData hurtBox = { DirectX::SimpleMath::Vector2(0.5f, 4.5f), DirectX::SimpleMath::Vector2(3.5f, 9.5f) };
 };
 
 /// <summary>

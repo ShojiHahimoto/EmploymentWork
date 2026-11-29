@@ -17,7 +17,7 @@ using namespace DirectX::SimpleMath;
 namespace
 {
 	constexpr float BaseCameraY = 8.0f;
-	constexpr float BaseCameraZ = -20.0f;
+	constexpr float BaseCameraZ = -15.0f;
 	constexpr float JumpLiftRate = 0.22f;
 	constexpr float MaxJumpLift = 2.0f;
 	constexpr float VerticalFollowRate = 0.10f;

@@ -5,8 +5,8 @@
     "forwardWalkSpeed": 0.140,
     "backwardWalkSpeed": 0.120,
     "jumpInitialVelocity": 1.020,
-    "frontJumpHorizontalVelocity": 0.150,
-    "backJumpHorizontalVelocity": -0.130,
+    "frontJumpHorizontalVelocity": 0.230,
+    "backJumpHorizontalVelocity": -0.200,
     "riseGravityPerFrame": -0.045,
     "fallGravityPerFrame": -0.040,
     "maxHp": 10000,
@@ -17,22 +17,22 @@
     },
     "pushBox": {
       "offset": {
-        "x": 0.000,
+        "x": 0.500,
         "y": 4.500
       },
       "size": {
-        "x": 4.000,
+        "x": 3.500,
         "y": 9.500
       }
     },
     "hurtBox": {
       "offset": {
-        "x": 0.000,
+        "x": 0.500,
         "y": 4.500
       },
       "size": {
         "x": 3.500,
-        "y": 9.000
+        "y": 9.500
       }
     }
   }

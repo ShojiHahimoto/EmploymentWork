@@ -21,10 +21,10 @@ public:
 	static void Update(World& world, int screenWidth, int screenHeight, bool holdDamage = true);
 
 	static constexpr std::array TexturePaths{
-		"assets/texture/UI/Parts/Battle/HP_Frame.png",
-		"assets/texture/UI/Parts/Battle/HP_Player1.png",
-		"assets/texture/UI/Parts/Battle/HP_Player2.png",
-		"assets/texture/UI/Parts/Battle/HP_Damage.png",
+		"assets/texture/UI/Parts/Battle/HPBar_Frame.png",
+		"assets/texture/UI/Parts/Battle/HPBar_Red.png",
+		"assets/texture/UI/Parts/Battle/HPBar_Blue.png",
+		"assets/texture/UI/Parts/Battle/HPBar_Yellow.png",
 		"assets/texture/UI/Parts/Battle/PlayerPlate_P1.png",
 		"assets/texture/UI/Parts/Battle/Icon_Player1.png",
 		"assets/texture/UI/Parts/Battle/Icon_Player2.png",

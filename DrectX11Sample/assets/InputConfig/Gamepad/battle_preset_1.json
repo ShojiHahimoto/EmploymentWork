@@ -1,0 +1,16 @@
+﻿{
+  "version": 1,
+  "configId": "battle_preset_1",
+  "configName": "カスタム1",
+  "deviceType": "Gamepad",
+  "bindings": {
+    "moveUp": "DPadUp",
+    "moveDown": "DPadDown",
+    "moveLeft": "DPadLeft",
+    "moveRight": "DPadRight",
+    "attackA": "A",
+    "attackB": "B",
+    "attackX": "X",
+    "attackY": "Y"
+  }
+}

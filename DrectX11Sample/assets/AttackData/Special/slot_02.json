@@ -34,5 +34,13 @@
       }
     }
   ],
-  "movementKeys": []
+  "movementKeys": [
+    {
+      "frame": 14,
+      "offset": {
+        "x": 0.000,
+        "y": 2.809
+      }
+    }
+  ]
 }
