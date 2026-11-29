@@ -39,7 +39,7 @@ RECT CustomizeEditorUI::PreviewToolbar(int width, int height) const
 
 	const RECT region = PreviewRegion(width, height);
 
-	return {region.left + 4, region.top + 4, std::min(region.right, region.left + 392), region.top + 38};
+	return {region.left + 4, region.top + 4, std::min(region.right, region.left + 498), region.top + 38};
 }
 
 /// <summary>モーション画面固有の操作とプリセットダイアログを登録する。</summary>

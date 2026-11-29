@@ -377,6 +377,7 @@ void CustomizeAttackFlowController::RenderAttackPreview(Renderer &renderer, cons
 
 	previewController.editorInputBlocked = false; // プリセットはパネル内展開なのでプレビュー全体を遮断しない。
 	previewController.showJointMarkers = editorUI.AreMarkersVisible();
+	previewController.showGhost = editorUI.IsGhostVisible();
 	previewController.selectedMarkerParts = motionEditor.GetSelectedBodyParts();
 
 	const bool rotationGizmoEnabled = mode == CustomizeMode::MotionEditor && region != nullptr &&

@@ -89,6 +89,13 @@ bool CustomizeEditorUI::AreMarkersVisible() const
 	return showMarkers;
 }
 
+/// <summary>基準姿勢のゴーストを表示するか取得する。</summary>
+/// <returns>ゴースト表示が有効ならtrue。</returns>
+bool CustomizeEditorUI::IsGhostVisible() const
+{
+	return showGhost;
+}
+
 /// <summary>当フレームに実際に描画したツールバー部品の範囲を取得する。</summary>
 /// <returns>非表示の行や部品間の空白を含まない除外範囲。</returns>
 const std::vector<RECT> &CustomizeEditorUI::PreviewToolbarExclusions() const
@@ -521,8 +528,10 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 						   movementSelected || preview.translationGizmoEnabled, 16);
 		root.AddCheckbox("selection/multiple", {x + 170, y + 4, x + 274, toolbar.bottom - 4}, "複数選択",
 						 multipleSelectionEnabled, true, 16);
-		root.AddCheckbox("preview/markers", {x + 280, y + 4, toolbar.right - 4, toolbar.bottom - 4}, "マーカー",
+		root.AddCheckbox("preview/markers", {x + 280, y + 4, x + 382, toolbar.bottom - 4}, "マーカー",
 						 showMarkers, true, 16);
+		root.AddCheckbox("preview/ghost", {x + 388, y + 4, toolbar.right - 4, toolbar.bottom - 4}, "ゴースト",
+						 showGhost, true, 16);
 
 		if (multipleSelectionEnabled)
 		{

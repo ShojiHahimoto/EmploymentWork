@@ -40,6 +40,7 @@ class CustomizePreviewController
 	bool IsOverEditorToolbar(POINT point) const;
 	bool editorInputBlocked = false;
 	bool showJointMarkers = true; // 非表示中は関節のヒットテストも行わない。Gizmoは維持する。
+	bool showGhost = true;
 	std::array<bool, MotionBodyPartCount>
 		selectedMarkerParts{}; // 複数選択の表示。Gizmoはアクティブ部位だけを操作する。
 	int previousGizmoFrame = -100000;

@@ -32,6 +32,7 @@ class CustomizeEditorUI
 	bool IsMovementSelected() const;
 
 	bool AreMarkersVisible() const;
+	bool IsGhostVisible() const;
 	RECT PreviewToolbar(int width, int height) const;
 
 	const std::vector<RECT> &PreviewToolbarExclusions() const;
@@ -56,6 +57,7 @@ class CustomizeEditorUI
 	bool movementSelected = false;
 	bool multipleSelectionEnabled = false;
 	bool showMarkers = true; // 画面を行き来しても表示設定を維持する。
+	bool showGhost = true;
 	bool motionScreenActive = false;
 	bool pastePanelOpen = false;
 	bool mirrorPanelOpen = false;

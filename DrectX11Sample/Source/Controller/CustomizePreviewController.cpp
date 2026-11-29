@@ -500,7 +500,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 		const auto *idleMotion = MotionDataManager::GetMotionData(baseMotionId);
 
-		if (idleMotion)
+		if (showGhost && idleMotion)
 		{
 			MotionPose::ApplyMotionData(ghostSkeletonPose, *idleMotion, 0, *previewModel);
 			MotionPose::UpdateSkinningMatrices(ghostSkeletonPose, *previewModel);
