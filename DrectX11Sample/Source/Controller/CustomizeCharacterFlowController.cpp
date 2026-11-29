@@ -269,8 +269,6 @@ void CustomizeCharacterFlowController::BuildUI()
 {
 	auto frame = GameUI::UIInputSystem::GetFrame();
 	GameUI::UIInputSystem::AddKeyboardSubmit(frame, root.WantsTextInput());
-	frame.cancelPressed |= frame.rightPointerPressed && !frame.focusLost &&
-		!previewRegion.Contains(frame.rightPressPosition);
 	root.BeginFrame({0, 0, width, height}, frame);
 	const int titleRight = width * 36 / 100;
 	const float titleSize = std::clamp(static_cast<float>(titleRight - 146) / 10.0f, 15.0f, 34.0f);
@@ -430,7 +428,6 @@ void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText
 	bool cancel = root.WasActivated("back");
 	if (!wasEditingText && !input.composing && !input.focusLost)
 	{
-		cancel |= input.rightPointerPressed && !previewRegion.Contains(input.rightPressPosition);
 		for (int player = 0; player < Input::MaxPlayers; ++player)
 		{
 			cancel |= Input::InputSystem::GetActionState(player, Input::InputActionId::Cancel).trigger;
