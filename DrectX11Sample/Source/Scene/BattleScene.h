@@ -35,7 +35,8 @@ private:
 	int introFrame = 0;
 	bool rematchFadeIn = false;
 	int endingFrame = 0;
-	int fadeFrame = -1;
+	bool roundFadeOut = false;
+	bool roundFadeIn = false;
 	bool postStopMotionStarted = false;
 	bool victoryMotionStarted = false;
 	const char* roundBanner = nullptr;

@@ -60,6 +60,7 @@
     <ClCompile Include="Source\Scene\CustomizeCharacterScene.cpp" />
     <ClCompile Include="Source\Scene\ResultScene.cpp" />
     <ClCompile Include="Source\Manager\SceneManager.cpp" />
+    <ClCompile Include="Source\Manager\FadeManager.cpp" />
     <ClCompile Include="Source\Manager\LoadWorker.cpp" />
     <ClCompile Include="Source\Manager\SaveWorker.cpp" />
     <ClCompile Include="Source\Scene\Scene.cpp" />
@@ -174,6 +175,7 @@
     <ClInclude Include="Source\Scene\ResultScene.h" />
     <ClInclude Include="Source\Scene\Scene.h" />
     <ClInclude Include="Source\Manager\SceneManager.h" />
+    <ClInclude Include="Source\Manager\FadeManager.h" />
     <ClInclude Include="Source\Manager\LoadWorker.h" />
     <ClInclude Include="Source\Manager\SaveWorker.h" />
     <ClInclude Include="Source\Scene\Scene.h" />

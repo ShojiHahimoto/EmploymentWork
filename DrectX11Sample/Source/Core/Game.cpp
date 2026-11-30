@@ -1,5 +1,6 @@
 ﻿#include "Core/Game.h"
 #include "Manager/SceneManager.h"
+#include "Manager/FadeManager.h"
 #include "Scene/TitleScene.h"
 #include "Scene/BattleScene.h"
 #include "Input/InputSystem.h"
@@ -69,6 +70,11 @@ void Game::Draw()
 	if (!SceneManager::GetInstance().IsLoading())
 	{
 		DebugImGuiSystem::DrawSoundDebugWindow();
+	}
+	if (!SceneManager::GetInstance().IsShowingLoadingScreen())
+	{
+		FadeManager::GetInstance().Draw(
+			static_cast<int>(Application::GetWidth()), static_cast<int>(Application::GetHeight()));
 	}
 	DebugImGuiSystem::Render();
 	renderer.DrawEnd();

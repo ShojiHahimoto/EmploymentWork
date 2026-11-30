@@ -1,0 +1,16 @@
+﻿{
+  "version": 1,
+  "configId": "battle_preset_1",
+  "configName": "カスタム1",
+  "deviceType": "Keyboard",
+  "bindings": {
+    "moveUp": "W",
+    "moveDown": "S",
+    "moveLeft": "A",
+    "moveRight": "D",
+    "attackA": "H",
+    "attackB": "J",
+    "attackX": "Y",
+    "attackY": "U"
+  }
+}

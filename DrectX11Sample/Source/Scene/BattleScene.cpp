@@ -16,6 +16,7 @@
 #include "Scene/BattleSetupScene.h"
 #include "Scene/TitleScene.h"
 #include "Manager/SceneManager.h"
+#include "Manager/FadeManager.h"
 #include "System/BattleCameraSystem.h"
 #include "System/BattleHUDSystem.h"
 #include "System/BattleResultSystem.h"
@@ -254,14 +255,18 @@ void BattleScene::BuildRoundWorld()
 
 	introFrame = 0;
 	endingFrame = 0;
-	fadeFrame = -1;
+	roundFadeOut = false;
 	postStopMotionStarted = false;
 	victoryMotionStarted = false;
 	roundBanner = nullptr;
 	//ラウンド演出による遅延を計算
-	const int fadeIn = (round.number > 1 || rematchFadeIn) ? roundTiming.fadeInFrames : 0;
+	roundFadeIn = round.number > 1 || rematchFadeIn;
+	if (roundFadeIn)
+	{
+		FadeManager::GetInstance().Start(1, 0, roundTiming.fadeInFrames);
+	}
 	BattleResultSystem::BeginRound(world, round,
-		fadeIn + roundTiming.roundIntroDelayFrames + roundTiming.roundDisplayFrames +
+		roundTiming.roundIntroDelayFrames + roundTiming.roundDisplayFrames +
 		roundTiming.roundToFightFrames + roundTiming.fightDisplayFrames + roundTiming.fightToControlFrames);
 	RunInitialWorldSetup();
 }
@@ -299,7 +304,7 @@ void BattleScene::Update()
 		RunRoundEnding();
 	}
 	//待機時間が発生している場合待機時間の処理を進める
-	else if (round.waitFrames > 0)
+	else if (roundFadeIn || round.waitFrames > 0)
 	{
 		RunRoundIntro();
 	}
@@ -313,10 +318,33 @@ void BattleScene::Update()
 /// <summary>ラウンド開始時の演出。開幕表示と待機モーションを進め、最後の待ち時間まで対戦操作を止める。</summary>
 void BattleScene::RunRoundIntro()
 {
-	//演出時間を計算
+	//フェードイン中は演出の時間を進めないために分岐
+	if (roundFadeIn)
+	{
+		//フェードイン中もモーションは動かす
+		if (!FadeManager::GetInstance().IsFinished())
+		{
+			MotionSystem::Update(world);
+			return;
+		}
+
+		roundFadeIn = false;
+		//再戦時はBGMをかけ直す
+		if (rematchFadeIn)
+		{
+			SoundManager::GetInstance().PlayBGM(SoundIds::BattleBgm01);
+			rematchFadeIn = false;
+		}
+
+		if (round.waitFrames <= 0)
+		{
+			return;
+		}
+	}
+
+	//演出時間を計算する
 	const auto& timing = roundTiming;
-	const int fadeIn = (round.number > 1 || rematchFadeIn) ? timing.fadeInFrames : 0;
-	const int roundStart = fadeIn + timing.roundIntroDelayFrames;
+	const int roundStart = timing.roundIntroDelayFrames;
 	const int fightStart = roundStart + timing.roundDisplayFrames + timing.roundToFightFrames;
 	//ラウンド開始時のバナーを選択する
 	roundBanner = nullptr;
@@ -332,11 +360,6 @@ void BattleScene::RunRoundIntro()
 	//演出による操作停止中もモーションは更新する
 	MotionSystem::Update(world);
 	++introFrame;
-	if (rematchFadeIn && introFrame >= fadeIn)
-	{
-		SoundManager::GetInstance().PlayBGM(SoundIds::BattleBgm01);
-		rematchFadeIn = false;
-	}
 	//待機時間計測を進める
 	BattleResultSystem::AdvanceWait(world, round);
 }
@@ -371,7 +394,7 @@ void BattleScene::RunRoundEnding()
 
 	//バナーを選択する
 	roundBanner = nullptr;
-	if (fadeFrame < 0 && endingFrame >= timing.roundEndDisplayDelayFrames && endingFrame < displayEnd)
+	if (!roundFadeOut && endingFrame >= timing.roundEndDisplayDelayFrames && endingFrame < displayEnd)
 	{
 		roundBanner = RoundBanners[timeOver ? 6 : (doubleKO ? 5 : 4)];
 	}
@@ -407,7 +430,7 @@ void BattleScene::RunRoundEnding()
 		postStopMotionStarted = true;
 	}
 
-	if (fadeFrame < 0 && endingFrame >= victoryStart)
+	if (!roundFadeOut && endingFrame >= victoryStart)
 	{
 		visibleRoundPoints = round.points;
 		const int victoryFrame = endingFrame - victoryStart;
@@ -446,7 +469,8 @@ void BattleScene::RunRoundEnding()
 		if (skip || victoryFrame >= framesBeforeFade)
 		{
 			roundBanner = nullptr;
-			fadeFrame = 0;
+			roundFadeOut = true;
+			FadeManager::GetInstance().Start(0, matchFinished ? ResultBackdropOpacity : 1.0f, timing.fadeOutFrames);
 		}
 	}
 
@@ -472,15 +496,16 @@ void BattleScene::RunRoundEnding()
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 	}
 
-	if (fadeFrame >= 0)
+	if (roundFadeOut)
 	{
-		if (fadeFrame >= timing.fadeOutFrames)
+		if (FadeManager::GetInstance().IsFinished())
 		{
 			if (match != BattleResult::None)
 			{
 				resultMenu.active = true;
 				Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
-				fadeFrame = -1;
+				roundFadeOut = false;
+				FadeManager::GetInstance().Start(0, 0, 0);
 				roundBanner = RoundBanners[match == BattleResult::Draw ? 9 : (match == BattleResult::Player1Win ? 7 : 8)];
 			}
 			else
@@ -491,8 +516,6 @@ void BattleScene::RunRoundEnding()
 
 			return;
 		}
-
-		++fadeFrame;
 	}
 
 	++endingFrame;
@@ -514,25 +537,6 @@ void BattleScene::DrawRoundPresentation()
 		const int y = static_cast<int>(height * 0.31f);
 		Renderer::DrawTextureRegion(texture, {x, y, x + w, y + h}, {0, 0, textureWidth, textureHeight},
 			Color(1, 1, 1, 1));
-	}
-
-	float alpha = 0.0f;
-	if (fadeFrame >= 0 && !resultMenu.active)
-	{
-		alpha = static_cast<float>(fadeFrame) / std::max(1, roundTiming.fadeOutFrames);
-		if (BattleResultSystem::GetMatchResult(round) != BattleResult::None)
-		{
-			alpha *= ResultBackdropOpacity;
-		}
-	}
-	else if ((round.number > 1 || rematchFadeIn) && introFrame < roundTiming.fadeInFrames)
-	{
-		alpha = 1.0f - static_cast<float>(introFrame) / roundTiming.fadeInFrames;
-	}
-
-	if (alpha > 0.0f)
-	{
-		Renderer::DrawScreenRect({0, 0, width, height}, Color(0, 0, 0, alpha));
 	}
 }
 
@@ -659,11 +663,6 @@ void BattleScene::Draw(Renderer& renderer)
 	if (resultMenu.active)
 	{
 		BattleHUDSystem::DrawResultMenu(renderer, width, height, setupData, resultMenu);
-		if (resultMenu.choice == BattleResultChoice::Rematch)
-		{
-			const float opacity = static_cast<float>(fadeFrame) / std::max(1, roundTiming.fadeOutFrames);
-			Renderer::DrawScreenRect({0, 0, width, height}, Color(0, 0, 0, opacity));
-		}
 	}
 
 	DebugImGuiSystem::DrawSpawnWindow(world);
@@ -848,7 +847,7 @@ void BattleScene::RunResultMenu()
 	{
 	case BattleResultChoice::Rematch:
 		SoundManager::GetInstance().StopBGM();
-		fadeFrame = 0;
+		FadeManager::GetInstance().Start(0, 1, roundTiming.fadeOutFrames);
 		break;
 	case BattleResultChoice::CharacterSelect:
 		SceneManager::GetInstance().RequestChangeScene(std::make_unique<BattleSetupScene>(width, height, setupData));
@@ -864,9 +863,8 @@ void BattleScene::RunResultMenu()
 /// <summary>再戦の暗転が完了したら対戦を初期化し、暗転明けまで対戦BGMを待たせる。</summary>
 void BattleScene::RunRematchFadeOut()
 {
-	if (fadeFrame < roundTiming.fadeOutFrames)
+	if (!FadeManager::GetInstance().IsFinished())
 	{
-		++fadeFrame;
 		return;
 	}
 
@@ -874,12 +872,8 @@ void BattleScene::RunRematchFadeOut()
 	round = {};
 	visibleRoundPoints = {};
 	resultMenu = {};
-	rematchFadeIn = roundTiming.fadeInFrames > 0;
+	rematchFadeIn = true;
 	BuildRoundWorld();
-	if (!rematchFadeIn)
-	{
-		SoundManager::GetInstance().PlayBGM(SoundIds::BattleBgm01);
-	}
 }
 
 #if defined(_DEBUG)

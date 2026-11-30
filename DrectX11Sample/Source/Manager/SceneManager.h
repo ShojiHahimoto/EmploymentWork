@@ -27,6 +27,7 @@ public:
 	void OnResize(int width, int height);
 	void Shutdown();
 	bool IsLoading() const;
+	bool IsShowingLoadingScreen() const;
 
 private:
 	SceneManager() = default;
@@ -58,10 +59,17 @@ private:
 	LoadWorker *loadWorker = nullptr;
 	SaveWorker *saveWorker = nullptr;
 	std::future<std::optional<PreparedAssets>> preparedAssets;
-	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> loadingTexture;
+	enum class Transition { None, FadeOut, Loading, FadeIn };
+	Transition transition = Transition::None;
+	int loadingFrame = 0;
+
+	void BeginLoading();
+	void BeginFadeIn();
+	void DrawLoadingScreen(Renderer& renderer) const;
 	int width = 0;
 	int height = 0;
 	bool loadingDrawn = false;
+	bool loadingStarted = false;
 
 	static std::optional<PreparedAssets> PrepareAssets(const SceneLoadRequest &request);
 	bool PublishAssets(PreparedAssets &&assets);
