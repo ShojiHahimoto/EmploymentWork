@@ -7,9 +7,9 @@
   "attackHeight": "Mid",
   "motionDataId": "Attack/Ground/slot_05",
   "hitSoundId": "",
-  "damage": 500,
+  "damage": 300,
   "hitstunFrames": 21,
-  "guardstunFrames": 14,
+  "guardstunFrames": 13,
   "hitReactionType": "Normal",
   "frame": {
     "startup": 10,

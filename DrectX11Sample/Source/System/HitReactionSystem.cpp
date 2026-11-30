@@ -61,7 +61,7 @@ namespace
 			setting.airVelocity = Vector3(0.14f, 0.56f, 0.0f);
 			break;
 		case HitReactionType::HardBurst:
-			setting.airVelocity = Vector3(0.28f, 0.32f, 0.0f);
+			setting.airVelocity = Vector3(0.28f, 0.48f, 0.0f);
 			break;
 		case HitReactionType::Normal:
 		case HitReactionType::Unknown:
@@ -79,7 +79,7 @@ namespace
 	/// <returns>空中追撃用の X/Y 速度。</returns>
 	Vector3 GetAirFollowupVelocity()
 	{
-		return Vector3(0.08f, 0.26f, 0.0f);
+		return Vector3(0.12f, 0.48f, 0.0f);
 	}
 
 	/// <summary>
