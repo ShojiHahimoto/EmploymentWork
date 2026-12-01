@@ -11,6 +11,7 @@
     "attackA": "H",
     "attackB": "J",
     "attackX": "Y",
-    "attackY": "U"
+    "attackY": "U",
+    "throwButton": "O"
   }
 }

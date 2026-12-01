@@ -99,6 +99,7 @@ InputHistoryFrame InputHistorySystem::BuildHistoryFrame(
 	frame.attackB = CopyButtonState(inputState.actions[static_cast<size_t>(Input::InputActionId::AttackB)]);
 	frame.attackX = CopyButtonState(inputState.actions[static_cast<size_t>(Input::InputActionId::AttackX)]);
 	frame.attackY = CopyButtonState(inputState.actions[static_cast<size_t>(Input::InputActionId::AttackY)]);
+	frame.throwButton = CopyButtonState(inputState.actions[static_cast<size_t>(Input::InputActionId::Throw)]);
 	frame.attackTriggerMask = BuildAttackMask(frame.attackA, frame.attackB, frame.attackX, frame.attackY, &InputButtonHistoryState::trigger);
 	frame.attackPressMask = BuildAttackMask(frame.attackA, frame.attackB, frame.attackX, frame.attackY, &InputButtonHistoryState::press);
 	frame.attackReleaseMask = BuildAttackMask(frame.attackA, frame.attackB, frame.attackX, frame.attackY, &InputButtonHistoryState::release);

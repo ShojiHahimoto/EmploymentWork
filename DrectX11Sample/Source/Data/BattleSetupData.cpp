@@ -227,6 +227,7 @@ namespace BattleSetup
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackB, config.attackB);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackX, config.attackX);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackY, config.attackY);
+				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Throw, config.throwButton);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Pause, Input::KeyboardKey::Escape);
 				continue;
 			}
@@ -239,6 +240,7 @@ namespace BattleSetup
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::AttackB, config.attackB);
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::AttackX, config.attackX);
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::AttackY, config.attackY);
+			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::Throw, config.throwButton);
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::Pause, Input::GamepadButton::Start);
 		}
 

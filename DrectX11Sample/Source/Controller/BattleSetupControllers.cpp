@@ -951,7 +951,7 @@ namespace
 	void ExchangeBinding(Config& config, BattleSetupCaptureTarget target, Value value)
 	{
 		constexpr Value Config::* members[] = {&Config::moveLeft, &Config::moveRight, &Config::moveDown,
-			&Config::moveUp, &Config::attackA, &Config::attackB, &Config::attackX, &Config::attackY};
+			&Config::moveUp, &Config::attackA, &Config::attackB, &Config::attackX, &Config::attackY, &Config::throwButton};
 		const size_t index = static_cast<size_t>(target) - 1;
 		if (index >= std::size(members))
 		{
@@ -1112,12 +1112,12 @@ namespace
 {
 	using Target = BattleSetupCaptureTarget;
 	constexpr Target BindingTargets[] = {Target::MoveUp, Target::MoveDown, Target::MoveLeft, Target::MoveRight,
-		Target::AttackA, Target::AttackB, Target::AttackX, Target::AttackY};
+		Target::AttackA, Target::AttackB, Target::AttackX, Target::AttackY, Target::Throw};
 	constexpr const char* BindingLabels[] = {"移動 上", "移動 下", "移動 左", "移動 右",
-		"攻撃 A", "攻撃 B", "攻撃 X", "攻撃 Y"};
-	constexpr std::array<std::string_view, 10> EditorButtonIds = {
+		"攻撃 A", "攻撃 B", "攻撃 X", "攻撃 Y", "投げ"};
+	constexpr std::array<std::string_view, 11> EditorButtonIds = {
 		"config/bind/0", "config/bind/1", "config/bind/2", "config/bind/3", "config/bind/4",
-		"config/bind/5", "config/bind/6", "config/bind/7", "config/save", "config/cancel"};
+		"config/bind/5", "config/bind/6", "config/bind/7", "config/bind/8", "config/save", "config/cancel"};
 	constexpr int LastBindingRow = static_cast<int>(std::size(BindingTargets)) - 1;
 	constexpr int SaveButton = LastBindingRow + 1;
 	constexpr int CancelButton = SaveButton + 1;
@@ -1145,7 +1145,7 @@ void BattleSetupInputConfigController::MoveEditorFocus(int horizontal, int verti
 void BattleSetupInputConfigController::BuildConfigEditor(GameUI::Root& root, const GameUI::Rect& bounds)
 {
 	const int center = (bounds.left + bounds.right) / 2;
-	const int rowHeight = std::clamp((bounds.bottom - bounds.top) / 11, 1, 38);
+	const int rowHeight = std::clamp((bounds.bottom - bounds.top) / (LastBindingRow + 4), 1, 38);
 	const bool enabled = !IsSaving() && capturingTarget == Target::None;
 	const bool keyboard = editingInputConfigDeviceKind == BattleSetup::InputDeviceKind::Keyboard;
 	root.AddLabel({}, {bounds.left, bounds.top, bounds.right, bounds.top + rowHeight},
@@ -1153,9 +1153,9 @@ void BattleSetupInputConfigController::BuildConfigEditor(GameUI::Root& root, con
 
 	const auto& k = draftKeyboardConfig;
 	const auto& p = draftGamepadConfig;
-	const Keyboard keys[] = {k.moveUp, k.moveDown, k.moveLeft, k.moveRight, k.attackA, k.attackB, k.attackX, k.attackY};
-	const Pad buttons[] = {p.moveUp, p.moveDown, p.moveLeft, p.moveRight, p.attackA, p.attackB, p.attackX, p.attackY};
-	for (int i = 0; i < 8; ++i)
+	const Keyboard keys[] = {k.moveUp, k.moveDown, k.moveLeft, k.moveRight, k.attackA, k.attackB, k.attackX, k.attackY, k.throwButton};
+	const Pad buttons[] = {p.moveUp, p.moveDown, p.moveLeft, p.moveRight, p.attackA, p.attackB, p.attackX, p.attackY, p.throwButton};
+	for (int i = 0; i <= LastBindingRow; ++i)
 	{
 		const int y = bounds.top + (i + 1) * rowHeight;
 		root.AddLabel({}, {bounds.left, y, center, y + rowHeight}, BindingLabels[i], true, 15, false, false, BattleText);
@@ -1164,7 +1164,7 @@ void BattleSetupInputConfigController::BuildConfigEditor(GameUI::Root& root, con
 			capturingTarget == BindingTargets[i] ? "入力待ち…" : keyText, enabled, 15);
 	}
 
-	const int y = bounds.top + 9 * rowHeight;
+	const int y = bounds.top + (SaveButton + 1) * rowHeight;
 	root.AddPrimaryButton("config/save", {bounds.left, y, center - 3, y + rowHeight}, "保存", enabled);
 	root.AddButton("config/cancel", {center + 3, y, bounds.right, y + rowHeight}, "キャンセル", !IsSaving(), 15);
 	root.AddLabel({}, {bounds.left, y + rowHeight, bounds.right, y + 2 * rowHeight}, statusMessage, true, 13, false, false, BattleText);
@@ -1193,7 +1193,7 @@ void BattleSetupInputConfigController::HandleUI(const GameUI::Root& root)
 	{
 		SaveDraftInputConfig();
 	}
-	for (int i = 0; i < 8; ++i)
+	for (int i = 0; i <= LastBindingRow; ++i)
 	{
 		if (root.WasActivated(EditorButtonIds[i]))
 		{

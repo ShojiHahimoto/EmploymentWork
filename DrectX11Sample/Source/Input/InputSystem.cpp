@@ -249,6 +249,7 @@ namespace Input
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::AttackB, KeyboardKey::J);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::AttackX, KeyboardKey::Y);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::AttackY, KeyboardKey::U);
+		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Throw, KeyboardKey::O);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Guard, KeyboardKey::I);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Pause, KeyboardKey::Escape);
 
@@ -262,6 +263,7 @@ namespace Input
 		addGamepadButton(InputActionMapId::Gameplay, InputActionId::AttackB, Player2Index, DefaultGamepadIndex, GamepadButton::B);
 		addGamepadButton(InputActionMapId::Gameplay, InputActionId::AttackX, Player2Index, DefaultGamepadIndex, GamepadButton::X);
 		addGamepadButton(InputActionMapId::Gameplay, InputActionId::AttackY, Player2Index, DefaultGamepadIndex, GamepadButton::Y);
+		addGamepadButton(InputActionMapId::Gameplay, InputActionId::Throw, Player2Index, DefaultGamepadIndex, GamepadButton::RightShoulder);
 		addGamepadButton(InputActionMapId::Gameplay, InputActionId::Guard, Player2Index, DefaultGamepadIndex, GamepadButton::LeftShoulder);
 		addGamepadButton(InputActionMapId::Gameplay, InputActionId::Pause, Player2Index, DefaultGamepadIndex, GamepadButton::Start);
 

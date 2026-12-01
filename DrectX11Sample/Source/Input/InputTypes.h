@@ -34,6 +34,7 @@ namespace Input
 		Pause,
 		Submit,
 		Cancel,
+		Throw,
 		Count
 	};
 

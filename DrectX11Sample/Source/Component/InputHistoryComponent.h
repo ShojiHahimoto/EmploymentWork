@@ -42,6 +42,7 @@ struct InputHistoryFrame
 	InputButtonHistoryState attackB;
 	InputButtonHistoryState attackX;
 	InputButtonHistoryState attackY;
+	InputButtonHistoryState throwButton;
 
 	// 攻撃ボタン群をまとめて扱うためのビットマスク。
 	// 個別状態は UI 表示や細かい判定用、mask はコマンド検索用に使う。

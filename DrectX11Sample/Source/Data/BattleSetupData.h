@@ -36,6 +36,7 @@ namespace BattleSetup
 		Input::KeyboardKey attackB = Input::KeyboardKey::J;
 		Input::KeyboardKey attackX = Input::KeyboardKey::Y;
 		Input::KeyboardKey attackY = Input::KeyboardKey::U;
+		Input::KeyboardKey throwButton = Input::KeyboardKey::O;
 	};
 
 	struct GamepadKeyConfig
@@ -49,6 +50,7 @@ namespace BattleSetup
 		Input::GamepadButton attackB = Input::GamepadButton::B;
 		Input::GamepadButton attackX = Input::GamepadButton::X;
 		Input::GamepadButton attackY = Input::GamepadButton::Y;
+		Input::GamepadButton throwButton = Input::GamepadButton::RightShoulder;
 	};
 
 	struct PlayerSetup

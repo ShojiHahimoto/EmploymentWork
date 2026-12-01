@@ -29,7 +29,8 @@ enum class BattleSetupCaptureTarget
 	AttackA,
 	AttackB,
 	AttackX,
-	AttackY
+	AttackY,
+	Throw
 };
 
 struct BattleSetupCharacterSlotSummary

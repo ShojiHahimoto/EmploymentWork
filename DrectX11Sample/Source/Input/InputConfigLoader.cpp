@@ -305,6 +305,7 @@ namespace Input
 			config.attackB = ParseKeyboardKey(GetString(bindings, "attackB", ToKeyboardKeyText(config.attackB)), config.attackB);
 			config.attackX = ParseKeyboardKey(GetString(bindings, "attackX", ToKeyboardKeyText(config.attackX)), config.attackX);
 			config.attackY = ParseKeyboardKey(GetString(bindings, "attackY", ToKeyboardKeyText(config.attackY)), config.attackY);
+			config.throwButton = ParseKeyboardKey(GetString(bindings, "throwButton", ToKeyboardKeyText(config.throwButton)), config.throwButton);
 		}
 
 		/// <summary>
@@ -322,6 +323,7 @@ namespace Input
 			config.attackB = ParseGamepadButton(GetString(bindings, "attackB", ToGamepadButtonText(config.attackB)), config.attackB);
 			config.attackX = ParseGamepadButton(GetString(bindings, "attackX", ToGamepadButtonText(config.attackX)), config.attackX);
 			config.attackY = ParseGamepadButton(GetString(bindings, "attackY", ToGamepadButtonText(config.attackY)), config.attackY);
+			config.throwButton = ParseGamepadButton(GetString(bindings, "throwButton", ToGamepadButtonText(config.throwButton)), config.throwButton);
 		}
 
 		/// <summary>
@@ -393,7 +395,8 @@ namespace Input
 				json << "    \"attackA\": \"" << ToKeyboardKeyText(keyConfig.attackA) << "\",\n";
 				json << "    \"attackB\": \"" << ToKeyboardKeyText(keyConfig.attackB) << "\",\n";
 				json << "    \"attackX\": \"" << ToKeyboardKeyText(keyConfig.attackX) << "\",\n";
-				json << "    \"attackY\": \"" << ToKeyboardKeyText(keyConfig.attackY) << "\"\n";
+				json << "    \"attackY\": \"" << ToKeyboardKeyText(keyConfig.attackY) << "\",\n";
+				json << "    \"throwButton\": \"" << ToKeyboardKeyText(keyConfig.throwButton) << "\"\n";
 			}
 			else
 			{
@@ -405,7 +408,8 @@ namespace Input
 				json << "    \"attackA\": \"" << ToGamepadButtonText(keyConfig.attackA) << "\",\n";
 				json << "    \"attackB\": \"" << ToGamepadButtonText(keyConfig.attackB) << "\",\n";
 				json << "    \"attackX\": \"" << ToGamepadButtonText(keyConfig.attackX) << "\",\n";
-				json << "    \"attackY\": \"" << ToGamepadButtonText(keyConfig.attackY) << "\"\n";
+				json << "    \"attackY\": \"" << ToGamepadButtonText(keyConfig.attackY) << "\",\n";
+				json << "    \"throwButton\": \"" << ToGamepadButtonText(keyConfig.throwButton) << "\"\n";
 			}
 
 			json << "  }\n";
