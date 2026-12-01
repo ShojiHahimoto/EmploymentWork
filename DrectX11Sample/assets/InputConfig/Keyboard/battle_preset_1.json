@@ -4,7 +4,7 @@
   "configName": "カスタム1",
   "deviceType": "Keyboard",
   "bindings": {
-    "moveUp": "W",
+    "moveUp": "Space",
     "moveDown": "S",
     "moveLeft": "A",
     "moveRight": "D",

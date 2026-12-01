@@ -458,8 +458,9 @@ void Root::AddIntegerInput(std::string_view id, const Rect &b, int &value, int l
 /// <param name="step">上下キーとホイールの変化量。</param>
 /// <param name="precision">表示する小数桁数。</param>
 /// <param name="enabled">操作可能ならtrue。</param>
+/// <param name="dragEnabled">欄全体からの左右ドラッグで値を変更できる場合はtrue。</param>
 void Root::AddFloatInput(std::string_view id, const Rect &b, float &value, float lo, float hi, float step,
-						 int precision, bool enabled)
+						 int precision, bool enabled, bool dragEnabled)
 {
 	Element e;
 	e.type = ElementType::FloatInput;
@@ -469,6 +470,7 @@ void Root::AddFloatInput(std::string_view id, const Rect &b, float &value, float
 	e.floatMinimum = std::min(lo, hi);
 	e.floatMaximum = std::max(lo, hi);
 	e.numericStep = std::isfinite(step) ? std::abs(step) : 0.1f;
+	e.numericDragEnabled = dragEnabled;
 	e.precision = std::clamp(precision, 0, 8);
 	e.enabled = enabled && std::isfinite(lo) && std::isfinite(hi);
 	RegisterElement(e);
@@ -864,6 +866,11 @@ void Root::EndFrame()
 	}
 	// Popup options must exist before validating the previous frame's pointer capture.
 	EnsureValidFocus();
+	numericDragInteraction = {};
+	if (capturedId.empty() || input.focusLost)
+	{
+		numericDragActive = false;
+	}
 	std::string previous = focusedId;
 	if (input.focusLost)
 	{
@@ -910,9 +917,14 @@ void Root::EndFrame()
 		if (input.pointerPressed)
 		{
 			capturedId = hit ? hit->id : "";
-			focusedId = capturedId;
-			keyboardFocusActive = hit != nullptr;
-			if (hit && (hit->integerValue || hit->floatValue))
+			numericDragActive = false;
+			numericDragStartX = input.pointerPosition.x;
+			if (!hit || !hit->numericDragEnabled)
+			{
+				focusedId = capturedId;
+				keyboardFocusActive = hit != nullptr;
+			}
+			if (hit && !hit->numericDragEnabled && (hit->integerValue || hit->floatValue))
 			{
 				const int spinnerWidth = std::min(28, std::max(20, (hit->bounds.right - hit->bounds.left) / 5));
 				// 直接入力の確定と、その後の矢印クリックを別操作にする。増減自体は従来どおり解放時。
@@ -954,12 +966,53 @@ void Root::EndFrame()
 			if (previous != focusedId && e.id == focusedId)
 				s.original = external;
 		}
+		auto* numeric = FindElement(capturedId);
+		if (numeric && numeric->numericDragEnabled && numeric->floatValue)
+		{
+			const LONG delta = input.pointerPosition.x - numericDragStartX;
+			if (!numericDragActive && std::abs(delta) >= 4)
+			{
+				if (auto* old = FindElement(focusedId))
+				{
+					UpdateNumericElement(*old, true);
+				}
+
+				numericDragStartValue = *numeric->floatValue;
+				numericDragActive = true;
+				focusedId.clear();
+				keyboardFocusActive = false;
+			}
+
+			if (numericDragActive)
+			{
+				const float updated = std::clamp(numericDragStartValue + (delta / 4) * numeric->numericStep,
+					numeric->floatMinimum, numeric->floatMaximum);
+				numeric->changed |= updated != *numeric->floatValue;
+				*numeric->floatValue = updated;
+				numericDragInteraction = {"drag/" + numeric->id, !input.pointerReleased, false};
+			}
+		}
+
 		if (input.pointerReleased)
 		{
 			auto e = FindElement(capturedId);
-			if (e && e == hit)
+			if (e && e == hit && !numericDragActive)
+			{
+				if (e->numericDragEnabled)
+				{
+					if (auto* old = FindElement(focusedId))
+					{
+						UpdateNumericElement(*old, true);
+					}
+
+					focusedId = e->id;
+					keyboardFocusActive = true;
+				}
+
 				ActivateElement(*e);
+			}
 			capturedId.clear();
+			numericDragActive = false;
 		}
 		ApplyFocusedInput();
 	}
@@ -978,6 +1031,11 @@ void Root::EndFrame()
 /// <returns>編集欄がなければ空ID。単発ボタン操作は呼び出し側が扱う。</returns>
 Root::EditInteraction Root::GetEditInteraction() const
 {
+	if (!numericDragInteraction.id.empty())
+	{
+		return numericDragInteraction;
+	}
+
 	for (const auto& e : elements)
 	{
 		if (!e.integerValue && !e.floatValue && !e.textValue) continue;

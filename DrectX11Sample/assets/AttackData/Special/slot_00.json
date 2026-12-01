@@ -7,7 +7,7 @@
   "attackHeight": "High",
   "motionDataId": "Attack/Special/slot_00",
   "hitSoundId": "",
-  "damage": 500,
+  "damage": 700,
   "hitstunFrames": 27,
   "guardstunFrames": 19,
   "hitReactionType": "Burst",

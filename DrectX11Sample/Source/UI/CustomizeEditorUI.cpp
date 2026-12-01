@@ -359,12 +359,12 @@ void CustomizeEditorUI::BuildHitboxes()
 						  {labelEnd + 12, rowY, labelEnd + 50, rowY + 30}, "横", true, 16);
 			root.AddFloatInput(id + (position ? "/x" : "/w"), {labelEnd + 50, rowY, middle - 8, rowY + 30},
 							   position ? box.offset.x : box.size.x, position ? -1.0e6f : 0.0f,
-							   position ? 1.0e6f : 100.0f, .05f);
+							   position ? 1.0e6f : 100.0f, .05f, 2, true, true);
 			root.AddLabel(id + "/vertical/" + std::to_string(axisRow), {middle + 8, rowY, middle + 46, rowY + 30}, "縦",
 						  true, 16);
 			root.AddFloatInput(id + (position ? "/y" : "/h"), {middle + 46, rowY, panelWidth - 16, rowY + 30},
 							   position ? box.offset.y : box.size.y, position ? -1.0e6f : 0.0f,
-							   position ? 1.0e6f : 100.0f, .05f);
+							   position ? 1.0e6f : 100.0f, .05f, 2, true, true);
 			rowY += 34;
 		}
 	}

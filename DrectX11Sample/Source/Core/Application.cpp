@@ -7,8 +7,8 @@
 
 //Imgui
 
-const auto ClassName = TEXT("Build a Battle");	//ウィンドウクラス名
-const auto WindowName = TEXT("Build a Battle");	//ウィンドウ名
+const auto ClassName = TEXT("BUILD A BATTLE");	//ウィンドウクラス名
+const auto WindowName = TEXT("BUILD A BATTLE");	//ウィンドウ名
 
 HINSTANCE	Application::m_hInst;		//インスタンスハンドル
 HWND		Application::m_hWnd;		//ウィンドウハンドル

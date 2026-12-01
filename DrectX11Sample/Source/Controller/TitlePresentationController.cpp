@@ -172,7 +172,7 @@ void TitlePresentationController::Update(World &world)
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 }
 
-/// <summary>固定した本体位置に見た目オフセットを加えて描画する。</summary>
+/// <summary>見た目オフセットを反映したモデルと、その影が落ちる部屋を描画する。</summary>
 /// <param name="world">展示用World。</param>
 /// <param name="renderer">描画先。</param>
 /// <param name="width">画面幅。</param>
@@ -195,8 +195,7 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 	XMStoreFloat4x4(&projection, XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), static_cast<float>(width) / height,
 														  0.1f, 200.0f));
 	renderer.SetViewProjection(view, projection);
-	// 周回球全体が部屋の内側に収まる。床・天井・前後左右は既存の共通描画を使う。
-	renderer.DrawTrainingRoomBackground(-30, 30, -25, 41, 32, 4);
+	std::vector<Renderer::ShadowCaster> casters;
 	for (auto &object : world.GetGameObjects())
 	{
 		const auto *transform = world.GetTransform(object.id);
@@ -216,7 +215,15 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 				modelWorld *= Matrix::CreateTranslation(player->visualRootOffset);
 			}
 
-			renderer.DrawModel(*model, modelWorld, pose && pose->initialized ? &pose->skinningMatrices : nullptr);
+			casters.push_back({model, modelWorld, pose && pose->initialized ? &pose->skinningMatrices : nullptr});
 		}
+	}
+
+	renderer.DrawShadowMap(casters, Vector3(0, 5, 8), 98.0f);
+	// 周回球全体が部屋の内側に収まる。床・天井・前後左右は既存の共通描画を使う。
+	renderer.DrawTrainingRoomBackground(-30, 30, -25, 41, 32, 4, true);
+	for (const auto& caster : casters)
+	{
+		renderer.DrawModel(*caster.model, caster.world, caster.skinningMatrices);
 	}
 }

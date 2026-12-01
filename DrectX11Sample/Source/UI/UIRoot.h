@@ -115,7 +115,7 @@ namespace GameUI
 			bool enabled = true, float fontSize = 18.0f);
 		void AddTextInput(std::string_view id, const Rect& bounds, std::string& value, size_t maxUtf8Bytes, bool enabled = true, bool bold = false);
 		void AddIntegerInput(std::string_view id, const Rect& bounds, int& value, int minimum, int maximum, int step = 1, bool enabled = true);
-		void AddFloatInput(std::string_view id, const Rect& bounds, float& value, float minimum, float maximum, float step = 0.1f, int precision = 2, bool enabled = true);
+		void AddFloatInput(std::string_view id, const Rect& bounds, float& value, float minimum, float maximum, float step = 0.1f, int precision = 2, bool enabled = true, bool dragEnabled = false);
 		void AddCheckbox(std::string_view id, const Rect& bounds, std::string_view text, bool& checked, bool enabled = true, float fontSize = 18.0f);
 		void AddDropdown(std::string_view id, const Rect& bounds, const std::vector<std::string>& options, int& selectedIndex, bool enabled = true);
 		void BeginScrollArea(std::string_view id, const Rect& bounds, int contentHeight, int& scrollOffset);
@@ -183,6 +183,7 @@ namespace GameUI
 			float floatMinimum = 0.0f; // 小数欄の下限。
 			float floatMaximum = 0.0f; // 小数欄の上限。
 			float numericStep = 1.0f; // 数値欄の補助操作幅。
+			bool numericDragEnabled = false;
 			int precision = 2; // 小数欄の表示桁数。
 			Rect clipBounds; // 親パネルまたはスクロール領域によるクリップ。
 		};
@@ -230,6 +231,10 @@ namespace GameUI
 		std::string wheelEditId; // 同じ数値欄への連続ホイールを文字入力と区別する。
 		std::string focusedId; // キーボード操作対象の安定ID。
 		std::string capturedId; // 押し始めたボタン。外へドラッグしても所有を維持する。
+		LONG numericDragStartX = 0;
+		float numericDragStartValue = 0.0f;
+		bool numericDragActive = false;
+		EditInteraction numericDragInteraction;
 		std::string expandedDropdownId; // 現在開いている選択リスト。
 		bool keyboardFocusActive = false; // UIが明示的にキーボード操作を受けたか。
 		bool wheelConsumed = false; // 同じホイール差分を複数のスクロール領域へ重複適用しない。
