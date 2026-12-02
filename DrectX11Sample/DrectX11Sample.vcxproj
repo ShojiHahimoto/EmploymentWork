@@ -71,6 +71,7 @@
     <ClCompile Include="Source\Core\Debugger.cpp" />
     <ClCompile Include="Source\System\DebugImGuiSystem.cpp" />
     <ClCompile Include="Source\System\EmbedResolveSystem.cpp" />
+    <ClCompile Include="Source\System\ThrowSystem.cpp" />
     <ClCompile Include="Source\System\EffectRenderSystem.cpp" />
     <ClCompile Include="Source\System\EffectSystem.cpp" />
     <ClCompile Include="Source\Core\Game.cpp" />
@@ -127,6 +128,7 @@
     <ClInclude Include="Source\Component\VelocityComponent.h" />
     <ClInclude Include="Source\Core\GameObject.h" />
     <ClInclude Include="Source\Data\AttackData.h" />
+    <ClInclude Include="Source\Data\ThrowData.h" />
     <ClInclude Include="Source\Data\AttackDataSaver.h" />
     <ClInclude Include="Source\Data\BattleSetupData.h" />
     <ClInclude Include="Source\Data\CharacterData.h" />
@@ -192,6 +194,7 @@
     <ClInclude Include="Source\Core\Debugger.h" />
     <ClInclude Include="Source\System\DebugImGuiSystem.h" />
     <ClInclude Include="Source\System\EmbedResolveSystem.h" />
+    <ClInclude Include="Source\System\ThrowSystem.h" />
     <ClInclude Include="Source\System\EffectRenderSystem.h" />
     <ClInclude Include="Source\System\EffectSystem.h" />
     <ClInclude Include="Source\Core\Game.h" />

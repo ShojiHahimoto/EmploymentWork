@@ -215,6 +215,7 @@ struct AttackData
 	std::string displayName;
 	// ヒット時に相手 HP から減算する攻撃力。
 	int damage = 10;
+
 	// この攻撃がヒットした相手を Hitstun に固定する実行時フレーム数。Customize UI では硬直差から換算する。
 	int hitstunFrames = 30;
 	// この攻撃がガードされた相手を立ち/しゃがみガード硬直に固定する実行時フレーム数。Customize UI では硬直差から換算する。

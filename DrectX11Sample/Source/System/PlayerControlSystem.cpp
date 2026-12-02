@@ -145,6 +145,8 @@ PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 	case PlayerActionState::StandGuard:
 	case PlayerActionState::CrouchGuard:
 	case PlayerActionState::GroundAttack:
+	case PlayerActionState::ThrowStartup:
+	case PlayerActionState::ThrowLocked:
 	case PlayerActionState::LandingRecovery:
 	case PlayerActionState::Hitstun:
 	case PlayerActionState::StandGuardstun:

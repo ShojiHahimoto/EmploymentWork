@@ -1,5 +1,6 @@
 ﻿#include "Data/AttackDataSaver.h"
 
+#include "Data/ThrowData.h"
 #include "Core/Debugger.h"
 
 #include <filesystem>
@@ -166,6 +167,67 @@ namespace
 	}
 }
 
+namespace
+{
+	/// <summary>打撃と投げで共通の判定と移動キーを書き出す。</summary>
+	/// <param name="json">出力先。</param>
+	/// <param name="hitboxes">判定一覧。</param>
+	/// <param name="movementKeys">移動キー一覧。</param>
+	void WriteActionGeometry(std::ostringstream& json, const std::vector<AttackHitboxData>& hitboxes,
+		const std::vector<AttackMovementKeyData>& movementKeys)
+	{
+		json << "  \"hitboxes\": [";
+		for (size_t index = 0; index < hitboxes.size(); ++index)
+		{
+			const AttackHitboxData& hitbox = hitboxes[index];
+			json << (index == 0 ? "\n" : ",\n");
+			json << "    {\n";
+			json << "      \"offset\": ";
+			WriteVector2(json, "      ", hitbox.offset);
+			json << ",\n";
+			json << "      \"size\": ";
+			WriteVector2(json, "      ", hitbox.size);
+			json << "\n";
+			json << "    }";
+		}
+		json << (hitboxes.empty() ? "],\n" : "\n  ],\n");
+		json << "  \"movementKeys\": [";
+		for (size_t index = 0; index < movementKeys.size(); ++index)
+		{
+			const AttackMovementKeyData& key = movementKeys[index];
+			json << (index == 0 ? "\n" : ",\n");
+			json << "    {\n";
+			json << "      \"frame\": " << key.frame << ",\n";
+			json << "      \"offset\": ";
+			WriteVector2(json, "      ", key.offset);
+			json << "\n";
+			json << "    }";
+		}
+		json << (movementKeys.empty() ? "]\n" : "\n  ]\n");
+		json << "}\n";
+	}
+
+	/// <summary>保存用JSONをUTF-8 BOM付きで書き込む。</summary>
+	/// <param name="savePath">保存先。</param>
+	/// <param name="text">JSONの内容。</param>
+	/// <returns>書き込みに成功した場合はtrue。</returns>
+	bool WriteActionJson(const std::filesystem::path& savePath, const std::string& text)
+	{
+		std::ofstream file(savePath, std::ios::binary);
+		if (!file)
+		{
+			DebugLog("[AttackDataSaver] File open failed. Path=", savePath.string());
+			return false;
+		}
+
+		const unsigned char utf8Bom[] = { 0xEF, 0xBB, 0xBF };
+		file.write(reinterpret_cast<const char*>(utf8Bom), sizeof(utf8Bom));
+		file.write(text.data(), static_cast<std::streamsize>(text.size()));
+		file.close();
+		return !file.fail();
+	}
+}
+
 /// <summary>AttackData を Loader 互換の JSON として assets/AttackData 配下へ保存する。</summary>
 /// <param name="attackDataId">保存先 ID。例: Ground/slot_00。
 /// assets/AttackData から見た拡張子なしの保存 ID。</param>
@@ -204,6 +266,7 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	json << "  \"damage\": " << attackData.damage << ",\n";
 	json << "  \"hitstunFrames\": " << attackData.hitstunFrames << ",\n";
 	json << "  \"guardstunFrames\": " << attackData.guardstunFrames << ",\n";
+
 	const HitReactionType savedHitReactionType = attackData.usableState == AttackUsableState::Air
 		? HitReactionType::Normal
 		: attackData.hitReactionType;
@@ -235,47 +298,35 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	}
 	json << "]\n";
 	json << "  },\n";
-	json << "  \"hitboxes\": [";
-	for (size_t index = 0; index < attackData.hitboxes.size(); ++index)
-	{
-		const AttackHitboxData& hitbox = attackData.hitboxes[index];
-		json << (index == 0 ? "\n" : ",\n");
-		json << "    {\n";
-		json << "      \"offset\": ";
-		WriteVector2(json, "      ", hitbox.offset);
-		json << ",\n";
-		json << "      \"size\": ";
-		WriteVector2(json, "      ", hitbox.size);
-		json << "\n";
-		json << "    }";
-	}
-	json << (attackData.hitboxes.empty() ? "],\n" : "\n  ],\n");
-	json << "  \"movementKeys\": [";
-	for (size_t index = 0; index < attackData.movementKeys.size(); ++index)
-	{
-		const AttackMovementKeyData& key = attackData.movementKeys[index];
-		json << (index == 0 ? "\n" : ",\n");
-		json << "    {\n";
-		json << "      \"frame\": " << key.frame << ",\n";
-		json << "      \"offset\": ";
-		WriteVector2(json, "      ", key.offset);
-		json << "\n";
-		json << "    }";
-	}
-	json << (attackData.movementKeys.empty() ? "]\n" : "\n  ]\n");
-	json << "}\n";
+	WriteActionGeometry(json, attackData.hitboxes, attackData.movementKeys);
+	return WriteActionJson(savePath, json.str());
+}
 
-	std::ofstream file(savePath, std::ios::binary);
-	if (!file)
+/// <summary>共通投げを既存の保存先へ投げ専用の項目だけで書き出す。</summary>
+/// <param name="data">保存する共通投げ設定。</param>
+/// <returns>書き込みに成功した場合はtrue。</returns>
+bool SaveCommonThrowData(const ThrowData& data)
+{
+	const auto savePath = std::filesystem::path(AttackDataRootPath) / (std::string(ThrowData::CommonId) + ".json");
+	std::error_code errorCode;
+	std::filesystem::create_directories(savePath.parent_path(), errorCode);
+	if (errorCode)
 	{
-		DebugLog("[AttackDataSaver] File open failed. Path=", savePath.string());
 		return false;
 	}
 
-	const unsigned char utf8Bom[] = { 0xEF, 0xBB, 0xBF };
-	file.write(reinterpret_cast<const char*>(utf8Bom), sizeof(utf8Bom));
-	const std::string text = json.str();
-	file.write(text.data(), static_cast<std::streamsize>(text.size()));
-	file.close();
-	return !file.fail();
+	std::ostringstream json;
+	json << std::fixed << std::setprecision(3);
+	json << "{\n";
+	json << "  \"displayName\": \"" << EscapeJsonString(data.displayName) << "\",\n";
+	json << "  \"motionDataId\": \"" << EscapeJsonString(data.motionDataId) << "\",\n";
+	json << "  \"damage\": " << data.damage << ",\n";
+	json << "  \"throwTechFrames\": " << data.throwTechFrames << ",\n";
+	json << "  \"frame\": {\n";
+	json << "    \"startup\": " << data.frame.startup << ",\n";
+	json << "    \"active\": " << data.frame.active << ",\n";
+	json << "    \"recovery\": " << data.frame.recovery << "\n";
+	json << "  },\n";
+	WriteActionGeometry(json, data.hitboxes, data.movementKeys);
+	return WriteActionJson(savePath, json.str());
 }

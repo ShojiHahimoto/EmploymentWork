@@ -8,6 +8,8 @@
 #include "Component/StateComponent.h"
 #include "Data/MotionData.h"
 #include "Core/World.h"
+#include "Data/ThrowData.h"
+#include "System/ThrowSystem.h"
 
 #include <DirectXMath.h>
 
@@ -50,6 +52,7 @@ namespace
 		case PlayerActionState::BackJump:
 		case PlayerActionState::Fall:
 		case PlayerActionState::GroundAttack:
+		case PlayerActionState::ThrowStartup:
 		case PlayerActionState::AirAttack:
 		case PlayerActionState::LandingRecovery:
 		case PlayerActionState::Hitstun:
@@ -115,7 +118,17 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 		const AttackData* activeAttack = syncState
 			? (assignedAttack ? &assignedAttack->attack : nullptr) : presentationAttack;
 
-		if (motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, activeAttack))
+		std::optional<AttackUsableState> actionBase;
+		if (syncState && state && state->currentActionState == PlayerActionState::ThrowStartup)
+		{
+			actionBase = AttackUsableState::Ground;
+		}
+		else if (activeAttack)
+		{
+			actionBase = activeAttack->usableState;
+		}
+
+		if (motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase))
 		{
 			MotionPose::UpdateSkinningMatrices(*pose, *model);
 			continue;
@@ -155,7 +168,17 @@ void MotionSystem::SyncMotionPlayerFromState(
 
 	if (!IsAttackActionState(state->currentActionState))
 	{
+		const auto* throwData = world.GetCommonThrow();
 		const char* commonMotionDataId = GetCommonMotionDataId(*state);
+		if (state->currentActionState == PlayerActionState::ThrowStartup && throwData)
+		{
+			commonMotionDataId = throwData->motionDataId.c_str();
+		}
+		else if (state->currentActionState == PlayerActionState::ThrowLocked)
+		{
+			const char* id = ThrowSystem::GetMotionId(world, objectId);
+			commonMotionDataId = id && MotionDataManager::GetMotionData(id) ? id : CommonIdleMotionDataId;
+		}
 		if (!commonMotionDataId || commonMotionDataId[0] == '\0')
 		{
 			if (player.stateDriven)
@@ -184,6 +207,11 @@ void MotionSystem::SyncMotionPlayerFromState(
 
 		player.stateDriven = true;
 		player.motionDataId = commonMotionDataId;
+		if (player.boundActionState == PlayerActionState::ThrowLocked
+			|| state->currentActionState == PlayerActionState::ThrowLocked)
+		{
+			player.holdFinalFrame = state->currentActionState == PlayerActionState::ThrowLocked;
+		}
 		player.boundActionState = state->currentActionState;
 		player.boundAttackSlotId.clear();
 		player.looping = player.forceIdleLoop && state->currentActionState == PlayerActionState::Idle;
@@ -191,7 +219,8 @@ void MotionSystem::SyncMotionPlayerFromState(
 		{
 			player.playing = true;
 		}
-		player.currentFrame = restarted ? 0 : std::max(0, player.currentFrame);
+		player.currentFrame = state->currentActionState == PlayerActionState::ThrowStartup
+			? state->actionFrame : (restarted ? 0 : std::max(0, player.currentFrame));
 		return;
 	}
 
@@ -321,6 +350,7 @@ const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 		return "Common/JumpLoop";
 	case PlayerActionState::AirHitstun:
 		return "Common/AirHitstun";
+
 	case PlayerActionState::LandingRecovery:
 		return CommonIdleMotionDataId;
 	case PlayerActionState::Hitstun:
@@ -419,15 +449,14 @@ bool MotionSystem::IsAttackActionState(PlayerActionState actionState)
 /// 再生対象と現在フレーム。</param>
 /// <param name="model">ボーン名検索と bind pose 取得に使う ModelResource。
 /// 対象モデル。</param>
-/// <param name="attack">実行中の技。地上・空中別の基準姿勢と末尾補間を指定する。通常モーションではnullptr。
-/// 実行中の技。通常モーションではnullptr。</param>
+/// <param name="actionBase">行動用の基準姿勢。通常モーションでは指定しない。</param>
 /// <returns>MotionData を姿勢へ反映できた場合は true。
 /// モーションを取得して姿勢へ反映できた場合true。</returns>
 /// <remarks>現在フレームの姿勢を反映し、攻撃では地上・空中別の基準姿勢へ前後を補間する。</remarks>
 bool MotionSystem::ApplyMotionPlayer(
 	SkeletonPoseComponent& pose,
 	MotionPlayerComponent& player,
-	const ModelResource& model, const AttackData* attack)
+	const ModelResource& model, std::optional<AttackUsableState> actionBase)
 {
 	if (player.motionDataId.empty())
 	{
@@ -443,10 +472,9 @@ bool MotionSystem::ApplyMotionPlayer(
 	SkeletonPose idleBasePose;
 	SkeletonPose transitionBasePose;
 	const SkeletonPose* basePose = nullptr;
-	const char* baseId = MotionPose::GetAttackBaseMotionId(attack ? attack->usableState : AttackUsableState::Ground);
-	if (attack)
+	if (actionBase)
 	{
-		const MotionData* idleMotion = MotionDataManager::GetMotionData(baseId);
+		const MotionData* idleMotion = MotionDataManager::GetMotionData(MotionPose::GetAttackBaseMotionId(*actionBase));
 		if (idleMotion)
 		{
 			MotionPose::ApplyMotionData(idleBasePose, *idleMotion, 0, model);
@@ -459,8 +487,8 @@ bool MotionSystem::ApplyMotionPlayer(
 		basePose = &transitionBasePose;
 	}
 
-	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, attack != nullptr);
-	const Vector3 targetRootOffset = attack || IsAttackMotionDataId(player.motionDataId)
+	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, actionBase.has_value());
+	const Vector3 targetRootOffset = actionBase || IsAttackMotionDataId(player.motionDataId)
 		? Vector3::Zero
 		: SampleRootOffset(*motion, player.currentFrame);
 	player.visualRootOffset = targetRootOffset;

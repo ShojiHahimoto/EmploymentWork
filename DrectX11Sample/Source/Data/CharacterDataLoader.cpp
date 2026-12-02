@@ -1,6 +1,7 @@
 ﻿#include "Data/CharacterDataLoader.h"
 
 #include "Data/JsonValue.h"
+#include "Data/ThrowData.h"
 #include "Core/Debugger.h"
 
 #include <algorithm>
@@ -865,6 +866,7 @@ bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, Attack
 	outAttackData.damage = GetInt(root, "damage", outAttackData.damage);
 	outAttackData.hitstunFrames = GetInt(root, "hitstunFrames", GetInt(root, "hitstanFrames", outAttackData.hitstunFrames));
 	outAttackData.guardstunFrames = GetInt(root, "guardstunFrames", outAttackData.hitstunFrames);
+
 	outAttackData.attackKind = ParseAttackKind(GetString(root, "attackKind", "Normal"));
 	outAttackData.commandId = ParseAttackCommandId(GetString(root, "commandId", "None"));
 	outAttackData.usableState = ParseAttackUsableState(GetString(root, "usableState", "Ground"));
@@ -888,6 +890,30 @@ bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, Attack
 	LoadCancelSettingFromJson(root, outAttackData);
 	LoadHitboxesFromJson(root, outAttackData.hitboxes);
 	LoadMovementKeysFromJson(root, outAttackData.movementKeys);
+	return true;
+}
+
+/// <summary>既存の共通投げJSONから投げ専用の設定を読み込む。</summary>
+/// <param name="data">読み込んだ設定の出力先。</param>
+/// <returns>読み込みに成功した場合はtrue。</returns>
+bool LoadCommonThrowData(ThrowData& data)
+{
+	std::filesystem::path path;
+	JsonValue root;
+	if (!ResolveAttackDataPath(ThrowData::CommonId, path) || !ReadJsonFile(path, root))
+	{
+		return false;
+	}
+
+	ThrowData loaded;
+	loaded.displayName = GetString(root, "displayName", ThrowData::CommonId);
+	loaded.motionDataId = GetString(root, "motionDataId", ThrowData::CommonMotionId);
+	loaded.damage = std::max(0, GetInt(root, "damage", loaded.damage));
+	loaded.throwTechFrames = std::clamp(GetInt(root, "throwTechFrames", loaded.throwTechFrames), 0, 100000);
+	LoadAttackFrameFromJson(root, loaded.frame);
+	LoadHitboxesFromJson(root, loaded.hitboxes);
+	LoadMovementKeysFromJson(root, loaded.movementKeys);
+	data = std::move(loaded);
 	return true;
 }
 

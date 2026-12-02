@@ -254,8 +254,16 @@ void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
 	const int half = panelWidth / 2;
 	root.AddLabel("damage/label", {20, rowY, 114, rowY + 32}, "ダメージ", true, 16);
 	root.AddIntegerInput("damage", {114, rowY, half - 8, rowY + 32}, data.damage, 0, std::numeric_limits<int>::max());
-	root.AddLabel("height/label", {half + 8, rowY, half + 104, rowY + 32}, "攻撃属性", true, 16);
-	root.AddDropdown("height", {half + 104, rowY, panelWidth - 16, rowY + 32}, {"上段", "中段", "下段"}, heightIndex);
+	if (edit.throwTechFrames)
+	{
+		root.AddLabel("tech/label", {half + 8, rowY, half + 126, rowY + 32}, "投げ抜け受付", true, 16);
+		root.AddIntegerInput("tech", {half + 126, rowY, panelWidth - 16, rowY + 32}, *edit.throwTechFrames, 0, 100000);
+	}
+	else
+	{
+		root.AddLabel("height/label", {half + 8, rowY, half + 104, rowY + 32}, "攻撃属性", true, 16);
+		root.AddDropdown("height", {half + 104, rowY, panelWidth - 16, rowY + 32}, {"上段", "中段", "下段"}, heightIndex);
+	}
 	rowY += 36;
 	Section("フレーム設定");
 	{
@@ -277,6 +285,11 @@ void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
 		}
 
 		rowY += 36;
+	}
+
+	if (edit.throwTechFrames)
+	{
+		return;
 	}
 
 	Section("硬直差");
@@ -483,7 +496,8 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 	root.BeginFrame({0, 0, width, height}, input);
 
 	const int headerHeight = std::max(44, height * 8 / 100);
-	AddHeader(root, width, headerHeight, width * 28 / 100, "技の編集");
+	const bool commonThrow = edit.throwTechFrames.has_value();
+	AddHeader(root, width, headerHeight, width * 28 / 100, commonThrow ? "共通投げの編集" : "技の編集");
 
 	const int nameX = width * 28 / 100;
 	root.AddLabel("header/name/label", {nameX, 8, nameX + 58, headerHeight - 10}, commonMotion ? "名前" : "技名", true,
@@ -498,7 +512,8 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 					  20);
 		root.AddPanel({width * 63 / 100, 10, width * 75 / 100, headerHeight - 12}, GameUI::Theme::ButtonImage);
 		root.AddLabel("header/category", {width * 63 / 100 + 10, 10, width * 75 / 100, headerHeight - 12},
-					  controller.GetSelectedCategory() == CustomizeAttackCategory::Special ? "必殺技"
+					  commonThrow ? "投げ"
+					  : controller.GetSelectedCategory() == CustomizeAttackCategory::Special ? "必殺技"
 					  : controller.GetSelectedCategory() == CustomizeAttackCategory::Air   ? "空中技"
 																						   : "地上技",
 					  true, 20);
@@ -548,9 +563,16 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 							 {split + 8, headerHeight + 12, width - 8, std::max(headerHeight + 13, actionTop - 34)},
 							 contentHeight, scroll);
 		BuildParameters(controller.GetSelectedCategory());
-		BuildBehavior(controller.GetSelectedCategory());
-		BuildHitboxes();
-		BuildCancel();
+		if (edit.throwTechFrames)
+		{
+			BuildHitboxes();
+		}
+		else
+		{
+			BuildBehavior(controller.GetSelectedCategory());
+			BuildHitboxes();
+			BuildCancel();
+		}
 		contentHeight = rowY + 16;
 
 		root.EndScrollArea();

@@ -2,6 +2,7 @@
 
 #include "Customize/CustomizeTypes.h"
 #include "Data/AttackData.h"
+#include <optional>
 
 #include <array>
 #include <string>
@@ -22,6 +23,7 @@ enum class CustomizeAttackEditorAction
 /// </summary>
 struct AttackEditState
 {
+	std::optional<int> throwTechFrames; // 共通投げを編集中の場合だけ保持する。
 	AttackData attackData;		 // 表示側が編集する技パラメータのコピー。
 	int hitFrameAdvantage = 0;	 // 実行時スタン値ではなく編集UIの硬直差入力値。
 	int guardFrameAdvantage = 0; // 実行時スタン値ではなく編集UIの硬直差入力値。
@@ -41,7 +43,7 @@ class CustomizeAttackEditorController
 	static constexpr int AttackNameBufferSize = 128;
 	static constexpr int MotionDataIdBufferSize = 128;
 
-	std::string SelectSlot(CustomizeAttackCategory category, int slotIndex);
+	std::string SelectSlot(CustomizeAttackCategory category, int slotIndex, bool commonThrow = false);
 
 	std::string SaveDraft();
 

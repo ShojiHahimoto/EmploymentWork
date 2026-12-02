@@ -9,6 +9,8 @@
 #include "System/HitStopSystem.h"
 #include "Manager/SoundManager.h"
 #include "Core/World.h"
+#include "System/ThrowSystem.h"
+#include <algorithm>
 
 #include <vector>
 
@@ -206,7 +208,7 @@ namespace
 	{
 		for (const HitCollisionResult& result : results)
 		{
-			if (result.attackerId == target.defenderId
+			if (!result.isThrow && result.attackerId == target.defenderId
 				&& result.defenderId == target.attackerId)
 			{
 				return true;
@@ -247,11 +249,19 @@ void HitResolveSystem::Update(World& world)
 
 	for (const HitCollisionResult& result : results)
 	{
-		MarkAttackAsHit(world, result.attackerId);
+		if (!result.isThrow)
+		{
+			MarkAttackAsHit(world, result.attackerId);
+		}
 	}
 
 	for (const HitCollisionResult& result : results)
 	{
+		if (result.isThrow)
+		{
+			continue;
+		}
+
 		const GuardType guardType = ResolveGuardType(world, result);
 		const bool guarded = guardType != GuardType::None;
 		const bool mutualHit = !guarded && HasMutualHitResult(results, result);
@@ -293,6 +303,35 @@ void HitResolveSystem::Update(World& world)
 		}
 
 		QueueHitReaction(world, result, guarded, defenderWasGrounded);
+	}
+
+	for (const auto& candidate : results)
+	{
+		if (!candidate.isThrow)
+		{
+			continue;
+		}
+
+		const auto samePair = [&candidate](const HitCollisionResult& other)
+		{
+			return (other.attackerId == candidate.attackerId && other.defenderId == candidate.defenderId)
+				|| (other.attackerId == candidate.defenderId && other.defenderId == candidate.attackerId);
+		};
+		const bool strikeWins = std::any_of(results.begin(), results.end(), [&samePair](const auto& other)
+		{
+			return !other.isThrow && samePair(other);
+		});
+		if (strikeWins)
+		{
+			continue;
+		}
+
+		const bool mutual = std::any_of(results.begin(), results.end(), [&candidate](const auto& other)
+		{
+			return other.isThrow && other.attackerId == candidate.defenderId && other.defenderId == candidate.attackerId;
+		});
+		ThrowSystem::QueueContact(world, candidate, mutual);
+		break;
 	}
 
 	world.ClearHitCollisionResults();

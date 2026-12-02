@@ -1,0 +1,204 @@
+﻿{
+  "motionDataId": "Attack/Throw/Common",
+  "displayName": "共通投げ（仮）",
+  "totalFrames": 30,
+  "looping": false,
+  "rootOffsetKeys": [],
+  "boneTracks": [
+    {
+      "boneName": "Head",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.102329053, "y": -0.278886914, "z": -0.019455342, "w": 0.954658210 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.102990381, "y": -0.242660716, "z": -0.015579719, "w": 0.964502990 }
+        }
+      ]
+    },
+    {
+      "boneName": "Spine",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.140026793, "y": 0.137755349, "z": -0.079548314, "w": 0.977286100 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.144143164, "y": 0.084437735, "z": -0.071820498, "w": 0.983328462 }
+        }
+      ]
+    },
+    {
+      "boneName": "Waist",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.233108059, "z": 0.000000000, "w": 0.972450852 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.233108073, "z": 0.000000000, "w": 0.972450912 }
+        }
+      ]
+    },
+    {
+      "boneName": "RShoulder",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.571482599, "y": -0.468529552, "z": -0.327616006, "w": 0.588689685 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.552866578, "y": -0.443817198, "z": -0.354157507, "w": 0.609866679 }
+        }
+      ]
+    },
+    {
+      "boneName": "LShoulder",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.055184860, "y": 0.482627898, "z": 0.252424091, "w": 0.836843491 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.294040680, "y": 0.348330408, "z": 0.525926650, "w": 0.718057990 }
+        }
+      ]
+    },
+    {
+      "boneName": "RElbow",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.674481690, "y": -0.206386670, "z": 0.073084123, "w": 0.705079973 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.599223018, "y": -0.235817641, "z": 0.004211162, "w": 0.765051723 }
+        }
+      ]
+    },
+    {
+      "boneName": "LElbow",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.239059329, "y": 0.248881683, "z": 0.062057108, "w": 0.936513484 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.426968277, "y": 0.160365507, "z": -0.024186758, "w": 0.889604449 }
+        }
+      ]
+    },
+    {
+      "boneName": "RHand",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.089139797, "y": 0.326666772, "z": -0.249851212, "w": 0.907147944 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.089139804, "y": 0.326666772, "z": -0.249851212, "w": 0.907147944 }
+        }
+      ]
+    },
+    {
+      "boneName": "LHand",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.106482998, "y": -0.530382216, "z": 0.067367099, "w": 0.838342309 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.106483005, "y": -0.530382216, "z": 0.067367099, "w": 0.838342309 }
+        }
+      ]
+    },
+    {
+      "boneName": "RHipjoint",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.112954549, "y": 0.000000000, "z": 0.000000000, "w": 0.993600190 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.112954557, "y": 0.000000000, "z": 0.000000000, "w": 0.993600190 }
+        }
+      ]
+    },
+    {
+      "boneName": "LHipjoint",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.203994200, "y": 0.000000000, "z": 0.000000000, "w": 0.978972137 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.203994200, "y": 0.000000000, "z": 0.000000000, "w": 0.978972137 }
+        }
+      ]
+    },
+    {
+      "boneName": "RKnees",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.082962759, "y": 0.000000000, "z": 0.000000000, "w": 0.996552646 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.082962766, "y": 0.000000000, "z": 0.000000000, "w": 0.996552706 }
+        }
+      ]
+    },
+    {
+      "boneName": "LKnees",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.190923184, "y": 0.000000000, "z": 0.000000000, "w": 0.981604993 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.190923184, "y": 0.000000000, "z": 0.000000000, "w": 0.981605053 }
+        }
+      ]
+    },
+    {
+      "boneName": "RFeet",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": -0.182053432, "y": 0.000000000, "z": 0.000000000, "w": 0.983288646 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": -0.182053447, "y": 0.000000000, "z": 0.000000000, "w": 0.983288646 }
+        }
+      ]
+    },
+    {
+      "boneName": "LFeet",
+      "keyframes": [
+        {
+          "frame": 4,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": 0.000000000, "w": 1.000000000 }
+        },
+        {
+          "frame": 13,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": 0.000000000, "w": 1.000000000 }
+        }
+      ]
+    }
+  ]
+}

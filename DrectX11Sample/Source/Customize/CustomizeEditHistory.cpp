@@ -37,7 +37,7 @@ bool EqualAttack(const AttackEditState &a, const AttackEditState &b)
 		const auto &d = s.attackData;
 
 		return std::tie(s.hitFrameAdvantage, s.guardFrameAdvantage, d.attackDataId, d.displayName, d.damage,
-						d.hitstunFrames, d.guardstunFrames, d.attackKind, d.commandId, d.usableState, d.attackHeight,
+						d.hitstunFrames, d.guardstunFrames, s.throwTechFrames, d.attackKind, d.commandId, d.usableState, d.attackHeight,
 						d.hitReactionType, d.motionDataId, d.hitSoundId, d.frame.startup, d.frame.active,
 						d.frame.recovery, d.canAttackCancel, d.cancelSetting.startFrame, d.cancelSetting.endFrame,
 						d.cancelSetting.cancelTypes);

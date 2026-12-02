@@ -29,7 +29,8 @@ namespace
 #if defined(_DEBUG)
 constexpr const char *CommonMotionLabels[] = {"Idle",		 "WalkForward", "WalkBack", "Crouch",  "Guard",
 											  "CrouchGuard", "JumpStart",	"JumpLoop", "Hitstun", "AirHitstun",
-											  "AirToDown",	 "Down",		"Wakeup",	"Win"};
+											  "AirToDown",	 "Down",		"Wakeup",	"Win",
+											  "ThrowWait", "ThrownWait", "ThrowTechEscape", "ThrowTechCountered"};
 #endif
 
 /// <summary>
@@ -172,6 +173,9 @@ void CustomizeFlowController::DrawInterface(Renderer &renderer)
 		break;
 	case CustomizeMode::AttackCategorySelect:
 		DrawSelectionMenu(renderer, categoryMenuSelection, true);
+#if defined(_DEBUG)
+		DrawDebugMenu();
+#endif
 		break;
 	case CustomizeMode::AttackSlotSelect:
 	case CustomizeMode::CharacterSlotSelect:
@@ -266,7 +270,7 @@ void CustomizeFlowController::NavigateBack()
 }
 
 /// <summary>
-/// 開発用の汎用モーション編集入口だけを描画する。ゲーム用UIとは独立させる。
+/// 開発用の汎用モーション・共通投げの編集入口を描画する。ゲーム用UIとは独立させる。
 /// </summary>
 #if defined(_DEBUG)
 void CustomizeFlowController::DrawDebugMenu()
@@ -274,7 +278,11 @@ void CustomizeFlowController::DrawDebugMenu()
 	// 開発用なのでゲーム用UIとは分ける、デバッグビルドのみ有効。
 	if (ImGui::Begin("Customize Debug"))
 	{
-		if (ImGui::Button("Common Motion Editor"))
+		if (mode == CustomizeMode::AttackCategorySelect && ImGui::Button("共通投げ設定"))
+		{
+			pendingThrowEditor = true;
+		}
+		if (mode == CustomizeMode::MainMenu && ImGui::Button("Common Motion Editor"))
 		{
 			pendingCommonMotionRequest = true;
 		}
@@ -388,6 +396,16 @@ void CustomizeFlowController::UpdateCreationMenu()
 /// </summary>
 void CustomizeFlowController::UpdateAttackCategorySelect()
 {
+#if defined(_DEBUG)
+	if (pendingThrowEditor)
+	{
+		pendingThrowEditor = false;
+		SceneManager::GetInstance().RequestChangeScene(std::make_unique<CustomizeAttackScene>(
+			width, height, CustomizeAttackSlot{CustomizeAttackCategory::Ground, 0, true}));
+		return;
+	}
+#endif
+
 	UpdateMenuPointer(categoryMenuInput, GameUI::UIInputSystem::GetFrame(), categoryMenuSelection, true);
 
 	int request = -1;

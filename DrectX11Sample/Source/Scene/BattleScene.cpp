@@ -3,6 +3,8 @@
 #include "Component/BattleCameraFollowComponent.h"
 #include "Component/BattleTimerComponent.h"
 #include "Component/CharacterAttackDataComponent.h"
+#include "Data/ThrowData.h"
+#include "System/ThrowSystem.h"
 #include "Component/HealthGaugeComponent.h"
 #include "Component/HitBoxComponent.h"
 #include "Component/ModelComponent.h"
@@ -156,8 +158,20 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			SoundManager::PrepareSound(SoundIds::HitHard));
 
 		PreparedSceneLoad result;
-		result.apply = [normalHit, hardHit, resultMusic](Scene &)
+		auto throwData = std::make_shared<ThrowData>();
+		const bool loadedThrow = LoadCommonThrowData(*throwData);
+		if (loadedThrow)
 		{
+			result.motionIds.push_back(throwData->motionDataId);
+		}
+
+		result.apply = [normalHit, hardHit, resultMusic, throwData, loadedThrow](Scene &scene)
+		{
+			if (loadedThrow)
+			{
+				static_cast<BattleScene&>(scene).commonThrow = throwData;
+			}
+
 			auto &sound = SoundManager::GetInstance();
 			sound.RegisterSound(SoundIds::ResultBgm01, std::move(*resultMusic), true, true);
 			sound.RegisterSound(SoundIds::HitNormal, std::move(*normalHit), false, false);
@@ -168,7 +182,9 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 	};
 	request.motionIds = {"Common/Idle", "Common/WalkForward", "Common/WalkBack", "Common/Crouch",
 						 "Common/Guard", "Common/CrouchGuard", "Common/JumpStart", "Common/JumpLoop",
-						 "Common/Hitstun", "Common/AirHitstun", "Common/AirToDown", "Common/Down", "Common/Wakeup", "Common/Win"};
+						 "Common/Hitstun", "Common/AirHitstun", "Common/AirToDown", "Common/Down", "Common/Wakeup", "Common/Win",
+						 ThrowSystem::WaitMotion, ThrowSystem::CaughtMotion, ThrowSystem::EscapeMotion,
+						 ThrowSystem::CounteredMotion};
 
 	for (const auto &player : setupData.players)
 	{
@@ -205,6 +221,7 @@ void BattleScene::BuildRoundWorld()
 {
 	//ワールドを初期化
 	world.Clear();
+	world.SetCommonThrow(commonThrow);
 	//カメラを生成
 	GameObjectId cameraId = world.CreateTransform("MainCamera");
 	world.AddComponent<BattleCameraFollowComponent>(cameraId);
@@ -402,6 +419,7 @@ void BattleScene::RunRoundEnding()
 	if (!postStopMotionStarted && endingFrame >= release)
 	{
 		world.ClearHitStop();
+		world.throwPair = {};
 		for (int side = 0; side < World::BattlePlayerCount; ++side)
 		{
 			const auto id = world.GetBattlePlayerId(side);
@@ -567,8 +585,6 @@ void BattleScene::RunActiveRound()
 		PlayerControlSystem::Update(world);
 		// Velocity を Transform に反映する
 		MovementSystem::Update(world);
-		// カメラ位置を更新する
-		BattleCameraSystem::Update(world);
 		// 地面、壁、プレイヤー同士のめり込みを修正する
 		EmbedResolveSystem::Update(world);
 		// プレイヤーの状態を元に、今フレーム攻撃を受けるかを記録する
@@ -579,6 +595,8 @@ void BattleScene::RunActiveRound()
 		HitResolveSystem::Update(world);
 		// 攻撃を食らった場合、吹っ飛び用の値をVelocityに記録する
 		HitReactionSystem::Update(world);
+		ThrowSystem::Update(world);
+		BattleCameraSystem::Update(world);
 		PlayerInvincibilitySystem::Update(world);
 		// モーションを更新する
 		MotionSystem::Update(world);
@@ -752,6 +770,8 @@ void BattleScene::InitializeBattleHUD()
 void BattleScene::RunInitialWorldSetup()
 {
 	SpawnDestroySystem::Update(world);
+
+
 	BattleCameraSystem::Update(world);
 	BattleHUDSystem::Update(world, width, height);
 	MotionSystem::Update(world);
@@ -1007,6 +1027,19 @@ void BattleScene::DrawDebugHitBoxes(Renderer& renderer)
 		const Color& currentHurtBoxColor = state->isInvincible ? invincibleHurtBoxColor : hurtBoxColor;
 		drawRect(basePosition, hitBox->hurtBox, state->facingDirection, currentHurtBoxColor);
 		drawRect(basePosition, hitBox->pushBox, state->facingDirection, pushBoxColor);
+
+		if (state->currentActionState == PlayerActionState::ThrowStartup)
+		{
+			const auto* throwData = world.GetCommonThrow();
+			if (throwData && IsAttackFrameActive(throwData->frame, state->actionFrame))
+			{
+				for (const auto& box : throwData->hitboxes)
+				{
+					drawRect(basePosition, {box.offset, box.size, true}, state->facingDirection, Color(1, 0.6f, 0, 0.6f));
+				}
+			}
+			continue;
+		}
 
 		const bool isAttackState = state->currentActionState == PlayerActionState::GroundAttack
 			|| state->currentActionState == PlayerActionState::AirAttack;

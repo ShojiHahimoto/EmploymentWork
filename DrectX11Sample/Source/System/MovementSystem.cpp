@@ -9,6 +9,7 @@
 #include "Component/VelocityComponent.h"
 #include "System/TransformSystem.h"
 #include "Core/World.h"
+#include "Data/ThrowData.h"
 
 #include <algorithm>
 
@@ -98,6 +99,11 @@ void MovementSystem::ApplyAirGravity(World& world)
 			continue;
 		}
 
+		if (state->currentActionState == PlayerActionState::ThrowLocked)
+		{
+			continue;
+		}
+
 		const HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(object.id);
 		const CharacterAttackDataComponent* attackData = world.GetComponent<CharacterAttackDataComponent>(object.id);
 
@@ -165,20 +171,25 @@ void MovementSystem::ApplyAttackMovement(World& world)
 		}
 
 		if (state->currentActionState != PlayerActionState::GroundAttack
-			&& state->currentActionState != PlayerActionState::AirAttack)
+			&& state->currentActionState != PlayerActionState::AirAttack
+			&& state->currentActionState != PlayerActionState::ThrowStartup)
 		{
 			continue;
 		}
 
 		const CharacterAssignedAttackData* assignedAttack = FindAssignedAttack(attackData, hitBox->currentAttack.slotId);
-		if (!assignedAttack || assignedAttack->attack.movementKeys.empty())
+		const auto* throwData = world.GetCommonThrow();
+		const auto* movementKeys = state->currentActionState == PlayerActionState::ThrowStartup
+			? (throwData ? &throwData->movementKeys : nullptr)
+			: (assignedAttack ? &assignedAttack->attack.movementKeys : nullptr);
+		if (!movementKeys || movementKeys->empty())
 		{
 			continue;
 		}
 
-		const Vector2 currentOffset = SampleAttackMovementOffset(assignedAttack->attack, state->actionFrame);
+		const Vector2 currentOffset = SampleAttackMovementOffset(*movementKeys, state->actionFrame);
 		const Vector2 previousOffset = state->actionFrame > 0
-			? SampleAttackMovementOffset(assignedAttack->attack, state->actionFrame - 1)
+			? SampleAttackMovementOffset(*movementKeys, state->actionFrame - 1)
 			: Vector2::Zero;
 		const Vector2 delta = currentOffset - previousOffset;
 		if (delta.LengthSquared() <= 0.000001f)
@@ -247,17 +258,18 @@ bool MovementSystem::ShouldApplyGravity(const TransformComponent& transform, con
 /// <summary>
 /// 攻撃開始位置から見た相対移動量を、movementKeys から線形補間して取得する。
 /// </summary>
-/// <param name="attack">参照する AttackData。</param>
+/// <param name="movementKeys">打撃または投げの移動キー。</param>
 /// <param name="actionFrame">攻撃開始を 0 とする現在フレーム。</param>
 /// <returns>攻撃開始地点からの相対移動量。キーがない場合は 0。</returns>
-Vector2 MovementSystem::SampleAttackMovementOffset(const AttackData& attack, int actionFrame)
+Vector2 MovementSystem::SampleAttackMovementOffset(
+	const std::vector<AttackMovementKeyData>& movementKeys, int actionFrame)
 {
-	if (attack.movementKeys.empty() || actionFrame < 0)
+	if (movementKeys.empty() || actionFrame < 0)
 	{
 		return Vector2::Zero;
 	}
 
-	auto [previousKey, nextKey] = KeyframeSearch::FindNeighbors(attack.movementKeys, actionFrame);
+	auto [previousKey, nextKey] = KeyframeSearch::FindNeighbors(movementKeys, actionFrame);
 
 	if (!previousKey && nextKey)
 	{

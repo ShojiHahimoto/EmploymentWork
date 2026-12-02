@@ -7,6 +7,7 @@
 #include "Data/AttackData.h"
 #include "System/TransformSystem.h"
 #include "Core/World.h"
+#include "Data/ThrowData.h"
 
 #include <algorithm>
 
@@ -141,13 +142,14 @@ namespace
 	/// <param name="world">ヒット結果を書き込む World。</param>
 	/// <param name="attacker">攻撃側 GameObject。</param>
 	/// <param name="defender">防御側 GameObject。</param>
-	/// <param name="assignedAttack">攻撃側が現在実行している技データ。</param>
+	/// <param name="assignedAttack">打撃データ。投げの場合はnullptr。</param>
+	/// <param name="throwData">共通投げデータ。打撃の場合はnullptr。</param>
 	/// <returns>この防御側にヒット結果を追加した場合は true。</returns>
 	bool TryCollectHitAgainstDefender(
 		World& world,
 		const GameObject& attacker,
 		const GameObject& defender,
-		const CharacterAssignedAttackData& assignedAttack)
+		const CharacterAssignedAttackData* assignedAttack, const ThrowData* throwData)
 	{
 		const TransformComponent* attackerTransform = world.GetTransform(attacker.id);
 		const StateComponent* attackerState = world.GetComponent<StateComponent>(attacker.id);
@@ -159,7 +161,16 @@ namespace
 			return false;
 		}
 
-		if (!CanDefenderReceiveAttack(*defenderState))
+		const auto defenderAction = defenderState->currentActionState;
+		if (defenderAction == PlayerActionState::ThrowLocked
+			|| (!throwData && !CanDefenderReceiveAttack(*defenderState)))
+		{
+			return false;
+		}
+
+		if (throwData && (!defenderState->isGrounded || defenderAction == PlayerActionState::Hitstun
+			|| defenderAction == PlayerActionState::AirHitstun || defenderAction == PlayerActionState::Down
+			|| defenderAction == PlayerActionState::WakeUp))
 		{
 			return false;
 		}
@@ -177,14 +188,16 @@ namespace
 			defenderHitBox->hurtBox.offset,
 			defenderHitBox->hurtBox.size);
 
-		if (!IsAttackFrameActive(assignedAttack.attack.frame, attackerState->actionFrame))
+		const auto& frames = throwData ? throwData->frame : assignedAttack->attack.frame;
+		const auto& hitboxes = throwData ? throwData->hitboxes : assignedAttack->attack.hitboxes;
+		if (!IsAttackFrameActive(frames, attackerState->actionFrame))
 		{
 			return false;
 		}
 
-		for (size_t hitboxIndex = 0; hitboxIndex < assignedAttack.attack.hitboxes.size(); ++hitboxIndex)
+		for (size_t hitboxIndex = 0; hitboxIndex < hitboxes.size(); ++hitboxIndex)
 		{
-			const AttackHitboxData& attackHitbox = assignedAttack.attack.hitboxes[hitboxIndex];
+			const AttackHitboxData& attackHitbox = hitboxes[hitboxIndex];
 			if (!IsAttackHitboxShapeValid(attackHitbox))
 			{
 				continue;
@@ -212,21 +225,27 @@ namespace
 				overlapCenter.x,
 				overlapCenter.y,
 				(attackerPosition.z + defenderPosition.z) * 0.5f - 0.2f);
-			result.attackSlotId = assignedAttack.slotId;
-			result.attackDataId = assignedAttack.attack.attackDataId;
-			result.attackDisplayName = assignedAttack.attack.displayName;
-			result.hitSoundId = assignedAttack.attack.hitSoundId;
-			result.damage = assignedAttack.attack.damage;
-			result.hitstunFrames = assignedAttack.attack.hitstunFrames;
-			result.guardstunFrames = assignedAttack.attack.guardstunFrames;
-			result.attackKind = assignedAttack.attack.attackKind;
-			result.attackHeight = assignedAttack.attack.attackHeight;
-			result.attackUsableState = assignedAttack.attack.usableState;
-			// 空中技はリアクションタイプを持たず、常に Normal として扱う。
-			result.hitReactionType = assignedAttack.attack.usableState == AttackUsableState::Air
-				? HitReactionType::Normal
-				: assignedAttack.attack.hitReactionType;
+			result.isThrow = throwData != nullptr;
 			result.hitboxIndex = static_cast<int>(hitboxIndex);
+			if (throwData)
+			{
+				world.AddHitCollisionResult(result);
+				return true;
+			}
+
+			result.attackSlotId = assignedAttack->slotId;
+			const auto& attack = assignedAttack->attack;
+			result.attackDataId = attack.attackDataId;
+			result.attackDisplayName = attack.displayName;
+			result.hitSoundId = attack.hitSoundId;
+			result.damage = attack.damage;
+			result.hitstunFrames = attack.hitstunFrames;
+			result.guardstunFrames = attack.guardstunFrames;
+			result.attackKind = attack.attackKind;
+			result.attackHeight = attack.attackHeight;
+			result.attackUsableState = attack.usableState;
+			result.hitReactionType = attack.usableState == AttackUsableState::Air
+				? HitReactionType::Normal : attack.hitReactionType;
 			world.AddHitCollisionResult(result);
 			return true;
 		}
@@ -256,17 +275,17 @@ void HitCollisionSystem::Update(World& world)
 			continue;
 		}
 
-		if (!IsAttackState(attackerState->currentActionState)
+		const bool throwing = attackerState->currentActionState == PlayerActionState::ThrowStartup;
+		if (!throwing && (!IsAttackState(attackerState->currentActionState)
 			|| attackerHitBox->currentAttack.slotId.empty()
-			|| attackerHitBox->currentAttack.hasHit)
+			|| attackerHitBox->currentAttack.hasHit))
 		{
 			continue;
 		}
 
-		const CharacterAssignedAttackData* assignedAttack = FindAssignedAttack(
-			*attackData,
-			attackerHitBox->currentAttack.slotId);
-		if (!assignedAttack)
+		const auto* throwData = throwing ? world.GetCommonThrow() : nullptr;
+		const auto* assignedAttack = throwing ? nullptr : FindAssignedAttack(*attackData, attackerHitBox->currentAttack.slotId);
+		if (!assignedAttack && !throwData)
 		{
 			continue;
 		}
@@ -278,7 +297,7 @@ void HitCollisionSystem::Update(World& world)
 				continue;
 			}
 
-			if (TryCollectHitAgainstDefender(world, attacker, defender, *assignedAttack))
+			if (TryCollectHitAgainstDefender(world, attacker, defender, assignedAttack, throwData))
 			{
 				break;
 			}

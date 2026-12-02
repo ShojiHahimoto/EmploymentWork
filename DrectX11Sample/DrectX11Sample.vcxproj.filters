@@ -312,6 +312,9 @@
     <ClCompile Include="Source\System\EmbedResolveSystem.cpp">
       <Filter>ソース ファイル\System</Filter>
     </ClCompile>
+    <ClCompile Include="Source\System\ThrowSystem.cpp">
+      <Filter>ソース ファイル\System</Filter>
+    </ClCompile>
     <ClCompile Include="Source\System\EffectRenderSystem.cpp">
       <Filter>ソース ファイル\System</Filter>
     </ClCompile>
@@ -530,6 +533,9 @@
     <ClInclude Include="Source\System\EmbedResolveSystem.h">
       <Filter>ヘッダー ファイル\System</Filter>
     </ClInclude>
+    <ClInclude Include="Source\System\ThrowSystem.h">
+      <Filter>ヘッダー ファイル\System</Filter>
+    </ClInclude>
     <ClInclude Include="Source\System\EffectRenderSystem.h">
       <Filter>ヘッダー ファイル\System</Filter>
     </ClInclude>
@@ -693,6 +699,9 @@
       <Filter>ヘッダー ファイル\Input</Filter>
     </ClInclude>
     <ClInclude Include="Source\Data\AttackData.h">
+      <Filter>ヘッダー ファイル\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Data\ThrowData.h">
       <Filter>ヘッダー ファイル\Data</Filter>
     </ClInclude>
     <ClInclude Include="Source\Data\AttackDataSaver.h">

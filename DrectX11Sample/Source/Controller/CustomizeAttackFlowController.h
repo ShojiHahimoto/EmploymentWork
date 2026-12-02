@@ -17,6 +17,7 @@ struct CustomizeAttackSlot
 {
 	CustomizeAttackCategory category;
 	int index;
+	bool commonThrow = false;
 };
 
 struct CustomizeCommonMotionSlot

@@ -12,4 +12,5 @@ struct CharacterAttackDataComponent : public Component
 {
 	// slotId と読み込み済み AttackData の対応。System は JSON ではなくここを読む。
 	std::vector<CharacterAssignedAttackData> attacks;
+
 };

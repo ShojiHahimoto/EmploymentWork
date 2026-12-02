@@ -54,7 +54,7 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 
 	if (const auto *slot = std::get_if<CustomizeAttackSlot>(&target))
 	{
-		prepared.attack.SelectSlot(slot->category, slot->index);
+		prepared.attack.SelectSlot(slot->category, slot->index, slot->commonThrow);
 		const std::string oldId = prepared.attack.GetDraft().motionDataId;
 		prepared.attack.EnsureDraftMotionDataId();
 
@@ -68,7 +68,8 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 		const auto &common = std::get<CustomizeCommonMotionSlot>(target);
 		prepared.commonMotionId = "Common/" + common.name;
 		prepared.attack.PrepareCommonMotionPreview(prepared.commonMotionId);
-		prepared.status = prepared.motion.LoadDraft(prepared.commonMotionId, common.name, 30, true);
+		prepared.status = prepared.motion.LoadDraft(prepared.commonMotionId, common.name, 30,
+			!common.name.starts_with("Throw"));
 	}
 
 	return prepared;
@@ -160,7 +161,7 @@ void CustomizeAttackFlowController::NavigateBack()
 	if (const auto *slot = std::get_if<CustomizeAttackSlot>(&target))
 	{
 		SceneManager::GetInstance().RequestChangeScene(
-			std::make_unique<CustomizeSelectScene>(width, height, CustomizeMode::AttackSlotSelect, slot->category));
+			std::make_unique<CustomizeSelectScene>(width, height, slot->commonThrow ? CustomizeMode::AttackCategorySelect : CustomizeMode::AttackSlotSelect, slot->category));
 
 		return;
 	}

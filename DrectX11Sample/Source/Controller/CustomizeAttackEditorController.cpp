@@ -1,6 +1,7 @@
 ﻿#include "Controller/CustomizeAttackEditorController.h"
 
 #include "Data/AttackDataSaver.h"
+#include "Data/ThrowData.h"
 #include "Data/CharacterDataLoader.h"
 #include "Data/MotionDataLoader.h"
 #include <SimpleMath.h>
@@ -125,11 +126,38 @@ void ClampAttackDataValues(AttackData &attackData)
 /// <param name="category">編集する技カテゴリ。</param>
 /// <param name="slotIndex">カテゴリ内スロット番号。</param>
 /// <returns>ユーザー表示用の処理結果メッセージ。</returns>
-std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory category, int slotIndex)
+/// <param name="commonThrow">共通投げ設定を開く場合はtrue。</param>
+std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory category, int slotIndex, bool commonThrow)
 {
 	selectedCategory = category;
 	selectedSlotIndex = slotIndex;
-	editingAttackDataId = BuildAttackDataId(category, slotIndex);
+	editingAttackDataId = commonThrow ? ThrowData::CommonId : BuildAttackDataId(category, slotIndex);
+
+	state.throwTechFrames.reset();
+	if (commonThrow)
+	{
+		ThrowData data;
+		const bool loaded = LoadCommonThrowData(data);
+		state.attackData = {};
+		state.attackData.attackDataId = editingAttackDataId;
+		state.attackData.displayName = loaded ? data.displayName : "Common Throw";
+		state.attackData.motionDataId = data.motionDataId;
+		state.attackData.damage = data.damage;
+		state.attackData.frame = data.frame;
+		state.attackData.hitboxes = std::move(data.hitboxes);
+		state.attackData.movementKeys = std::move(data.movementKeys);
+		state.throwTechFrames = data.throwTechFrames;
+		if (state.attackData.hitboxes.empty())
+		{
+			state.attackData.hitboxes.emplace_back();
+		}
+
+		ClampAttackDataValues(state.attackData);
+		FromStunFramesToFrameAdvantage();
+		CopyDisplayNameToBuffer();
+		CopyMotionDataIdToBuffer();
+		return loaded ? "Loaded common throw data." : "New common throw draft.";
+	}
 
 	std::string statusMessage;
 	const bool hasSavedData = std::filesystem::exists(BuildAttackDataPath(editingAttackDataId));
@@ -184,6 +212,21 @@ std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory 
 std::string CustomizeAttackEditorController::SaveDraft()
 {
 	SyncDraftFromEditor();
+
+	if (state.throwTechFrames)
+	{
+		const auto& fields = state.attackData;
+		ThrowData data;
+		data.displayName = fields.displayName;
+		data.motionDataId = fields.motionDataId;
+		data.damage = fields.damage;
+		data.throwTechFrames = *state.throwTechFrames;
+		data.frame = fields.frame;
+		data.hitboxes = fields.hitboxes;
+		data.movementKeys = fields.movementKeys;
+
+		return SaveCommonThrowData(data) ? "Saved: assets/AttackData/Throw/Common.json" : "Save failed.";
+	}
 
 	if (AttackDataSaver::SaveAttackData(editingAttackDataId, state.attackData))
 	{
@@ -285,7 +328,8 @@ void CustomizeAttackEditorController::FromFrameAdvantageToStunFrames()
 /// <summary>編集中の技に、スロット単位で一意になる MotionData ID を割り当てる。</summary>
 void CustomizeAttackEditorController::EnsureDraftMotionDataId()
 {
-	const std::string expectedMotionDataId = BuildMotionDataId(selectedCategory, selectedSlotIndex);
+	const std::string expectedMotionDataId = state.throwTechFrames.has_value()
+		? ThrowData::CommonMotionId : BuildMotionDataId(selectedCategory, selectedSlotIndex);
 
 	if (state.attackData.motionDataId.empty() || state.attackData.motionDataId == "debug_right_arm_wave" ||
 		state.attackData.motionDataId == BuildAttackDataId(selectedCategory, selectedSlotIndex) ||

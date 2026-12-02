@@ -5,6 +5,7 @@
 #include "Component/MotionPlayerComponent.h"
 #include "Core/GameObject.h"
 #include "Data/AttackData.h"
+#include <optional>
 #include "Data/MotionData.h"
 #include "Resource/ModelResource.h"
 
@@ -44,7 +45,7 @@ private:
 	static bool IsAttackMotionDataId(const std::string& motionDataId);
 	static bool IsAttackActionState(PlayerActionState actionState);
 	static bool ApplyMotionPlayer(SkeletonPoseComponent& pose, MotionPlayerComponent& player,
-		const ModelResource& model, const AttackData* attack);
+		const ModelResource& model, std::optional<AttackUsableState> actionBase);
 	static DirectX::SimpleMath::Vector3 SampleRootOffset(
 		const MotionData& motion,
 		int frame);

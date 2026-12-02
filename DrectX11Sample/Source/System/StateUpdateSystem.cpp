@@ -5,6 +5,7 @@
 #include "Component/HitBoxComponent.h"
 #include "Component/VelocityComponent.h"
 #include "Core/World.h"
+#include "Data/ThrowData.h"
 
 #include <algorithm>
 
@@ -89,6 +90,17 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId)
 		? inputHistory->frames[inputHistory->latestFrameIndex]
 		: neutralInputFrame;
 
+	const auto* commonThrow = world.GetCommonThrow();
+	const auto action = state->currentActionState;
+	const bool canStartThrow = action == PlayerActionState::Idle || action == PlayerActionState::FrontWalk
+		|| action == PlayerActionState::BackWalk || action == PlayerActionState::Crouch;
+	if (commonThrow && state->isGrounded && !state->hitstunRequested && canStartThrow && inputFrame.throwButton.trigger)
+	{
+		ApplyActionState(*state, hitBox, attackData, commandBuffer, {PlayerActionState::ThrowStartup, true});
+		state->actionDurationFrames = GetAttackTotalFrames(commonThrow->frame);
+		return;
+	}
+
 	const PlayerActionDecision decision = DecideNextAction(*state, *velocity, inputFrame, commandBuffer, hitBox, attackData);
 	ApplyActionState(*state, hitBox, attackData, commandBuffer, decision);
 }
@@ -155,6 +167,16 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 		}
 
 		return { state.currentActionState, false };
+	}
+
+	if (state.currentActionState == PlayerActionState::ThrowLocked)
+	{
+		return {PlayerActionState::ThrowLocked, false};
+	}
+
+	if (state.currentActionState == PlayerActionState::ThrowStartup && !IsActionFinished(state))
+	{
+		return {PlayerActionState::ThrowStartup, false};
 	}
 
 	if (IsJumpStartupAction(state.currentActionState))
@@ -733,6 +755,7 @@ bool StateUpdateSystem::IsActionFinished(const StateComponent& state)
 		return state.actionFrame >= JumpStartupFrames;
 	case PlayerActionState::GroundAttack:
 	case PlayerActionState::AirAttack:
+	case PlayerActionState::ThrowStartup:
 		return state.actionDurationFrames <= 0 || state.actionFrame >= state.actionDurationFrames;
 	case PlayerActionState::LandingRecovery:
 		return state.actionFrame >= AttackLandingRecoveryFrames;

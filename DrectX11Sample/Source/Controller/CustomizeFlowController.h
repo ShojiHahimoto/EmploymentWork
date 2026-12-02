@@ -34,6 +34,7 @@ class CustomizeFlowController
 	bool menuSubmitReady = false; // 決定入力の連続入力を防ぐ。
 #if defined(_DEBUG)
 	bool pendingCommonMotionRequest = false;
+	bool pendingThrowEditor = false;
 #endif
 	void UpdateCreationMenu();
 	void UpdateMenuPointer(GameUI::Root &root, const GameUI::InputFrame &frame, int &selection, bool categories);

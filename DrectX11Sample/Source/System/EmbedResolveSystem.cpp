@@ -111,7 +111,8 @@ namespace
 		TransformComponent* transform = world.GetTransform(objectId);
 		StateComponent* state = world.GetComponent<StateComponent>(objectId);
 		HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(objectId);
-		if (!transform || !state || !hitBox || !hitBox->pushBox.enabled)
+		if (!transform || !state || !hitBox || !hitBox->pushBox.enabled
+			|| state->currentActionState == PlayerActionState::ThrowLocked)
 		{
 			return false;
 		}

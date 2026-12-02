@@ -86,6 +86,8 @@ struct HitCollisionResult
 	HitReactionType hitReactionType = HitReactionType::Normal;
 	AttackUsableState attackUsableState = AttackUsableState::Ground;
 	int hitboxIndex = -1;
+	/// <summary>接触が打撃ではなく投げの場合はtrue。</summary>
+	bool isThrow = false;
 };
 
 struct HitReactionRequest
@@ -96,6 +98,47 @@ struct HitReactionRequest
 	AttackUsableState attackUsableState = AttackUsableState::Ground;
 	bool guarded = false;
 	bool defenderWasGrounded = true;
+};
+
+struct ThrowData;
+
+enum class ThrowPhase
+{
+	/// <summary>処理中の投げがない。</summary>
+	None,
+	/// <summary>投げの接触が採用され、同フレームの投げ処理を待っている。</summary>
+	Pending,
+	/// <summary>両者を拘束し、被投げ側の抜け入力を受け付けている。</summary>
+	TechWindow,
+	/// <summary>抜け成立後、後退と抜けモーションを進めている。</summary>
+	TechRecovery
+};
+
+/// <summary>一組の投げを同期して進めるラウンド状態。</summary>
+struct ThrowPairState
+{
+	/// <summary>接触の採用から解放までの進行段階。</summary>
+	ThrowPhase phase = ThrowPhase::None;
+	/// <summary>採用された投げの攻撃側ID。</summary>
+	GameObjectId attackerId = INVALID_GAME_OBJECT_ID;
+	/// <summary>採用された投げの対象側ID。</summary>
+	GameObjectId defenderId = INVALID_GAME_OBJECT_ID;
+	/// <summary>受付を経由せず接触と同じフレームで抜ける場合はtrue。</summary>
+	bool immediateTech = false;
+	/// <summary>同時抜けとして両者に抜けた側のモーションを使う場合はtrue。</summary>
+	bool mutualTech = false;
+	/// <summary>現在の段階で経過したフレーム数。</summary>
+	int frame = 0;
+	/// <summary>受付または抜け演出に割り当てた総フレーム数。</summary>
+	int duration = 0;
+	/// <summary>抜け成立時点の投げ側の座標。</summary>
+	DirectX::SimpleMath::Vector3 attackerStart;
+	/// <summary>抜け成立時点の被投げ側の座標。</summary>
+	DirectX::SimpleMath::Vector3 defenderStart;
+	/// <summary>壁補正を反映した投げ側の後退先。</summary>
+	DirectX::SimpleMath::Vector3 attackerEnd;
+	/// <summary>壁補正を反映した被投げ側の後退先。</summary>
+	DirectX::SimpleMath::Vector3 defenderEnd;
 };
 
 class World
@@ -110,6 +153,10 @@ public:
 	GameObjectId CreateTransform();
 	GameObjectId CreateTransform(const std::string& name);
 	void Clear();
+	void SetCommonThrow(std::shared_ptr<const ThrowData> data);
+	const ThrowData* GetCommonThrow() const;
+	/// <summary>現在進行している投げ一組の状態。</summary>
+	ThrowPairState throwPair;
 
 	std::vector<GameObject>& GetGameObjects();
 	const std::vector<GameObject>& GetGameObjects() const;
@@ -189,6 +236,8 @@ public:
 	void DestroyGameObjectImmediate(GameObjectId objectId);
 
 private:
+	/// <summary>ラウンド内で両プレイヤーが参照する共通投げ設定。</summary>
+	std::shared_ptr<const ThrowData> commonThrow;
 	std::vector<GameObject> gameObjects;
 	std::vector<SpawnRequest> spawnRequests;
 	std::vector<DestroyRequest> destroyRequests;

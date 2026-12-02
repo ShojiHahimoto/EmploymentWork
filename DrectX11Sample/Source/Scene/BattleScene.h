@@ -32,6 +32,7 @@ private:
 	BattleResultMenu resultMenu;
 	std::array<int, 2> visibleRoundPoints{};
 	BattleRoundTiming roundTiming;
+	std::shared_ptr<const ThrowData> commonThrow;
 	int introFrame = 0;
 	bool rematchFadeIn = false;
 	int endingFrame = 0;

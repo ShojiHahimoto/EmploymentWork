@@ -54,6 +54,8 @@ GameObjectId World::CreateTransform(const std::string& name)
 /// </summary>
 void World::Clear()
 {
+	commonThrow.reset();
+	throwPair = {};
 	gameObjects.clear();
 	spawnRequests.clear();
 	destroyRequests.clear();
@@ -67,9 +69,21 @@ void World::Clear()
 	activeCameraId = INVALID_GAME_OBJECT_ID;
 }
 
-/// <summary>
-/// World が保持している GameObject 配列を取得する。
-/// </summary>
+/// <summary>ラウンドで共有する投げ設定を登録する。</summary>
+/// <param name="data">ロード済みの共通投げ設定。</param>
+void World::SetCommonThrow(std::shared_ptr<const ThrowData> data)
+{
+	commonThrow = std::move(data);
+}
+
+/// <summary>ラウンドで共有する投げ設定を取得する。</summary>
+/// <returns>投げ設定。未登録の場合はnullptr。</returns>
+const ThrowData* World::GetCommonThrow() const
+{
+	return commonThrow.get();
+}
+
+/// <summary>World が保持している GameObject 配列を取得する。</summary>
 /// <returns>変更可能な GameObject 配列。</returns>
 std::vector<GameObject>& World::GetGameObjects()
 {

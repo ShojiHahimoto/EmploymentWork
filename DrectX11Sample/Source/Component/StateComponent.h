@@ -25,6 +25,8 @@ enum class PlayerActionState
 	CrouchGuardstun,			//しゃがみガード硬直
 	AirHitstun,					//空中ヒット硬直
 	Down,						//ダウン
+	ThrowLocked,                // 投げ抜け受付中または抜け演出中。
+	ThrowStartup,               // 投げの発生・持続・空振り硬直。
 	WakeUp,						//起き上がり
 };
 

@@ -109,6 +109,12 @@ void CommandInputSystem::UpdatePlayerCommandBuffer(World& world, GameObjectId ob
 	}
 
 	const InputHistoryFrame& latestFrame = inputHistory->frames[inputHistory->latestFrameIndex];
+	if (state->currentActionState == PlayerActionState::ThrowLocked)
+	{
+		commandBuffer->commands = {};
+		return;
+	}
+
 	if (!world.IsHitStopActive())
 	{
 		RemoveExpiredCommands(*commandBuffer, latestFrame.frameNumber);

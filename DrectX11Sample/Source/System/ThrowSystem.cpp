@@ -1,0 +1,284 @@
+﻿#include "System/ThrowSystem.h"
+
+#include "Component/StateComponent.h"
+#include "Component/HitBoxComponent.h"
+#include "Component/VelocityComponent.h"
+#include "Component/InputHistoryComponent.h"
+#include "Component/CommandBufferComponent.h"
+#include "Data/ThrowData.h"
+#include "Data/MotionData.h"
+#include "System/MovementSystem.h"
+#include "System/EmbedResolveSystem.h"
+#include "System/TransformSystem.h"
+
+#include <algorithm>
+#include <cmath>
+
+using DirectX::SimpleMath::Vector3;
+
+namespace
+{
+	constexpr float TechTargetGap = 12.0f;
+	constexpr float GrabTargetGap = 4.0f;
+	constexpr int DefaultTechFrames = 14;
+
+	/// <summary>通常行動を中断し、投げ専用の状態とフレームへ切り替える。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="id">変更するプレイヤー。</param>
+	/// <param name="action">切り替え先。</param>
+	void SetAction(World& world, GameObjectId id, PlayerActionState action)
+	{
+		if (auto* state = world.GetComponent<StateComponent>(id))
+		{
+			state->currentActionState = action;
+			state->actionFrame = 0;
+			state->actionDurationFrames = 0;
+			state->hitstunRequested = false;
+		}
+		if (auto* velocity = world.GetComponent<VelocityComponent>(id))
+		{
+			MovementSystem::SetVelocity(*velocity, Vector3::Zero);
+		}
+		if (auto* hitBox = world.GetComponent<HitBoxComponent>(id))
+		{
+			hitBox->currentAttack = {};
+		}
+		if (auto* commands = world.GetComponent<CommandBufferComponent>(id))
+		{
+			commands->commands = {};
+		}
+	}
+
+	/// <summary>掴まれた側に今フレームの投げ入力があるかを確認する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="id">投げられたプレイヤー。</param>
+	/// <returns>専用入力が今フレーム押された場合はtrue。</returns>
+	bool HasTechInput(const World& world, GameObjectId id)
+	{
+		const auto* history = world.GetComponent<InputHistoryComponent>(id);
+		return history && history->storedFrameCount > 0 && history->latestFrameIndex >= 0
+			&& history->frames[history->latestFrameIndex].throwButton.trigger;
+	}
+
+	/// <summary>指定方向に、押し合い判定の端が壁に触れるまでの移動余地を求める。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="id">プレイヤー。</param>
+	/// <param name="x">現在の基準座標。</param>
+	/// <param name="sign">移動方向。右が正。</param>
+	/// <returns>壁を越えずに移動できる距離。</returns>
+	float AvailableSpace(const World& world, GameObjectId id, float x, float sign)
+	{
+		const auto* hitBox = world.GetComponent<HitBoxComponent>(id);
+		const auto* state = world.GetComponent<StateComponent>(id);
+		if (hitBox && state && hitBox->pushBox.enabled)
+		{
+			const float facing = state->facingDirection == FacingDirection::Right ? 1.0f : -1.0f;
+			x += hitBox->pushBox.offset.x * facing + hitBox->pushBox.size.x * 0.5f * sign;
+		}
+
+		const float wall = sign < 0.0f ? EmbedResolveSystem::StageMinX : EmbedResolveSystem::StageMaxX;
+		return std::max(0.0f, (wall - x) * sign);
+	}
+
+	/// <summary>通常の投げ接触時に、被投げ側だけを掴み位置へ寄せる。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="attackerX">掴んだ側の基準座標。</param>
+	/// <param name="defender">位置を補正する被投げ側のTransform。</param>
+	void MoveDefenderIntoGrab(World& world, float attackerX, TransformComponent& defender)
+	{
+		auto position = TransformSystem::GetLocalPosition(defender);
+		const float offset = attackerX - position.x;
+		const float distance = std::abs(offset) - GrabTargetGap;
+		if (distance <= 0.0f)
+		{
+			return;
+		}
+
+		const float sign = offset > 0.0f ? 1.0f : -1.0f;
+		const float space = AvailableSpace(world, world.throwPair.defenderId, position.x, sign);
+		position.x += std::min(distance, space) * sign;
+		TransformSystem::SetLocalPosition(defender, position);
+	}
+
+	/// <summary>両者を解放し、この投げを終了する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	void ReleasePair(World& world)
+	{
+		auto& pair = world.throwPair;
+		for (const auto id : {pair.attackerId, pair.defenderId})
+		{
+			const auto* state = world.GetComponent<StateComponent>(id);
+			if (state && state->currentActionState == PlayerActionState::ThrowLocked)
+			{
+				SetAction(world, id, state->isGrounded ? PlayerActionState::Idle : PlayerActionState::Fall);
+			}
+		}
+
+		pair = {};
+	}
+
+	/// <summary>投げ抜け成立時の処理。抜けモーションの再生時間と、壁を考慮した後退先を決める。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="attacker">投げ側の現在位置。</param>
+	/// <param name="defender">被投げ側の現在位置。</param>
+	void BeginTech(World& world, const Vector3& attacker, const Vector3& defender)
+	{
+		auto& pair = world.throwPair;
+		pair.phase = ThrowPhase::TechRecovery;
+		pair.frame = 0;
+		pair.duration = 1;
+		for (const auto id : {pair.attackerId, pair.defenderId})
+		{
+			const auto* motion = MotionDataManager::GetMotionData(ThrowSystem::GetMotionId(world, id));
+			pair.duration = std::max(pair.duration, motion ? motion->totalFrames : DefaultTechFrames);
+			SetAction(world, id, PlayerActionState::ThrowLocked);
+		}
+
+		const auto* attackerState = world.GetComponent<StateComponent>(pair.attackerId);
+		const float sign = attacker.x == defender.x
+			? (attackerState->facingDirection == FacingDirection::Right ? 1.0f : -1.0f)
+			: (attacker.x < defender.x ? 1.0f : -1.0f);
+		const float attackerSpace = AvailableSpace(world, pair.attackerId, attacker.x, -sign);
+		const float defenderSpace = AvailableSpace(world, pair.defenderId, defender.x, sign);
+		const float needed = std::min(std::max(0.0f, TechTargetGap - std::abs(defender.x - attacker.x)),
+			attackerSpace + defenderSpace);
+		const float attackerDistance = std::clamp(needed * 0.5f,
+			std::max(0.0f, needed - defenderSpace), std::min(needed, attackerSpace));
+
+		pair.attackerStart = attacker;
+		pair.defenderStart = defender;
+		pair.attackerEnd = attacker - Vector3(attackerDistance * sign, 0, 0);
+		pair.defenderEnd = defender + Vector3((needed - attackerDistance) * sign, 0, 0);
+	}
+}
+
+/// <summary>打撃との競合に勝った投げを予約し、接触時点の即抜け条件を記録する。</summary>
+/// <param name="world">対象の対戦World。</param>
+/// <param name="contact">採用された投げ接触。</param>
+/// <param name="mutual">双方の投げ判定が届いた場合はtrue。</param>
+void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, bool mutual)
+{
+	auto& pair = world.throwPair;
+	const auto* data = world.GetCommonThrow();
+	const auto* defender = world.GetComponent<StateComponent>(contact.defenderId);
+	if (pair.phase != ThrowPhase::None || !data || !defender)
+	{
+		return;
+	}
+
+	pair.phase = ThrowPhase::Pending;
+	pair.attackerId = contact.attackerId;
+	pair.defenderId = contact.defenderId;
+	const bool defenderCanTechImmediately = defender->currentActionState == PlayerActionState::ThrowStartup
+		&& defender->actionFrame < GetAttackActiveEndFrameExclusive(data->frame);
+	const auto* attacker = world.GetComponent<StateComponent>(contact.attackerId);
+	const bool simultaneousInput = defenderCanTechImmediately && attacker
+		&& attacker->actionFrame == defender->actionFrame;
+	pair.mutualTech = mutual || simultaneousInput;
+	pair.immediateTech = mutual || defenderCanTechImmediately;
+	pair.duration = data->throwTechFrames;
+}
+
+/// <summary>投げ抜け受付と後退を、両者に共通のフレームで進める。</summary>
+/// <param name="world">対象の対戦World。</param>
+void ThrowSystem::Update(World& world)
+{
+	//投げ状態を取得
+	auto& pair = world.throwPair;
+	if (pair.phase == ThrowPhase::None)
+	{
+		return;
+	}
+
+	//コンポーネント取得
+	auto* attacker = world.GetTransform(pair.attackerId);
+	auto* defender = world.GetTransform(pair.defenderId);
+	const auto* attackerState = world.GetComponent<StateComponent>(pair.attackerId);
+	const auto* defenderState = world.GetComponent<StateComponent>(pair.defenderId);
+	if (!attacker || !defender || !attackerState || !defenderState)
+	{
+		ReleasePair(world);
+		return;
+	}
+
+	const auto attackerPosition = TransformSystem::GetLocalPosition(*attacker);
+	const auto defenderPosition = TransformSystem::GetLocalPosition(*defender);
+
+	//投げが発生した場合処理する
+	if (pair.phase == ThrowPhase::Pending)
+	{
+		//両者が同フレームで投げ入力をしていた場合そのまま投げ抜けに進む
+		if (pair.immediateTech)
+		{
+			BeginTech(world, attackerPosition, defenderPosition);
+		}
+		else
+		{
+			//投げの進行度合いを投げ抜け受け付け中にする
+			pair.phase = ThrowPhase::TechWindow;
+			//掴まれた側の座標を補正する
+			MoveDefenderIntoGrab(world, attackerPosition.x, *defender);
+			//投げを行うために、両者の状態を書き換える
+			SetAction(world, pair.attackerId, PlayerActionState::ThrowLocked);
+			SetAction(world, pair.defenderId, PlayerActionState::ThrowLocked);
+			if (pair.duration == 0)
+			{
+				ReleasePair(world);
+			}
+		}
+		return;
+	}
+
+	//投げ抜け受付中
+	if (pair.phase == ThrowPhase::TechWindow)
+	{
+		//投げ入力があったら投げ抜けに進む
+		if (HasTechInput(world, pair.defenderId))
+		{
+			BeginTech(world, attackerPosition, defenderPosition);
+		}
+		//猶予フレームが終わったら投げに進む
+		else if (++pair.frame >= pair.duration)
+		{
+			// 成立後の二体モーションを実装するまでは、ダメージを与えずに解放する。
+			ReleasePair(world);
+		}
+		return;
+	}
+
+	++pair.frame;
+	const float t = std::min(1.0f, static_cast<float>(pair.frame) / std::max(1, pair.duration - 1));
+	const float remaining = 1.0f - t;
+	const float eased = 1.0f - remaining * remaining;
+	TransformSystem::SetLocalPosition(*attacker, Vector3::Lerp(pair.attackerStart, pair.attackerEnd, eased));
+	TransformSystem::SetLocalPosition(*defender, Vector3::Lerp(pair.defenderStart, pair.defenderEnd, eased));
+	if (pair.frame >= pair.duration)
+	{
+		ReleasePair(world);
+	}
+}
+
+/// <summary>投げのフェーズと担当に合う汎用モーションIDを取得する。</summary>
+/// <param name="world">対象の対戦World。</param>
+/// <param name="playerId">再生するプレイヤー。</param>
+/// <returns>投げに参加していなければnullptr。</returns>
+const char* ThrowSystem::GetMotionId(const World& world, GameObjectId playerId)
+{
+	const auto& pair = world.throwPair;
+	const bool attacker = playerId == pair.attackerId;
+	if (!attacker && playerId != pair.defenderId)
+	{
+		return nullptr;
+	}
+
+	if (pair.phase == ThrowPhase::TechWindow)
+	{
+		return attacker ? WaitMotion : CaughtMotion;
+	}
+	if (pair.phase == ThrowPhase::TechRecovery)
+	{
+		return attacker && !pair.mutualTech ? CounteredMotion : EscapeMotion;
+	}
+
+	return nullptr;
+}

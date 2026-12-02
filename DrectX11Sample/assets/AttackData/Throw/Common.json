@@ -1,0 +1,39 @@
+﻿{
+  "attackDataId": "Throw/Common",
+  "displayName": "共通投げ",
+  "attackKind": "Normal",
+  "commandId": "None",
+  "usableState": "Ground",
+  "attackHeight": "High",
+  "motionDataId": "Attack/Throw/Common",
+  "hitSoundId": "",
+  "damage": 1000,
+  "hitstunFrames": 46,
+  "guardstunFrames": 46,
+  "throwTechFrames": 10,
+  "hitReactionType": "Normal",
+  "frame": {
+    "startup": 5,
+    "active": 3,
+    "recovery": 23
+  },
+  "canAttackCancel": false,
+  "cancelSetting": {
+    "startFrame": 0,
+    "endFrame": 0,
+    "cancelTypes": []
+  },
+  "hitboxes": [
+    {
+      "offset": {
+        "x": 2.850,
+        "y": 6.200
+      },
+      "size": {
+        "x": 3.150,
+        "y": 4.350
+      }
+    }
+  ],
+  "movementKeys": []
+}
