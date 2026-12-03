@@ -5,6 +5,7 @@
 #include "Component/TransformComponent.h"
 #include "Component/VelocityComponent.h"
 #include "System/EmbedResolveSystem.h"
+#include "System/StateUpdateSystem.h"
 #include "System/TransformSystem.h"
 #include "Core/World.h"
 
@@ -17,7 +18,6 @@ namespace
 {
 	constexpr float Epsilon = 0.0001f;
 	constexpr float NormalBackDistance = 0.6f;
-	constexpr int DefaultDownFrames = 30;
 
 	struct Aabb2D
 	{
@@ -40,7 +40,6 @@ namespace
 	{
 		float groundBackDistance = NormalBackDistance;
 		Vector3 airVelocity = Vector3::Zero;
-		int downFrames = DefaultDownFrames;
 	};
 
 	/// <summary>
@@ -55,7 +54,6 @@ namespace
 		{
 		case HitReactionType::Down:
 			setting.groundBackDistance = 0.0f;
-			setting.downFrames = DefaultDownFrames;
 			break;
 		case HitReactionType::Burst:
 			setting.airVelocity = Vector3(0.14f, 0.56f, 0.0f);
@@ -273,7 +271,7 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 			ApplyAirBurst(world, request, setting.airVelocity, CameraYFollowMode::Ignore);
 			break;
 		case HitReactionType::Down:
-			ApplyDown(world, request.defenderId, setting.downFrames, DownMotionType::AirToDown);
+			ApplyDown(world, request.defenderId, DownMotionType::AirToDown);
 			break;
 		case HitReactionType::Normal:
 		case HitReactionType::Unknown:
@@ -294,7 +292,7 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 	switch (request.hitReactionType)
 	{
 	case HitReactionType::Down:
-		ApplyDown(world, request.defenderId, setting.downFrames, DownMotionType::Default);
+		ApplyDown(world, request.defenderId, DownMotionType::Default);
 		break;
 	case HitReactionType::Burst:
 	case HitReactionType::HardBurst:
@@ -380,12 +378,10 @@ void HitReactionSystem::ApplyCornerAttackerBack(World& world, const HitReactionR
 /// </summary>
 /// <param name="world">対象 Component を取得する World。</param>
 /// <param name="defenderId">ダウンさせる Player GameObject ID。</param>
-/// <param name="downFrames">Down 状態を維持するフレーム数。</param>
 /// <param name="downMotionType">Down 中に再生する見た目用モーション種別。</param>
 void HitReactionSystem::ApplyDown(
 	World& world,
 	GameObjectId defenderId,
-	int downFrames,
 	DownMotionType downMotionType)
 {
 	PlayerReactionRuntime defender;
@@ -398,7 +394,7 @@ void HitReactionSystem::ApplyDown(
 	defender.state->cameraYFollowMode = CameraYFollowMode::None;
 	defender.state->downMotionType = downMotionType;
 	defender.state->actionFrame = 0;
-	defender.state->actionDurationFrames = downFrames;
+	defender.state->actionDurationFrames = StateUpdateSystem::GetDownFrames(downMotionType);
 	defender.state->isGrounded = true;
 	defender.state->hitstunRequested = false;
 	defender.velocity->velocity = Vector3::Zero;
@@ -457,6 +453,6 @@ void HitReactionSystem::ResolveLandedAirHitstun(World& world)
 			continue;
 		}
 
-		ApplyDown(world, object.id, DefaultDownFrames, DownMotionType::AirToDown);
+		ApplyDown(world, object.id, DownMotionType::AirToDown);
 	}
 }

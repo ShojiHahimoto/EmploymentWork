@@ -22,6 +22,8 @@ struct ThrowData
 	std::string motionDataId = CommonMotionId;
 	/// <summary>投げ成立後に相手から減らすHP。接触や抜けでは適用しない。</summary>
 	int damage = 1000;
+	/// <summary>成立後にHPを減らす0始まりのフレーム。-1は両役が拘束される最終フレーム。</summary>
+	int damageFrame = -1;
 	/// <summary>接触後に被投げ側の抜け入力を受け付けるフレーム数。</summary>
 	int throwTechFrames = 8;
 	/// <summary>始動の発生・持続・空振り硬直の設定。</summary>

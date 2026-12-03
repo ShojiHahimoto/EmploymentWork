@@ -2,6 +2,7 @@
   "displayName": "共通投げ",
   "motionDataId": "Attack/Throw/Common",
   "damage": 1000,
+  "damageFrame": 38,
   "throwTechFrames": 10,
   "frame": {
     "startup": 5,
@@ -70,7 +71,7 @@
       "frame": 43,
       "offset": {
         "x": -10.482,
-        "y": -3.301
+        "y": -3.461
       }
     },
     {

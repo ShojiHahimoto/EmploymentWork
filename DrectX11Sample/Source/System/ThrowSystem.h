@@ -7,6 +7,7 @@ class ThrowSystem
 public:
 	static void QueueContact(World& world, const HitCollisionResult& contact, bool mutual);
 	static void Update(World& world);
+	static void UpdateAfterRoundEnd(World& world);
 	static const char* GetMotionId(const World& world, GameObjectId playerId);
 
 	static constexpr char WaitMotion[] = "Common/ThrowWait";

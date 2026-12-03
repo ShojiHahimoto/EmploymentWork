@@ -1,0 +1,66 @@
+﻿{
+  "presetId": "pose_0007",
+  "displayName": "空中やられ",
+  "bones": [
+    {
+      "boneName": "Head",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "Spine",
+      "rotationQuaternion": { "x": -0.783, "y": 0.000, "z": 0.000, "w": 0.623 }
+    },
+    {
+      "boneName": "Waist",
+      "rotationQuaternion": { "x": 0.906, "y": 0.000, "z": 0.000, "w": 0.423 }
+    },
+    {
+      "boneName": "RShoulder",
+      "rotationQuaternion": { "x": -0.311, "y": -0.686, "z": -0.498, "w": 0.429 }
+    },
+    {
+      "boneName": "LShoulder",
+      "rotationQuaternion": { "x": -0.362, "y": 0.638, "z": 0.498, "w": 0.463 }
+    },
+    {
+      "boneName": "RElbow",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "LElbow",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "RHand",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "LHand",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "RHipjoint",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "LHipjoint",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "RKnees",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "LKnees",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "RFeet",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    },
+    {
+      "boneName": "LFeet",
+      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+    }
+  ]
+}

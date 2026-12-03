@@ -37,17 +37,21 @@ class StateUpdateSystem
 public:
 	// Updates PlayerActionState and actionFrame from input history and current player conditions.
 	static void Update(World& world);
+	static void UpdateAfterRoundEnd(World& world, int winner, bool knockOut);
+	static bool IsFinishingAttack(PlayerActionState action);
+	static int GetDownFrames(DownMotionType type);
 	static void StartAction(World &world, GameObjectId objectId, const PlayerActionDecision &decision);
 
 private:
-	static void UpdatePlayerState(World& world, GameObjectId objectId);
+	static void UpdatePlayerState(World& world, GameObjectId objectId, bool allowInput);
 	static PlayerActionDecision DecideNextAction(
 		const StateComponent& state,
 		const VelocityComponent& velocity,
 		const InputHistoryFrame& inputFrame,
 		const CommandBufferComponent* commandBuffer,
 		const HitBoxComponent* hitBox,
-		const CharacterAttackDataComponent* attackData);
+		const CharacterAttackDataComponent* attackData,
+		bool allowInput);
 	static PlayerActionDecision DecideAirAttackLanding(
 		const StateComponent& state,
 		const HitBoxComponent* hitBox,

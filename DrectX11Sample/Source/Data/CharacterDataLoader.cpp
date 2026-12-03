@@ -909,6 +909,7 @@ bool LoadCommonThrowData(ThrowData& data)
 	loaded.displayName = GetString(root, "displayName", ThrowData::CommonId);
 	loaded.motionDataId = GetString(root, "motionDataId", ThrowData::CommonMotionId);
 	loaded.damage = std::max(0, GetInt(root, "damage", loaded.damage));
+	loaded.damageFrame = std::clamp(GetInt(root, "damageFrame", loaded.damageFrame), -1, 99999);
 	loaded.throwTechFrames = std::clamp(GetInt(root, "throwTechFrames", loaded.throwTechFrames), 0, 100000);
 	LoadAttackFrameFromJson(root, loaded.frame);
 	LoadHitboxesFromJson(root, loaded.hitboxes);

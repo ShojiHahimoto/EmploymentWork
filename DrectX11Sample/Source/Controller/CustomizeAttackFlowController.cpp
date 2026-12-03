@@ -73,6 +73,7 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 		{
 			ThrowData data;
 			LoadCommonThrowData(data);
+			prepared.throwDamageFrame = data.damageFrame;
 			prepared.commonMotionId = common.name;
 			// 両役のプレビューとモーション下書きを準備する。
 			prepared.attack.PrepareCommonMotionPreview(ThrowData::AttackerMotionId);
@@ -126,6 +127,10 @@ void CustomizeAttackFlowController::ApplyPreparedDraft(PreparedAttackDraft &&pre
 		partnerMotionEditor = std::move(prepared.partnerMotion);
 		partnerAttackEditor = std::move(prepared.partnerAttack);
 		throwLengths = {motionEditor.GetDraft().totalFrames, partnerMotionEditor.GetDraft().totalFrames};
+
+		// 旧データは両役が拘束される最終フレームを表示する。
+		const int lastFrame = std::max(1, std::min(throwLengths[0], throwLengths[1]));
+		throwDamageFrame = prepared.throwDamageFrame < 0 ? lastFrame : std::min(prepared.throwDamageFrame + 1, lastFrame);
 		UpdateThrowTimeline();
 	}
 }
@@ -226,6 +231,10 @@ void CustomizeAttackFlowController::DrawInterface(Renderer &renderer)
 			{
 				length = std::clamp(length, 2, 100000);
 			}
+			// 両役が再生中の範囲にダメージ発生Fを収める。
+			ImGui::InputInt("ダメージ発生F", &throwDamageFrame);
+			throwDamageFrame = std::clamp(throwDamageFrame, 1, std::min(throwLengths[0], throwLengths[1]));
+
 			if (ImGui::Button("二体分を保存"))
 			{
 				SaveDraftMotion();
@@ -407,8 +416,9 @@ void CustomizeAttackFlowController::SaveDraftMotion()
 		const auto& attackerKeys = (editingDefender ? partnerAttackEditor : attackEditor).GetDraft().movementKeys;
 		const auto& defenderKeys = (editingDefender ? attackEditor : partnerAttackEditor).GetDraft().movementKeys;
 		const auto lengths = throwLengths;
+		const int damageFrame = throwDamageFrame - 1;
 		statusMessage = "保存中";
-		pendingSave = saveWorker->Enqueue([attacker, defender, attackerKeys, defenderKeys, lengths]() mutable
+		pendingSave = saveWorker->Enqueue([attacker, defender, attackerKeys, defenderKeys, lengths, damageFrame]() mutable
 		{
 			ThrowData data;
 			if (!LoadCommonThrowData(data))
@@ -423,9 +433,10 @@ void CustomizeAttackFlowController::SaveDraftMotion()
 
 			data.attackerMovement = attackerKeys;
 			data.defenderMovement = defenderKeys;
+			data.damageFrame = damageFrame;
 			data.hasExecutionMovement = true;
 			return SaveCommonThrowData(data) ? std::string("二体分の投げモーションを保存しました。")
-				: std::string("投げの実移動キーを保存できませんでした。");
+				: std::string("投げの移動キーとダメージ発生Fを保存できませんでした。");
 		});
 		return;
 	}

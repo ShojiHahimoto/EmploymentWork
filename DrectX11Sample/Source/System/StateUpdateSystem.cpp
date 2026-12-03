@@ -13,7 +13,10 @@ namespace
 {
 	constexpr int JumpStartupFrames = 4;
 	constexpr int AttackLandingRecoveryFrames = 5;
-	constexpr int DefaultDownFrames = 30;
+	// 地上で転ぶ動きも含むダウン時間。
+	constexpr int DownFrames = 30;
+	// 空中被弾や投げで倒れた後のダウン時間。
+	constexpr int AirToDownFrames = 15;
 	constexpr int DefaultWakeUpFrames = 20;
 
 	/// <summary>
@@ -29,6 +32,14 @@ namespace
 	}
 }
 
+/// <summary>ダウンの種類に応じた起き上がりまでの時間を返す。</summary>
+/// <param name="type">ダウンへ入るときの種類。</param>
+/// <returns>ダウン状態を維持するフレーム数。</returns>
+int StateUpdateSystem::GetDownFrames(DownMotionType type)
+{
+	return type == DownMotionType::Default ? DownFrames : AirToDownFrames;
+}
+
 void StateUpdateSystem::Update(World& world)
 {
 	for (GameObject& object : world.GetGameObjects())
@@ -38,8 +49,51 @@ void StateUpdateSystem::Update(World& world)
 			continue;
 		}
 
-		UpdatePlayerState(world, object.id);
+		UpdatePlayerState(world, object.id, true);
 	}
+}
+
+/// <summary>決着時点の行動を、新規入力と技キャンセルなしで進める。</summary>
+/// <param name="world">対象の対戦World。</param>
+/// <param name="winner">勝者側。引き分けの場合は-1。</param>
+/// <param name="knockOut">HPによる決着の場合はtrue。</param>
+void StateUpdateSystem::UpdateAfterRoundEnd(World& world, int winner, bool knockOut)
+{
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		UpdatePlayerState(world, id, false);
+		const auto* state = world.GetComponent<StateComponent>(id);
+		if (!knockOut || side == winner || !state)
+		{
+			continue;
+		}
+
+		// 技、拘束、ダウン中は現在の行動を保つ。
+		const auto action = state->currentActionState;
+		if (IsFinishingAttack(action) || action == PlayerActionState::ThrowLocked
+			|| action == PlayerActionState::Down || action == PlayerActionState::AirHitstun)
+		{
+			continue;
+		}
+
+		// KOされた側を接地状態に応じてダウンへ送る。
+		StartAction(world, id, {state->isGrounded ? PlayerActionState::Down : PlayerActionState::AirHitstun, true});
+		if (auto* velocity = world.GetComponent<VelocityComponent>(id))
+		{
+			velocity->velocity.x = 0.0f;
+			velocity->velocity.z = 0.0f;
+		}
+	}
+}
+
+/// <summary>決着後に終了を待つ技と着地硬直を判定する。</summary>
+/// <param name="action">現在の行動。</param>
+/// <returns>勝利演出で上書きせずに進める行動ならtrue。</returns>
+bool StateUpdateSystem::IsFinishingAttack(PlayerActionState action)
+{
+	return IsAttackActionState(action) || action == PlayerActionState::ThrowStartup
+		|| action == PlayerActionState::LandingRecovery;
 }
 
 /// <summary>外部で確定した行動を通常の状態遷移と同じ処理で開始する。</summary>
@@ -64,7 +118,8 @@ void StateUpdateSystem::StartAction(World &world, GameObjectId objectId, const P
 /// </summary>
 /// <param name="world">対象 Component を取得する World。</param>
 /// <param name="objectId">状態を更新する Player GameObject の ID。</param>
-void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId)
+/// <param name="allowInput">今の入力と先行入力で行動を開始できる場合はtrue。</param>
+void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, bool allowInput)
 {
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);
 	VelocityComponent* velocity = world.GetComponent<VelocityComponent>(objectId);
@@ -83,7 +138,7 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId)
 	++state->actionFrame;
 
 	InputHistoryFrame neutralInputFrame;
-	const bool hasInputHistory = inputHistory
+	const bool hasInputHistory = allowInput && inputHistory
 		&& inputHistory->latestFrameIndex >= 0
 		&& inputHistory->storedFrameCount > 0;
 	const InputHistoryFrame& inputFrame = hasInputHistory
@@ -101,7 +156,8 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId)
 		return;
 	}
 
-	const PlayerActionDecision decision = DecideNextAction(*state, *velocity, inputFrame, commandBuffer, hitBox, attackData);
+	const PlayerActionDecision decision = DecideNextAction(*state, *velocity, inputFrame,
+		allowInput ? commandBuffer : nullptr, hitBox, attackData, allowInput);
 	ApplyActionState(*state, hitBox, attackData, commandBuffer, decision);
 }
 
@@ -114,6 +170,7 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId)
 /// <param name="commandBuffer">入力履歴から成立済みのコマンド候補。</param>
 /// <param name="hitBox">現在実行中の攻撃スロットを確認する HitBoxComponent。</param>
 /// <param name="attackData">攻撃発生フレームを確認する CharacterAttackDataComponent。</param>
+/// <param name="allowInput">入力による行動開始と技キャンセルを許可する場合はtrue。</param>
 /// <returns>次の PlayerActionState と、同じ状態を最初からやり直すかどうか。</returns>
 PlayerActionDecision StateUpdateSystem::DecideNextAction(
 	const StateComponent& state,
@@ -121,7 +178,8 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 	const InputHistoryFrame& inputFrame,
 	const CommandBufferComponent* commandBuffer,
 	const HitBoxComponent* hitBox,
-	const CharacterAttackDataComponent* attackData)
+	const CharacterAttackDataComponent* attackData,
+	bool allowInput)
 {
 	if (state.hitstunRequested)
 	{
@@ -137,6 +195,10 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 
 	if (state.currentActionState == PlayerActionState::Down && IsActionFinished(state))
 	{
+		if (!allowInput)
+		{
+			return { PlayerActionState::Down, false };
+		}
 		return { PlayerActionState::WakeUp, true };
 	}
 
@@ -155,6 +217,12 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 
 	if (IsAttackActionState(state.currentActionState) && !IsActionFinished(state))
 	{
+		// 決着後は今の技を続け、キャンセルを調べない。
+		if (!allowInput)
+		{
+			return { state.currentActionState, false };
+		}
+
 		const PlayerActionDecision cancelDecision = DecideAttackCancelAction(
 			state,
 			inputFrame,
@@ -181,6 +249,10 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 
 	if (IsJumpStartupAction(state.currentActionState))
 	{
+		if (!allowInput)
+		{
+			return { PlayerActionState::Idle, true };
+		}
 		return DecideJumpStartupAction(state, inputFrame, commandBuffer);
 	}
 
@@ -904,7 +976,7 @@ void StateUpdateSystem::ApplyActionState(
 		}
 		else if (state.currentActionState == PlayerActionState::Down)
 		{
-			state.actionDurationFrames = DefaultDownFrames;
+			state.actionDurationFrames = GetDownFrames(state.downMotionType);
 			if (hitBox)
 			{
 				hitBox->currentAttack.slotId.clear();

@@ -36,6 +36,8 @@ private:
 	int introFrame = 0;
 	bool rematchFadeIn = false;
 	int endingFrame = 0;
+	/// <summary>勝利演出が実際に始まった決着演出フレーム。未開始なら-1。</summary>
+	int victoryStartFrame = -1;
 	bool roundFadeOut = false;
 	bool roundFadeIn = false;
 	bool postStopMotionStarted = false;
@@ -52,6 +54,8 @@ private:
 	void RunActiveRound();
 	void RunRoundIntro();
 	void RunRoundEnding();
+	bool HasUnfinishedAttack() const;
+	void StartRoundEndPoses(int winner, bool knockOut);
 	void DrawRoundPresentation();
 	void DrawWorldWithCamera(Renderer& renderer, const CameraComponent& camera);
 	void DrawBattleHUD(Renderer& renderer);

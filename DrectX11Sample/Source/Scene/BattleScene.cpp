@@ -277,6 +277,7 @@ void BattleScene::BuildRoundWorld()
 
 	introFrame = 0;
 	endingFrame = 0;
+	victoryStartFrame = -1;
 	roundFadeOut = false;
 	postStopMotionStarted = false;
 	victoryMotionStarted = false;
@@ -409,11 +410,6 @@ void BattleScene::RunRoundEnding()
 		SoundManager::GetInstance().StopBGM();
 	}
 
-	if (matchFinished && endingFrame == victoryStart)
-	{
-		SoundManager::GetInstance().PlayBGM(SoundIds::ResultBgm01);
-	}
-
 	//バナーを選択する
 	roundBanner = nullptr;
 	if (!roundFadeOut && endingFrame >= timing.roundEndDisplayDelayFrames && endingFrame < displayEnd)
@@ -424,39 +420,41 @@ void BattleScene::RunRoundEnding()
 	if (!postStopMotionStarted && endingFrame >= release)
 	{
 		world.ClearHitStop();
-		world.throwPair = {};
-		for (int side = 0; side < World::BattlePlayerCount; ++side)
-		{
-			const auto id = world.GetBattlePlayerId(side);
-			auto* motion = world.GetComponent<MotionPlayerComponent>(id);
-			auto* state = world.GetComponent<StateComponent>(id);
-			if (motion && state)
-			{
-				const bool down = !timeOver && (doubleKO || side != winner);
-				const bool airborne = !state->isGrounded;
-				state->currentActionState = airborne ? PlayerActionState::Fall
-					: (down ? PlayerActionState::Down : PlayerActionState::Idle);
-				if (auto* velocity = world.GetComponent<VelocityComponent>(id))
-				{
-					MovementSystem::SetVelocityX(*velocity, 0);
-					MovementSystem::SetVelocityZ(*velocity, 0);
-				}
-
-				*motion = {};
-				motion->motionDataId = airborne ? "Common/JumpLoop" : (down ? "Common/Down" : "Common/Idle");
-				motion->looping = airborne || !down;
-				motion->holdFinalFrame = !airborne && down;
-			}
-		}
-
 		BattleHUDSystem::Update(world, width, height, false);
 		postStopMotionStarted = true;
 	}
 
-	if (!roundFadeOut && endingFrame >= victoryStart)
+	if (postStopMotionStarted && victoryStartFrame < 0)
+	{
+		// 入力と新規ヒットを止めたまま、決着時の行動を進める。
+		StateUpdateSystem::UpdateAfterRoundEnd(world, winner, !timeOver);
+		PlayerControlSystem::Update(world);
+		MovementSystem::Update(world);
+		EmbedResolveSystem::Update(world, false);
+
+		// 拘束中の移動を反映してから描画姿勢を更新する。
+		MotionSystem::EvaluateBattleFloor(world, true);
+		EmbedResolveSystem::ResolvePoseGround(world, false);
+		ThrowSystem::UpdateAfterRoundEnd(world);
+		MotionSystem::EvaluateBattleFloor(world, false);
+		EmbedResolveSystem::ResolvePoseGround(world);
+
+		// 技が終わり、設定した待ち時間も過ぎたら勝利演出を始める。
+		if (endingFrame >= victoryStart && !HasUnfinishedAttack())
+		{
+			StartRoundEndPoses(winner, !timeOver);
+			victoryStartFrame = endingFrame;
+			if (matchFinished)
+			{
+				SoundManager::GetInstance().PlayBGM(SoundIds::ResultBgm01);
+			}
+		}
+	}
+
+	if (!roundFadeOut && victoryStartFrame >= 0)
 	{
 		visibleRoundPoints = round.points;
-		const int victoryFrame = endingFrame - victoryStart;
+		const int victoryFrame = endingFrame - victoryStartFrame;
 		if (!victoryMotionStarted && winner >= 0 && (matchFinished || victoryFrames > 0))
 		{
 			auto* motion = world.GetComponent<MotionPlayerComponent>(world.GetBattlePlayerId(winner));
@@ -497,7 +495,7 @@ void BattleScene::RunRoundEnding()
 		}
 	}
 
-	if (postStopMotionStarted)
+	if (victoryStartFrame >= 0 && endingFrame > victoryStartFrame)
 	{
 		MovementSystem::Update(world);
 		EmbedResolveSystem::Update(world, false);
@@ -521,7 +519,21 @@ void BattleScene::RunRoundEnding()
 		// 決着演出の姿勢と床補正を更新する。
 		MotionSystem::EvaluateBattleFloor(world, false, false);
 		EmbedResolveSystem::ResolvePoseGround(world);
+	}
+
+	if (postStopMotionStarted)
+	{
+		// 停止解除後は追従位置を描画用のビュー行列まで反映する。
+		BattleCameraSystem::Update(world);
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
+		if (world.HasActiveCamera())
+		{
+			const auto* cameraTransform = world.GetTransform(world.GetActiveCameraId());
+			if (cameraTransform)
+			{
+				CameraSystem::Update(world.GetActiveCamera(), *cameraTransform);
+			}
+		}
 	}
 
 	if (roundFadeOut)
@@ -547,6 +559,68 @@ void BattleScene::RunRoundEnding()
 	}
 
 	++endingFrame;
+}
+
+/// <summary>進行中の打撃、投げ始動、着地硬直、成立済みの投げが残っているか調べる。</summary>
+/// <returns>勝利演出で上書きできない行動が残っている場合はtrue。</returns>
+bool BattleScene::HasUnfinishedAttack() const
+{
+	const auto phase = world.throwPair.phase;
+	if (phase == ThrowPhase::Executing || phase == ThrowPhase::TechRecovery)
+	{
+		return true;
+	}
+
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto* state = world.GetComponent<StateComponent>(world.GetBattlePlayerId(side));
+		if (state && StateUpdateSystem::IsFinishingAttack(state->currentActionState))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/// <summary>残りの技が終わった両者を勝利演出用の姿勢に切り替える。</summary>
+/// <param name="winner">勝者側。引き分けの場合は-1。</param>
+/// <param name="knockOut">HPによる決着の場合はtrue。</param>
+void BattleScene::StartRoundEndPoses(int winner, bool knockOut)
+{
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		auto* state = world.GetComponent<StateComponent>(id);
+		auto* motion = world.GetComponent<MotionPlayerComponent>(id);
+		if (!state || !motion)
+		{
+			continue;
+		}
+
+		const bool down = knockOut && side != winner;
+		if (down && state->currentActionState == PlayerActionState::Down)
+		{
+			// すでに倒れている場合は再生位置を維持する。
+			motion->holdFinalFrame = true;
+			continue;
+		}
+
+		if (auto* velocity = world.GetComponent<VelocityComponent>(id))
+		{
+			MovementSystem::SetVelocityX(*velocity, 0);
+			MovementSystem::SetVelocityZ(*velocity, 0);
+		}
+
+		// 空中の選手は着地まで落下姿勢を再生する。
+		const bool airborne = !state->isGrounded;
+		state->currentActionState = airborne ? PlayerActionState::Fall
+			: (down ? PlayerActionState::Down : PlayerActionState::Idle);
+		*motion = {};
+		motion->motionDataId = airborne ? "Common/JumpLoop" : (down ? "Common/Down" : "Common/Idle");
+		motion->looping = airborne || !down;
+		motion->holdFinalFrame = !airborne && down;
+	}
 }
 
 /// <summary>ラウンド演出の文字と暗転を描画する。</summary>

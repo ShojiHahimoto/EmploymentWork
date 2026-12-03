@@ -361,7 +361,8 @@ void HitResolveSystem::MarkAttackAsHit(World& world, GameObjectId attackerId)
 /// <param name="damage">減算する攻撃力。</param>
 void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int damage)
 {
-	if (damage <= 0)
+	// 決着後にHPを変えない。
+	if (damage <= 0 || world.HasBattleResult())
 	{
 		return;
 	}

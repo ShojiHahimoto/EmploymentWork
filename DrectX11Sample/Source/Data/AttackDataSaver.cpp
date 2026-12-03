@@ -321,6 +321,7 @@ bool SaveCommonThrowData(const ThrowData& data)
 	json << "  \"displayName\": \"" << EscapeJsonString(data.displayName) << "\",\n";
 	json << "  \"motionDataId\": \"" << EscapeJsonString(data.motionDataId) << "\",\n";
 	json << "  \"damage\": " << data.damage << ",\n";
+	json << "  \"damageFrame\": " << data.damageFrame << ",\n";
 	json << "  \"throwTechFrames\": " << data.throwTechFrames << ",\n";
 	json << "  \"frame\": {\n";
 	json << "    \"startup\": " << data.frame.startup << ",\n";

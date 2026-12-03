@@ -8,6 +8,8 @@
 #include "Data/ThrowData.h"
 #include "Data/MotionData.h"
 #include "System/MovementSystem.h"
+#include "System/HitResolveSystem.h"
+#include "System/StateUpdateSystem.h"
 #include "System/MotionSystem.h"
 #include "System/EmbedResolveSystem.h"
 #include "System/TransformSystem.h"
@@ -129,6 +131,21 @@ namespace
 		pair = {};
 	}
 
+	/// <summary>成立モーションの指定フレームで相手のHPを減らす。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="data">投げの共通設定。</param>
+	/// <param name="damageFrame">両役の長さに収めたダメージ発生フレーム。</param>
+	void ApplyThrowDamage(World& world, const ThrowData& data, int damageFrame)
+	{
+		const auto& pair = world.throwPair;
+		if (pair.phase != ThrowPhase::Executing || pair.frame != damageFrame)
+		{
+			return;
+		}
+
+		HitResolveSystem::ApplyDamage(world, pair.defenderId, data.damage);
+	}
+
 	/// <summary>成立モーションを共通フレームで進め、各役の終端で拘束を解除する。</summary>
 	/// <param name="world">対象の対戦World。</param>
 	void ApplyThrowFrame(World& world)
@@ -160,7 +177,7 @@ namespace
 				if (role == 1 && grounded)
 				{
 					state->downMotionType = DownMotionType::ThrowLanding;
-					state->actionDurationFrames = 30;
+					state->actionDurationFrames = StateUpdateSystem::GetDownFrames(DownMotionType::ThrowLanding);
 				}
 				continue;
 			}
@@ -205,6 +222,19 @@ namespace
 			positions[role].x += shared ? std::clamp(0.0f, sharedMin, sharedMax)
 				: std::clamp(0.0f, minShift[role], maxShift[role]);
 			TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
+		}
+
+		// 両役が拘束されているフレームだけダメージを適用する。
+		if (locked[0] && locked[1])
+		{
+			const auto* data = world.GetCommonThrow();
+			if (data)
+			{
+				const int lastFrame = std::min(MotionDataManager::GetMotionData(motions[0])->totalFrames,
+					MotionDataManager::GetMotionData(motions[1])->totalFrames) - 1;
+				const int damageFrame = data->damageFrame < 0 ? lastFrame : std::min(data->damageFrame, lastFrame);
+				ApplyThrowDamage(world, *data, damageFrame);
+			}
 		}
 
 		if (!locked[0] && !locked[1])
@@ -377,6 +407,20 @@ void ThrowSystem::Update(World& world)
 	{
 		ReleasePair(world);
 	}
+}
+
+/// <summary>決着後は成立済みの投げと投げ抜け後退だけを進める。</summary>
+/// <param name="world">対象の対戦World。</param>
+void ThrowSystem::UpdateAfterRoundEnd(World& world)
+{
+	const auto phase = world.throwPair.phase;
+	if (phase == ThrowPhase::Pending || phase == ThrowPhase::TechWindow)
+	{
+		ReleasePair(world);
+		return;
+	}
+
+	Update(world);
 }
 
 /// <summary>投げのフェーズと担当に合う汎用モーションIDを取得する。</summary>

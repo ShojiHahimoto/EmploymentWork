@@ -71,7 +71,7 @@ namespace
 	/// </summary>
 	/// <param name="world">StateComponent を取得する World。</param>
 	/// <param name="playerId">確認する Player GameObject ID。</param>
-	/// <returns>被弾・ガード・ダウン系の硬直中なら true。</returns>
+	/// <returns>被弾・ガード・ダウン系の硬直中ならtrue。</returns>
 	bool IsPlayerInDamageHoldState(const World& world, GameObjectId playerId)
 	{
 		const StateComponent* state = world.GetComponent<StateComponent>(playerId);
@@ -704,6 +704,10 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 	}
 
 	const float currentRatio = CalculateHealthRatio(*health);
+	const auto* state = world.GetComponent<StateComponent>(targetPlayerId);
+	const auto& throwPair = world.throwPair;
+	const bool holdThrow = holdDamage && state && state->currentActionState == PlayerActionState::ThrowLocked
+		&& throwPair.phase == ThrowPhase::Executing && throwPair.defenderId == targetPlayerId;
 	if (!gauge.initialized)
 	{
 		gauge.healthRatio = currentRatio;
@@ -713,9 +717,10 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 	else
 	{
 		gauge.healthRatio = currentRatio;
-		if (holdDamage && IsPlayerInDamageHoldState(world, targetPlayerId))
+		// 投げの拘束から空中被弾やダウンへ移っても黄色を保持する。
+		if (holdDamage && (holdThrow || IsPlayerInDamageHoldState(world, targetPlayerId)))
 		{
-			// ヒットスタン/ガードスタン中はダメージバーを古い長さで止め、連続ダメージの蓄積を見せる。
+			// 保持中は黄色ゲージに減る前の長さを残す。
 			gauge.damageRatio = std::max(gauge.damageRatio, gauge.healthRatio);
 		}
 		else
