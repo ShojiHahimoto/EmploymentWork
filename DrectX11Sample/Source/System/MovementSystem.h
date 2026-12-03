@@ -27,6 +27,9 @@ public:
 	static void AddVelocity(VelocityComponent& velocity, const DirectX::SimpleMath::Vector3& value);
 	static void AddVelocityY(VelocityComponent& velocity, float value);
 
+static DirectX::SimpleMath::Vector2 SampleAttackMovementOffset(
+		const std::vector<AttackMovementKeyData>& movementKeys, int actionFrame);
+
 private:
 	static void ApplyAirGravity(World& world);
 	static void ApplyAttackMovement(World& world);
@@ -34,8 +37,7 @@ private:
 	static bool ShouldApplyGravity(const TransformComponent& transform, const StateComponent& state);
 	static bool IsAttackGravitySuppressed(const StateComponent& state,
 		const HitBoxComponent* hitBox, const CharacterAttackDataComponent* attackData);
-	static DirectX::SimpleMath::Vector2 SampleAttackMovementOffset(
-		const std::vector<AttackMovementKeyData>& movementKeys, int actionFrame);
+
 	static const CharacterAssignedAttackData* FindAssignedAttack(
 		const CharacterAttackDataComponent* attackData,
 		const std::string& attackSlotId);

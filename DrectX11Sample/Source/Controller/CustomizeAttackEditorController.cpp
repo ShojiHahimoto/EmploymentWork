@@ -217,6 +217,7 @@ std::string CustomizeAttackEditorController::SaveDraft()
 	{
 		const auto& fields = state.attackData;
 		ThrowData data;
+		LoadCommonThrowData(data);
 		data.displayName = fields.displayName;
 		data.motionDataId = fields.motionDataId;
 		data.damage = fields.damage;

@@ -1,12 +1,14 @@
 ﻿#include "Controller/CustomizePreviewController.h"
 
 #include "Data/MotionDataLoader.h"
+#include "Data/ThrowData.h"
 #include "Data/KeyframeSearch.h"
 #include "Resource/ModelResource.h"
 #include "System/CameraSystem.h"
 #include "Core/Debugger.h"
 #include "Customize/MotionPose.h"
 #include "System/TransformSystem.h"
+#include "System/MovementSystem.h"
 #include "ThirdParty/imgui-docking/imgui.h"
 #include "ThirdParty/ImGuizmo/ImGuizmo.h"
 #include "UI/UIRoot.h"
@@ -458,14 +460,21 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	previousGizmoMode = editMode;
 	previousGizmoPart = selectedBodyPartIndex;
 
+	const bool editingThrowDefender = editingMotionDataId == ThrowData::DefenderMotionId;
+	const bool editingThrowAttacker = editingMotionDataId == ThrowData::AttackerMotionId;
+	const Vector3 editOrigin = GetPreviewPlayerBasePosition()
+		+ Vector3(editingThrowDefender ? ThrowData::GrabGap : 0.0f, 0, 0);
+	const float editFacing = editingThrowDefender ? -1.0f : 1.0f;
+	TransformSystem::SetLocalEulerRotationDegrees(playerTransform, Vector3(0, -90.0f * editFacing, 0));
+
 	const Vector2 movementOffset = !editingCommonMotion && actionFrame >= 0
 									   ? GetAttackMovementOffsetAtFrameForPreview(attackData, actionFrame)
 									   : Vector2::Zero;
 	const Vector3 visualOffset = editingCommonMotion && actionFrame >= 0
 									 ? GetMotionRootOffsetAtFrameForPreview(motionData, actionFrame)
 									 : Vector3::Zero;
-	TransformSystem::SetLocalPosition(playerTransform, GetPreviewPlayerBasePosition() +
-														   Vector3(movementOffset.x, movementOffset.y, 0.0f) +
+	TransformSystem::SetLocalPosition(playerTransform, editOrigin +
+														   Vector3(movementOffset.x * editFacing, movementOffset.y, 0.0f) +
 														   visualOffset);
 
 	if (region && !editorInputBlocked)
@@ -565,7 +574,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 			if (!rootMovementActive)
 			{
 				const Vector3 playerPosition = TransformSystem::GetLocalPosition(playerTransform);
-				rootMovementStartOffset = playerPosition - GetPreviewPlayerBasePosition();
+				rootMovementStartOffset = playerPosition - editOrigin;
 				rootMovementStartHandle = playerPosition + Vector3(0, 4, 0);
 				GetBodyPartWorldPosition(static_cast<int>(MotionBodyPart::Waist), rootMovementStartHandle);
 				rootMovementMatrix = Matrix::CreateTranslation(rootMovementStartHandle);
@@ -596,7 +605,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 				rootMovementChanged = true;
 				Stop();
 				// データの確定を待たず、同じ描画フレームにも全身移動を反映する。
-				TransformSystem::SetLocalPosition(playerTransform, GetPreviewPlayerBasePosition() + rootMovementOffset);
+				TransformSystem::SetLocalPosition(playerTransform, editOrigin + rootMovementOffset);
 				TransformSystem::UpdateWorldTransform(playerTransform);
 			}
 
@@ -617,14 +626,50 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	}
 
 	const auto modelWorld = TransformSystem::GetWorldMatrix(playerTransform);
-	const Renderer::ShadowCaster caster{previewModel, modelWorld, previewSkinningMatrices};
+	std::array<Renderer::ShadowCaster, 2> casters{{{previewModel, modelWorld, previewSkinningMatrices}, {}}};
+	size_t casterCount = 1;
+	SkeletonPose partnerPose;
+	if (previewModel && throwPartnerMotion && throwPartnerKeys)
+	{
+		const auto* partnerMotion = throwPartnerMotion;
+		const int frame = std::clamp(actionFrame, 0, std::max(0, throwPartnerLength - 1));
+		const auto* idle = MotionDataManager::GetMotionData("Common/Idle");
+		const auto* visibleMotion = partnerMotion ? partnerMotion : idle;
+		if (visibleMotion)
+		{
+			SkeletonPose partnerBase;
+			if (idle)
+			{
+				MotionPose::ApplyMotionData(partnerBase, *idle, 0, *previewModel);
+			}
+			MotionPose::ApplyMotionData(partnerPose, *visibleMotion, frame, *previewModel,
+				idle ? &partnerBase : nullptr, true);
+			MotionPose::UpdateSkinningMatrices(partnerPose, *previewModel);
+
+			const auto movement = MovementSystem::SampleAttackMovementOffset(*throwPartnerKeys, std::min(actionFrame, frame));
+			const Vector3 offset((editingThrowAttacker ? ThrowData::GrabGap : 0.0f) - editFacing * movement.x,
+				movement.y, 0.0f);
+			const Matrix partnerWorld = Matrix::CreateScale(TransformSystem::GetLocalScale(playerTransform))
+				* Matrix::CreateRotationY(XM_PIDIV2 * editFacing)
+				* Matrix::CreateTranslation(GetPreviewPlayerBasePosition() + offset);
+			casters[casterCount++] = {previewModel, partnerWorld, &partnerPose.skinningMatrices};
+		}
+	}
 	const Vector3 roomCenter((PreviewRoomMinX + PreviewRoomMaxX) * 0.5f, 5.0f,
 							 (PreviewRoomNearZ + PreviewRoomFarZ) * 0.5f);
-	renderer.DrawShadowMap(std::span(&caster, 1), roomCenter, 108.0f);
+	renderer.DrawShadowMap(std::span(casters.data(), casterCount), roomCenter, 108.0f);
 	renderer.DrawTrainingRoomBackground(PreviewRoomMinX, PreviewRoomMaxX, PreviewRoomNearZ, PreviewRoomFarZ,
 										PreviewRoomHeight, PreviewGridStep, true);
 
-	if (previewModel && ghostSkinningMatrices)
+	const Renderer::ModelAlbedoOverride gold{"AlloyAtlas.color.png", throwGoldTexture};
+	if (casterCount == 2)
+	{
+		const auto& partner = casters[1];
+		renderer.DrawModel(*partner.model, partner.world, Color(1, 1, 1, 1), false, partner.skinningMatrices,
+			editingThrowAttacker ? &gold : nullptr);
+	}
+
+	if (previewModel && ghostSkinningMatrices && !throwPartnerMotion)
 	{
 		TransformComponent ghostTransform = playerTransform;
 		TransformSystem::SetLocalPosition(ghostTransform, GetPreviewPlayerBasePosition());
@@ -635,7 +680,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 	const bool drewModel =
 		previewModel &&
-		renderer.DrawModel(*previewModel, modelWorld, previewSkinningMatrices);
+		renderer.DrawModel(*previewModel, modelWorld, Color(1, 1, 1, 1), false, previewSkinningMatrices,
+			editingThrowDefender ? &gold : nullptr);
 	if (!drewModel)
 	{
 		const Matrix fallbackWorld =

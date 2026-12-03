@@ -111,7 +111,9 @@ enum class ThrowPhase
 	/// <summary>両者を拘束し、被投げ側の抜け入力を受け付けている。</summary>
 	TechWindow,
 	/// <summary>抜け成立後、後退と抜けモーションを進めている。</summary>
-	TechRecovery
+	TechRecovery,
+	/// <summary>投げ成立後の二体モーションを進めている。</summary>
+	Executing
 };
 
 /// <summary>一組の投げを同期して進めるラウンド状態。</summary>

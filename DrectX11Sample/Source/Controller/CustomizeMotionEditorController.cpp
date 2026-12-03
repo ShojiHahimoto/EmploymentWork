@@ -745,12 +745,12 @@ void CustomizeMotionEditorController::ResetForAttackMotion()
 /// <param name="motionDataId">assets/MotionData 配下の拡張子なし ID。</param>
 /// <param name="fallbackDisplayName">新規下書き時の表示名。</param>
 /// <param name="totalFrames">新規作成時の総フレーム数。攻撃では読み込み成功時も技の尺に同期する。</param>
-/// <param name="commonMotion">汎用ならtrueで保存済みの尺とループ設定を維持する。新規汎用の初期ループ値はtrue。</param>
+/// <param name="kind">技の尺に同期するか、保存済みの尺を維持するかを決める編集種別。</param>
 /// <param name="legacyMotionId">新しいIDにデータがない場合に下書きへ引き継ぐ旧モーションID。</param>
 /// <returns>ユーザー表示用の処理結果メッセージ。</returns>
 std::string CustomizeMotionEditorController::LoadDraft(const std::string &motionDataId,
 													   const std::string &fallbackDisplayName, int totalFrames,
-													   bool commonMotion, const std::string &legacyMotionId)
+													   DraftKind kind, const std::string &legacyMotionId)
 {
 	//モーションデータIDが無い場合失敗
 	if (motionDataId.empty())
@@ -771,15 +771,15 @@ std::string CustomizeMotionEditorController::LoadDraft(const std::string &motion
 		draft.motionDataId = motionDataId;
 		draft.displayName = fallbackDisplayName;
 		draft.totalFrames = std::max(1, totalFrames);
-		draft.looping = commonMotion;
+		draft.looping = kind == DraftKind::Common;
 		hasDraft = true;
 		CopyEditorBuffers(-1);
 
 		return "New MotionData draft created.";
 	}
 
-	// 汎用モーションの保存値は維持する。攻撃だけ技データの尺・非ループへ同期する。
-	if (!commonMotion)
+	// 汎用と投げは保存した尺を使い、技データを持つ攻撃だけ技の尺に同期する。
+	if (kind == DraftKind::Attack)
 	{
 		draft.motionDataId = motionDataId;
 		draft.totalFrames = std::max(1, totalFrames);

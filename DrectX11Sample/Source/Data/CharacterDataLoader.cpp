@@ -913,6 +913,14 @@ bool LoadCommonThrowData(ThrowData& data)
 	LoadAttackFrameFromJson(root, loaded.frame);
 	LoadHitboxesFromJson(root, loaded.hitboxes);
 	LoadMovementKeysFromJson(root, loaded.movementKeys);
+	const auto* attacker = root.Find("attackerExecution");
+	const auto* defender = root.Find("defenderExecution");
+	if (attacker && defender)
+	{
+		LoadMovementKeysFromJson(*attacker, loaded.attackerMovement);
+		LoadMovementKeysFromJson(*defender, loaded.defenderMovement);
+		loaded.hasExecutionMovement = true;
+	}
 	data = std::move(loaded);
 	return true;
 }

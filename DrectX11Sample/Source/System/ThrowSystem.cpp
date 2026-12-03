@@ -8,6 +8,7 @@
 #include "Data/ThrowData.h"
 #include "Data/MotionData.h"
 #include "System/MovementSystem.h"
+#include "System/MotionSystem.h"
 #include "System/EmbedResolveSystem.h"
 #include "System/TransformSystem.h"
 
@@ -19,7 +20,6 @@ using DirectX::SimpleMath::Vector3;
 namespace
 {
 	constexpr float TechTargetGap = 12.0f;
-	constexpr float GrabTargetGap = 4.0f;
 	constexpr int DefaultTechFrames = 14;
 
 	/// <summary>通常行動を中断し、投げ専用の状態とフレームへ切り替える。</summary>
@@ -88,7 +88,7 @@ namespace
 	{
 		auto position = TransformSystem::GetLocalPosition(defender);
 		const float offset = attackerX - position.x;
-		const float distance = std::abs(offset) - GrabTargetGap;
+		const float distance = std::abs(offset) - ThrowData::GrabGap;
 		if (distance <= 0.0f)
 		{
 			return;
@@ -115,6 +115,106 @@ namespace
 		}
 
 		pair = {};
+	}
+
+	/// <summary>成立モーションを共通フレームで進め、各役の終端で拘束を解除する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	void ApplyThrowFrame(World& world)
+	{
+		auto& pair = world.throwPair;
+		const GameObjectId ids[] = {pair.attackerId, pair.defenderId};
+		const Vector3 origins[] = {pair.attackerStart, pair.defenderStart};
+		const char* motions[] = {ThrowData::AttackerMotionId, ThrowData::DefenderMotionId};
+		Vector3 positions[2]{};
+		float minShift[2]{};
+		float maxShift[2]{};
+		bool locked[2]{};
+
+		for (int role = 0; role < 2; ++role)
+		{
+			auto* state = world.GetComponent<StateComponent>(ids[role]);
+			if (state->currentActionState != PlayerActionState::ThrowLocked)
+			{
+				continue;
+			}
+
+			const auto* motion = MotionDataManager::GetMotionData(motions[role]);
+			if (pair.frame >= motion->totalFrames)
+			{
+				SetAction(world, ids[role], role == 1 ? PlayerActionState::Down
+					: (state->isGrounded ? PlayerActionState::Idle : PlayerActionState::Fall));
+				if (role == 1)
+				{
+					state->downMotionType = DownMotionType::ThrowLanding;
+					state->actionDurationFrames = 30;
+				}
+				continue;
+			}
+
+			locked[role] = true;
+			Vector3 offset = Vector3::Zero;
+			const auto* data = world.GetCommonThrow();
+			if (data && data->hasExecutionMovement)
+			{
+				const auto& keys = role == 0 ? data->attackerMovement : data->defenderMovement;
+				const auto movement = MovementSystem::SampleAttackMovementOffset(keys, pair.frame);
+				offset = Vector3(movement.x, movement.y, 0.0f);
+			}
+			else
+			{
+				offset = MotionSystem::SampleRootOffset(*motion, pair.frame);
+			}
+			if (state->facingDirection == FacingDirection::Left)
+			{
+				offset.x = -offset.x;
+			}
+
+			positions[role] = origins[role] + offset;
+			positions[role].y = std::max(0.0f, positions[role].y);
+			const float x = TransformSystem::GetLocalPosition(*world.GetTransform(ids[role])).x;
+			minShift[role] = x - AvailableSpace(world, ids[role], x, -1.0f) - positions[role].x;
+			maxShift[role] = x + AvailableSpace(world, ids[role], x, 1.0f) - positions[role].x;
+		}
+
+		const float sharedMin = std::max(minShift[0], minShift[1]);
+		const float sharedMax = std::min(maxShift[0], maxShift[1]);
+		const bool shared = locked[0] && locked[1] && sharedMin <= sharedMax;
+		for (int role = 0; role < 2; ++role)
+		{
+			if (!locked[role])
+			{
+				continue;
+			}
+
+			positions[role].x += shared ? std::clamp(0.0f, sharedMin, sharedMax)
+				: std::clamp(0.0f, minShift[role], maxShift[role]);
+			TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
+			world.GetComponent<StateComponent>(ids[role])->isGrounded = positions[role].y <= 0.0f;
+		}
+
+		if (!locked[0] && !locked[1])
+		{
+			pair = {};
+		}
+	}
+
+	/// <summary>両役の保存済みモーションを使い、成立演出の0フレーム目を反映する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	void BeginThrow(World& world)
+	{
+		auto& pair = world.throwPair;
+		if (!MotionDataManager::GetMotionData(ThrowData::AttackerMotionId)
+			|| !MotionDataManager::GetMotionData(ThrowData::DefenderMotionId))
+		{
+			ReleasePair(world);
+			return;
+		}
+
+		pair.phase = ThrowPhase::Executing;
+		pair.frame = 0;
+		pair.attackerStart = TransformSystem::GetLocalPosition(*world.GetTransform(pair.attackerId));
+		pair.defenderStart = TransformSystem::GetLocalPosition(*world.GetTransform(pair.defenderId));
+		ApplyThrowFrame(world);
 	}
 
 	/// <summary>投げ抜け成立時の処理。抜けモーションの再生時間と、壁を考慮した後退先を決める。</summary>
@@ -201,6 +301,13 @@ void ThrowSystem::Update(World& world)
 		return;
 	}
 
+	if (pair.phase == ThrowPhase::Executing)
+	{
+		++pair.frame;
+		ApplyThrowFrame(world);
+		return;
+	}
+
 	const auto attackerPosition = TransformSystem::GetLocalPosition(*attacker);
 	const auto defenderPosition = TransformSystem::GetLocalPosition(*defender);
 
@@ -223,7 +330,7 @@ void ThrowSystem::Update(World& world)
 			SetAction(world, pair.defenderId, PlayerActionState::ThrowLocked);
 			if (pair.duration == 0)
 			{
-				ReleasePair(world);
+				BeginThrow(world);
 			}
 		}
 		return;
@@ -240,8 +347,7 @@ void ThrowSystem::Update(World& world)
 		//猶予フレームが終わったら投げに進む
 		else if (++pair.frame >= pair.duration)
 		{
-			// 成立後の二体モーションを実装するまでは、ダメージを与えずに解放する。
-			ReleasePair(world);
+			BeginThrow(world);
 		}
 		return;
 	}
@@ -274,6 +380,10 @@ const char* ThrowSystem::GetMotionId(const World& world, GameObjectId playerId)
 	if (pair.phase == ThrowPhase::TechWindow)
 	{
 		return attacker ? WaitMotion : CaughtMotion;
+	}
+	if (pair.phase == ThrowPhase::Executing)
+	{
+		return attacker ? ThrowData::AttackerMotionId : ThrowData::DefenderMotionId;
 	}
 	if (pair.phase == ThrowPhase::TechRecovery)
 	{

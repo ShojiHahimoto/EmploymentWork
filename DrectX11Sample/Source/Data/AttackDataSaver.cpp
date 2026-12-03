@@ -327,6 +327,14 @@ bool SaveCommonThrowData(const ThrowData& data)
 	json << "    \"active\": " << data.frame.active << ",\n";
 	json << "    \"recovery\": " << data.frame.recovery << "\n";
 	json << "  },\n";
+	if (data.hasExecutionMovement)
+	{
+		json << "  \"attackerExecution\": {\n";
+		WriteActionGeometry(json, {}, data.attackerMovement);
+		json << ",\n  \"defenderExecution\": {\n";
+		WriteActionGeometry(json, {}, data.defenderMovement);
+		json << ",\n";
+	}
 	WriteActionGeometry(json, data.hitboxes, data.movementKeys);
 	return WriteActionJson(savePath, json.str());
 }

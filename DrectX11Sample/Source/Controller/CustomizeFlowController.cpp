@@ -278,9 +278,21 @@ void CustomizeFlowController::DrawDebugMenu()
 	// 開発用なのでゲーム用UIとは分ける、デバッグビルドのみ有効。
 	if (ImGui::Begin("Customize Debug"))
 	{
-		if (mode == CustomizeMode::AttackCategorySelect && ImGui::Button("共通投げ設定"))
+		if (mode == CustomizeMode::AttackCategorySelect && ImGui::TreeNode("投げ設定"))
 		{
-			pendingThrowEditor = true;
+			if (ImGui::Button("共通挙動"))
+			{
+				pendingThrowEditor = true;
+			}
+			if (ImGui::TreeNode("投げモーション"))
+			{
+				if (ImGui::Button("標準投げ"))
+				{
+					pendingThrowMotion = true;
+				}
+				ImGui::TreePop();
+			}
+			ImGui::TreePop();
 		}
 		if (mode == CustomizeMode::MainMenu && ImGui::Button("Common Motion Editor"))
 		{
@@ -397,6 +409,13 @@ void CustomizeFlowController::UpdateCreationMenu()
 void CustomizeFlowController::UpdateAttackCategorySelect()
 {
 #if defined(_DEBUG)
+	if (pendingThrowMotion)
+	{
+		pendingThrowMotion = false;
+		SceneManager::GetInstance().RequestChangeScene(std::make_unique<CustomizeAttackScene>(
+			width, height, CustomizeCommonMotionSlot{"ThrowPair"}));
+		return;
+	}
 	if (pendingThrowEditor)
 	{
 		pendingThrowEditor = false;

@@ -34,6 +34,8 @@ class CustomizeFlowController
 	bool menuSubmitReady = false; // 決定入力の連続入力を防ぐ。
 #if defined(_DEBUG)
 	bool pendingCommonMotionRequest = false;
+	/// <summary>次回更新で成立後の投げエディターを開く要求。</summary>
+	bool pendingThrowMotion = false;
 	bool pendingThrowEditor = false;
 #endif
 	void UpdateCreationMenu();

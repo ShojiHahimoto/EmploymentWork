@@ -7,6 +7,8 @@
 #include "Manager/LoadWorker.h"
 #include "Manager/SaveWorker.h"
 #include "Scene/CustomizeSelectScene.h"
+#include "Data/ThrowData.h"
+#include "ThirdParty/imgui-docking/imgui.h"
 
 #include <algorithm>
 #include <chrono>
@@ -61,15 +63,45 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 		const auto &attack = prepared.attack.GetDraft();
 		const std::string legacy = oldId.starts_with("Attack/") ? oldId : std::string{};
 		prepared.status = prepared.motion.LoadDraft(attack.motionDataId, attack.motionDataId,
-													GetAttackTotalFrames(attack.frame), false, legacy);
+													GetAttackTotalFrames(attack.frame),
+													CustomizeMotionEditorController::DraftKind::Attack, legacy);
 	}
 	else
 	{
 		const auto &common = std::get<CustomizeCommonMotionSlot>(target);
+		if (common.name == "ThrowPair")
+		{
+			ThrowData data;
+			LoadCommonThrowData(data);
+			prepared.commonMotionId = common.name;
+			prepared.attack.PrepareCommonMotionPreview(ThrowData::AttackerMotionId);
+			prepared.partnerAttack.PrepareCommonMotionPreview(ThrowData::DefenderMotionId);
+			prepared.status = prepared.motion.LoadDraft(ThrowData::AttackerMotionId, "投げ側", 30,
+				CustomizeMotionEditorController::DraftKind::Throw);
+			prepared.partnerMotion.LoadDraft(ThrowData::DefenderMotionId, "被投げ側", 30,
+				CustomizeMotionEditorController::DraftKind::Throw);
+			if (!data.hasExecutionMovement)
+			{
+				for (const auto& key : prepared.motion.GetDraft().rootOffsetKeys)
+				{
+					data.attackerMovement.push_back({key.frame, {key.offset.x, key.offset.y}});
+				}
+				for (const auto& key : prepared.partnerMotion.GetDraft().rootOffsetKeys)
+				{
+					data.defenderMovement.push_back({key.frame, {key.offset.x, key.offset.y}});
+				}
+			}
+			prepared.motion.GetDraft().rootOffsetKeys.clear();
+			prepared.partnerMotion.GetDraft().rootOffsetKeys.clear();
+			prepared.attack.GetDraft().movementKeys = std::move(data.attackerMovement);
+			prepared.partnerAttack.GetDraft().movementKeys = std::move(data.defenderMovement);
+			return prepared;
+		}
 		prepared.commonMotionId = "Common/" + common.name;
 		prepared.attack.PrepareCommonMotionPreview(prepared.commonMotionId);
 		prepared.status = prepared.motion.LoadDraft(prepared.commonMotionId, common.name, 30,
-			!common.name.starts_with("Throw"));
+			common.name.starts_with("Throw") ? CustomizeMotionEditorController::DraftKind::Throw
+				: CustomizeMotionEditorController::DraftKind::Common);
 	}
 
 	return prepared;
@@ -84,8 +116,16 @@ void CustomizeAttackFlowController::ApplyPreparedDraft(PreparedAttackDraft &&pre
 	statusMessage = std::move(prepared.status);
 	editingCommonMotionId = std::move(prepared.commonMotionId);
 
-	editingCommonMotion = !editingCommonMotionId.empty();
-	mode = editingCommonMotion ? CustomizeMode::MotionEditor : CustomizeMode::AttackEditor;
+	editingThrowPair = editingCommonMotionId == "ThrowPair";
+	editingCommonMotion = !editingThrowPair && !editingCommonMotionId.empty();
+	mode = editingCommonMotion || editingThrowPair ? CustomizeMode::MotionEditor : CustomizeMode::AttackEditor;
+	if (editingThrowPair)
+	{
+		partnerMotionEditor = std::move(prepared.partnerMotion);
+		partnerAttackEditor = std::move(prepared.partnerAttack);
+		throwLengths = {motionEditor.GetDraft().totalFrames, partnerMotionEditor.GetDraft().totalFrames};
+		UpdateThrowTimeline();
+	}
 }
 
 /// <summary>シーン遷移前に読み込む編集対象を取得する。</summary>
@@ -104,8 +144,39 @@ void CustomizeAttackFlowController::Exit()
 void CustomizeAttackFlowController::Update()
 {
 	ApplySaveResult();
+	if (editingThrowPair)
+	{
+		if (swapThrowRole && !pendingSave.valid() && !previewController.IsGizmoEditing())
+		{
+			swapThrowRole = false;
+			editingDefender = !editingDefender;
+			previewController.Stop();
+			std::swap(attackEditor, partnerAttackEditor);
+			std::swap(motionEditor, partnerMotionEditor);
+			editHistory.Commit();
+			std::swap(editHistory, partnerEditHistory);
+		}
+		UpdateThrowTimeline();
+	}
 	UpdatePreviewPlayback();
 	UpdateAttackEditorControls();
+}
+
+/// <summary>二役の終了時刻から共通タイムラインの長さを設定する。</summary>
+void CustomizeAttackFlowController::UpdateThrowTimeline()
+{
+	const int total = std::max(1, std::max(throwLengths[0], throwLengths[1]));
+	for (auto* editor : {&attackEditor, &partnerAttackEditor})
+	{
+		editor->GetDraft().frame = {2, 0, total - 1};
+	}
+}
+
+/// <summary>被投げ側プレビュー用の対戦カラーテクスチャを設定する。</summary>
+/// <param name="texture">シーンが所有する金色テクスチャ。</param>
+void CustomizeAttackFlowController::SetThrowPreviewTexture(ID3D11ShaderResourceView* texture)
+{
+	previewController.throwGoldTexture = texture;
 }
 
 /// <summary>編集画面の背景を描画する。</summary>
@@ -123,6 +194,9 @@ void CustomizeAttackFlowController::DrawPreview(Renderer &renderer)
 
 	ClampPreviewCurrentFrame();
 
+	previewController.throwPartnerMotion = editingThrowPair ? &partnerMotionEditor.GetDraft() : nullptr;
+	previewController.throwPartnerKeys = editingThrowPair ? &partnerAttackEditor.GetDraft().movementKeys : nullptr;
+	previewController.throwPartnerLength = editingThrowPair ? throwLengths[editingDefender ? 0 : 1] : 0;
 	const RECT region = CustomizeEditorUI::PreviewRegion(width, height);
 	RenderAttackPreview(renderer, &region);
 }
@@ -132,6 +206,32 @@ void CustomizeAttackFlowController::DrawPreview(Renderer &renderer)
 void CustomizeAttackFlowController::DrawInterface(Renderer &renderer)
 {
 	editorUI.Draw(renderer);
+#if defined(_DEBUG)
+	if (editingThrowPair)
+	{
+		if (ImGui::Begin("投げモーション"))
+		{
+			const bool saving = pendingSave.valid();
+			ImGui::BeginDisabled(saving);
+			if (ImGui::Button(editingDefender ? "投げ側を編集" : "被投げ側を編集"))
+			{
+				swapThrowRole = true;
+			}
+			ImGui::InputInt("投げ側の長さ", &throwLengths[0]);
+			ImGui::InputInt("被投げ側の長さ", &throwLengths[1]);
+			for (int& length : throwLengths)
+			{
+				length = std::clamp(length, 2, 100000);
+			}
+			if (ImGui::Button("二体分を保存"))
+			{
+				SaveDraftMotion();
+			}
+			ImGui::EndDisabled();
+		}
+		ImGui::End();
+	}
+#endif
 }
 
 /// <summary>
@@ -167,7 +267,8 @@ void CustomizeAttackFlowController::NavigateBack()
 	}
 
 	SceneManager::GetInstance().RequestChangeScene(
-		std::make_unique<CustomizeSelectScene>(width, height, CustomizeMode::CommonMotionSelect));
+		std::make_unique<CustomizeSelectScene>(width, height,
+			editingThrowPair ? CustomizeMode::AttackCategorySelect : CustomizeMode::CommonMotionSelect));
 }
 
 /// <summary>共通編集UIの操作結果を受け、保存と画面遷移を振り分ける。</summary>
@@ -241,7 +342,14 @@ void CustomizeAttackFlowController::UpdateAttackEditorControls()
 
 	if (action == CustomizeAttackEditorAction::OpenAttackEditor)
 	{
-		mode = CustomizeMode::AttackEditor;
+		if (editingThrowPair)
+		{
+			NavigateBack();
+		}
+		else
+		{
+			mode = CustomizeMode::AttackEditor;
+		}
 
 		return; // 編集画面同士の切替なので、下書きとカメラを維持する。
 	}
@@ -269,7 +377,7 @@ void CustomizeAttackFlowController::UpdateAttackEditorControls()
 /// </summary>
 void CustomizeAttackFlowController::EnsureDraftAttackMotionDataId()
 {
-	if (editingCommonMotion)
+	if (editingCommonMotion || editingThrowPair)
 	{
 		return;
 	}
@@ -288,6 +396,36 @@ void CustomizeAttackFlowController::SaveDraftMotion()
 	}
 
 	EnsureDraftAttackMotionDataId();
+
+	if (editingThrowPair)
+	{
+		auto attacker = editingDefender ? partnerMotionEditor : motionEditor;
+		auto defender = editingDefender ? motionEditor : partnerMotionEditor;
+		const auto& attackerKeys = (editingDefender ? partnerAttackEditor : attackEditor).GetDraft().movementKeys;
+		const auto& defenderKeys = (editingDefender ? attackEditor : partnerAttackEditor).GetDraft().movementKeys;
+		const auto lengths = throwLengths;
+		statusMessage = "保存中";
+		pendingSave = saveWorker->Enqueue([attacker, defender, attackerKeys, defenderKeys, lengths]() mutable
+		{
+			ThrowData data;
+			if (!LoadCommonThrowData(data))
+			{
+				return std::string("共通投げ設定の読み込みに失敗しました。");
+			}
+			if (!attacker.SaveDraft(ThrowData::AttackerMotionId, lengths[0], false).starts_with("Saved MotionData:")
+				|| !defender.SaveDraft(ThrowData::DefenderMotionId, lengths[1], false).starts_with("Saved MotionData:"))
+			{
+				return std::string("投げモーションの保存に失敗しました。");
+			}
+
+			data.attackerMovement = attackerKeys;
+			data.defenderMovement = defenderKeys;
+			data.hasExecutionMovement = true;
+			return SaveCommonThrowData(data) ? std::string("二体分の投げモーションを保存しました。")
+				: std::string("投げの実移動キーを保存できませんでした。");
+		});
+		return;
+	}
 
 	const std::string motionId = GetEditingMotionDataId();
 	const int total = GetPreviewTotalFrames();
@@ -416,7 +554,7 @@ void CustomizeAttackFlowController::RenderAttackPreview(Renderer &renderer, cons
 			else
 			{
 				motionEditor.UpdateAttackMovementKeyframe(attackEditor.GetDraft(), actionFrame,
-														  Vector2(offset.x, offset.y));
+														  Vector2(editingThrowPair && editingDefender ? -offset.x : offset.x, offset.y));
 			}
 		}
 	}

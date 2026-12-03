@@ -49,7 +49,9 @@ enum class CameraYFollowMode
 enum class DownMotionType
 {
 	Default,
-	AirToDown
+	AirToDown,
+	/// <summary>投げで倒れた後にAirToDownの終端姿勢を保持する。</summary>
+	ThrowLanding
 };
 
 struct StateComponent : public Component

@@ -9,6 +9,12 @@ struct ThrowData
 	static constexpr char CommonId[] = "Throw/Common";
 	/// <summary>始動から空振り硬直までの既定モーションID。</summary>
 	static constexpr char CommonMotionId[] = "Attack/Throw/Common";
+	/// <summary>成立後に投げ側が再生する標準モーションID。</summary>
+	static constexpr char AttackerMotionId[] = "Common/ThrowExecute";
+	/// <summary>成立後に被投げ側が再生する標準モーションID。</summary>
+	static constexpr char DefenderMotionId[] = "Common/ThrownExecute";
+	/// <summary>掴み補正と二体プレビューで使う基準間隔。</summary>
+	static constexpr float GrabGap = 4.0f;
 
 	/// <summary>エディターに表示する共通投げの名前。</summary>
 	std::string displayName;
@@ -24,6 +30,12 @@ struct ThrowData
 	std::vector<AttackHitboxData> hitboxes;
 	/// <summary>投げ始動時の位置を基準にした実移動のキー。</summary>
 	std::vector<AttackMovementKeyData> movementKeys;
+	/// <summary>成立後の投げ側の実移動キー。</summary>
+	std::vector<AttackMovementKeyData> attackerMovement;
+	/// <summary>成立後の被投げ側の実移動キー。</summary>
+	std::vector<AttackMovementKeyData> defenderMovement;
+	/// <summary>成立後の実移動キーを保存済みならtrue。旧オフセット移行の判定に使う。</summary>
+	bool hasExecutionMovement = false;
 };
 
 bool LoadCommonThrowData(ThrowData& data);

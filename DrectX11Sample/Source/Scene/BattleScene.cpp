@@ -184,7 +184,7 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 						 "Common/Guard", "Common/CrouchGuard", "Common/JumpStart", "Common/JumpLoop",
 						 "Common/Hitstun", "Common/AirHitstun", "Common/AirToDown", "Common/Down", "Common/Wakeup", "Common/Win",
 						 ThrowSystem::WaitMotion, ThrowSystem::CaughtMotion, ThrowSystem::EscapeMotion,
-						 ThrowSystem::CounteredMotion};
+						 ThrowSystem::CounteredMotion, ThrowData::AttackerMotionId, ThrowData::DefenderMotionId};
 
 	for (const auto &player : setupData.players)
 	{
@@ -595,8 +595,11 @@ void BattleScene::RunActiveRound()
 		HitResolveSystem::Update(world);
 		// 攻撃を食らった場合、吹っ飛び用の値をVelocityに記録する
 		HitReactionSystem::Update(world);
+		// 投げに関する処理を行う
 		ThrowSystem::Update(world);
+		// 対戦用カメラの更新をする
 		BattleCameraSystem::Update(world);
+		// プレイヤーが攻撃を受ける状態かを記録する
 		PlayerInvincibilitySystem::Update(world);
 		// モーションを更新する
 		MotionSystem::Update(world);

@@ -25,6 +25,7 @@ class MotionSystem
 {
 public:
 	static void Update(World& world, bool syncState = true, const AttackData* presentationAttack = nullptr);
+	static DirectX::SimpleMath::Vector3 SampleRootOffset(const MotionData& motion, int frame);
 
 private:
 	static void SyncMotionPlayerFromState(
@@ -46,9 +47,7 @@ private:
 	static bool IsAttackActionState(PlayerActionState actionState);
 	static bool ApplyMotionPlayer(SkeletonPoseComponent& pose, MotionPlayerComponent& player,
 		const ModelResource& model, std::optional<AttackUsableState> actionBase);
-	static DirectX::SimpleMath::Vector3 SampleRootOffset(
-		const MotionData& motion,
-		int frame);
+
 	static void BlendBonePoses(
 		SkeletonPoseComponent& targetPose,
 		const std::vector<BonePose>& blendFromBonePoses,

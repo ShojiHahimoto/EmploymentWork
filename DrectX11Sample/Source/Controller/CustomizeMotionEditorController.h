@@ -43,8 +43,15 @@ class CustomizeMotionEditorController
 	void ResetForAttackMotion();
 	void RestoreDraft(const MotionData &restored, int actionFrame);
 
+	enum class DraftKind
+	{
+		Attack,
+		Common,
+		Throw
+	};
+
 	std::string LoadDraft(const std::string &motionDataId, const std::string &fallbackDisplayName, int totalFrames,
-						  bool commonMotion, const std::string &legacyMotionId = {});
+						  DraftKind kind, const std::string &legacyMotionId = {});
 
 	std::string SaveDraft(const std::string &motionDataId, int totalFrames, bool looping);
 

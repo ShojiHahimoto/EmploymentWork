@@ -2,6 +2,7 @@
 
 #include <utility>
 #include "Manager/SceneLoadRequest.h"
+#include "Data/ThrowData.h"
 
 CustomizeAttackScene::CustomizeAttackScene(int initialWidth, int initialHeight, CustomizeAttackTarget target)
 	: flowController(initialWidth, initialHeight, std::move(target))
@@ -27,6 +28,21 @@ void CustomizeAttackScene::DescribeLoad(SceneLoadRequest &request) const
 						  "translate", "add", "delete", "copy", "paste", "mirror", "preset_save",
 						  "preset_load", "select_all", "deselect_all", "keyframe_movement"};
 	request.motionIds = {"Common/Idle", "Common/JumpLoop"};
+	if (const auto* slot = std::get_if<CustomizeCommonMotionSlot>(&flowController.GetTarget()))
+	{
+		if (slot->name == "ThrowPair")
+		{
+			request.optionalTextures.emplace_back("assets/model/Player_01/AlloyAtlas.gold.color.png");
+		}
+		else if ("Common/" + slot->name == ThrowData::AttackerMotionId)
+		{
+			request.motionIds.emplace_back(ThrowData::DefenderMotionId);
+		}
+		else if ("Common/" + slot->name == ThrowData::DefenderMotionId)
+		{
+			request.motionIds.emplace_back(ThrowData::AttackerMotionId);
+		}
+	}
 	request.prepareScene = [target = flowController.GetTarget()]
 	{
 		auto draft = CustomizeAttackFlowController::PrepareDraft(target);
@@ -53,6 +69,7 @@ void CustomizeAttackScene::Update()
 
 void CustomizeAttackScene::Draw(Renderer &renderer)
 {
+	flowController.SetThrowPreviewTexture(FindSceneTexture("assets/model/Player_01/AlloyAtlas.gold.color.png"));
 	flowController.DrawBackdrop(renderer);
 	flowController.DrawPreview(renderer);
 	flowController.DrawInterface(renderer);

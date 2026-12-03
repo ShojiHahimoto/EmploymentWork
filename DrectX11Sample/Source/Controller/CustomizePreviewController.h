@@ -72,6 +72,15 @@ class CustomizePreviewController
 
 	void ClampCurrentFrame(int totalFrames);
 
+	/// <summary>成立編集で選択していない役の最新ポーズ下書き。</summary>
+	const MotionData* throwPartnerMotion = nullptr;
+	/// <summary>成立編集で選択していない役の実移動キー。</summary>
+	const std::vector<AttackMovementKeyData>* throwPartnerKeys = nullptr;
+	/// <summary>選択していない役の成立モーションの終了フレーム数。</summary>
+	int throwPartnerLength = 0;
+	/// <summary>被投げ側を識別する対戦用の金色テクスチャ。</summary>
+	ID3D11ShaderResourceView* throwGoldTexture = nullptr;
+
 	void Render(Renderer &renderer, const RECT *region, const AttackData &attackData, const MotionData &motionData,
 				bool editingCommonMotion, bool hasDraftMotion, const std::string &editingMotionDataId,
 				int selectedBodyPartIndex, bool rotationGizmoEnabled);

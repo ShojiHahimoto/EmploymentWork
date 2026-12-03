@@ -119,7 +119,8 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 			? (assignedAttack ? &assignedAttack->attack : nullptr) : presentationAttack;
 
 		std::optional<AttackUsableState> actionBase;
-		if (syncState && state && state->currentActionState == PlayerActionState::ThrowStartup)
+		if (syncState && state && (state->currentActionState == PlayerActionState::ThrowStartup
+			|| (state->currentActionState == PlayerActionState::ThrowLocked && world.throwPair.phase == ThrowPhase::Executing)))
 		{
 			actionBase = AttackUsableState::Ground;
 		}
@@ -130,6 +131,12 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 
 		if (motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase))
 		{
+			if (syncState && state && state->currentActionState == PlayerActionState::ThrowLocked
+				&& world.throwPair.phase == ThrowPhase::Executing)
+			{
+				motionPlayer->visualRootOffset = Vector3::Zero;
+			}
+
 			MotionPose::UpdateSkinningMatrices(*pose, *model);
 			continue;
 		}
@@ -219,6 +226,23 @@ void MotionSystem::SyncMotionPlayerFromState(
 		{
 			player.playing = true;
 		}
+		if (state->currentActionState == PlayerActionState::ThrowLocked && world.throwPair.phase == ThrowPhase::Executing)
+		{
+			player.currentFrame = world.throwPair.frame;
+			player.blending = false;
+			player.playing = false;
+			return;
+		}
+
+		if (state->currentActionState == PlayerActionState::Down && state->downMotionType == DownMotionType::ThrowLanding)
+		{
+			const auto* motion = MotionDataManager::GetMotionData(commonMotionDataId);
+			player.currentFrame = motion ? std::max(0, motion->totalFrames - 1) : 0;
+			player.blending = false;
+			player.playing = false;
+			return;
+		}
+
 		player.currentFrame = state->currentActionState == PlayerActionState::ThrowStartup
 			? state->actionFrame : (restarted ? 0 : std::max(0, player.currentFrame));
 		return;
@@ -356,7 +380,7 @@ const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 	case PlayerActionState::Hitstun:
 		return "Common/Hitstun";
 	case PlayerActionState::Down:
-		return state.downMotionType == DownMotionType::AirToDown
+		return state.downMotionType == DownMotionType::AirToDown || state.downMotionType == DownMotionType::ThrowLanding
 			? CommonAirToDownMotionDataId
 			: CommonDownMotionDataId;
 	case PlayerActionState::WakeUp:
