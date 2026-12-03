@@ -85,6 +85,24 @@ struct StateComponent : public Component
 	// 接地、被弾、キャンセルなどの判定材料。
 	// 今後 GroundSystem / HitResolveSystem / AttackSystem が更新する想定。
 	bool isGrounded = true;
+	/// <summary>床接触に使う、今フレームの姿勢の最低Y。モデル原点からの相対値。</summary>
+	float poseFloorOffsetY = 0.0f;
+	/// <summary>技の開始基準に対して、実移動キーが地上より上を指定している場合はtrue。</summary>
+	bool attackMovementAboveGround = false;
+	/// <summary>空中技の速度積分を含む、床補正を含まない移動キーの基準Y。</summary>
+	float attackMovementBaseY = 0.0f;
+	/// <summary>縦の移動キーが現在の技の座標を制御している場合はtrue。</summary>
+	bool hasAttackMovementBase = false;
+	/// <summary>今フレームの縦キー。空中技の着地時に基準Yを再設定するために使う。</summary>
+	float attackMovementOffsetY = 0.0f;
+	/// <summary>実座標を動かさず、接地する姿勢の描画だけを上下に補正する量。</summary>
+	float visualFloorOffsetY = 0.0f;
+	/// <summary>待機の基準姿勢からラウンド開始時に一度だけ求める描画補正。</summary>
+	float neutralFloorOffsetY = 0.0f;
+	/// <summary>地上攻撃の縦移動を始める前の対戦上のY座標。</summary>
+	float groundAttackOriginY = 0.0f;
+	/// <summary>地上攻撃終了時に復帰させる基準Yを保持している場合はtrue。</summary>
+	bool hasGroundAttackOrigin = false;
 	// 今フレーム攻撃を受けない状態なら true。
 	// ダウン/起き上がりなどの状態由来と、今後追加する技フレーム由来の無敵をここに集約する。
 	bool isInvincible = false;

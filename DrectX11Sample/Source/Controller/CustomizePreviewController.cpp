@@ -44,9 +44,33 @@ constexpr float JointMarkerRadius = 7.0f;
 constexpr float JointPickRadius = 14.0f;
 constexpr float RotationGizmoSizeClipSpace = 0.2f;
 
-/// <summary>
-/// プレビューキャラの基準位置を取得する。
-/// </summary>
+/// <summary>表示座標を床から出す。編集用の生座標は変更しない。</summary>
+/// <param name="model">プレビュー用モデル。</param>
+/// <param name="skinning">現在のスキン姿勢。</param>
+/// <param name="transform">補正を反映する表示Transform。</param>
+/// <param name="position">移動キーから求めた補正前の座標。</param>
+/// <param name="floorEnabled">身体の最低点で床を補正する場合はtrue。</param>
+/// <param name="alignExactly">ゴーストの基準姿勢を床に合わせる場合はtrue。</param>
+void PlacePreviewOnFloor(const ModelResource& model, const std::vector<Matrix>* skinning,
+	TransformComponent& transform, const Vector3& position, bool floorEnabled, bool alignExactly)
+{
+	TransformSystem::SetLocalPosition(transform, position);
+	TransformSystem::UpdateWorldTransform(transform);
+	if (!floorEnabled)
+	{
+		return;
+	}
+
+	// 現在の姿勢の最低点を床と比較する。
+	const float lowestY = model.GetLowestPointY(TransformSystem::GetWorldMatrix(transform), skinning);
+	if (lowestY < 0.0f || alignExactly)
+	{
+		TransformSystem::SetLocalPosition(transform, position + Vector3(0.0f, -lowestY, 0.0f));
+		TransformSystem::UpdateWorldTransform(transform);
+	}
+}
+
+/// <summary>プレビュー上のモデル原点の基準位置を取得する。</summary>
 /// <returns>プレビュー空間上の基準位置。</returns>
 Vector3 GetPreviewPlayerBasePosition()
 {
@@ -289,6 +313,18 @@ void CustomizePreviewController::Initialize()
 	TransformSystem::SetLocalEulerRotationDegrees(playerTransform, Vector3(0.0f, -90.0f, 0.0f));
 	TransformSystem::SetLocalScale(playerTransform, Vector3(0.05f, 0.05f, 0.05f));
 	TransformSystem::UpdateWorldTransform(playerTransform);
+	// 待機の先頭姿勢から基準の高さを測る。
+	neutralFloorY = 0.0f;
+	const auto* model = ModelResourceManager::GetModel(PreviewModelKey);
+	const auto* idle = MotionDataManager::GetMotionData("Common/Idle");
+	if (model && idle)
+	{
+		SkeletonPose neutral;
+		MotionPose::ApplyMotionData(neutral, *idle, 0, *model);
+		MotionPose::UpdateSkinningMatrices(neutral, *model);
+		neutralFloorY = -model->GetLowestPointY(TransformSystem::GetWorldMatrix(playerTransform),
+			&neutral.skinningMatrices);
+	}
 
 	UpdateCameraTransform();
 	TransformSystem::SetLocalScale(cameraTransform, Vector3::One);
@@ -463,7 +499,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	const bool editingThrowDefender = editingMotionDataId == ThrowData::DefenderMotionId;
 	const bool editingThrowAttacker = editingMotionDataId == ThrowData::AttackerMotionId;
 	const Vector3 editOrigin = GetPreviewPlayerBasePosition()
-		+ Vector3(editingThrowDefender ? ThrowData::GrabGap : 0.0f, 0, 0);
+		+ Vector3(editingThrowDefender ? ThrowData::GrabGap : 0.0f, neutralFloorY, 0.0f);
 	const float editFacing = editingThrowDefender ? -1.0f : 1.0f;
 	TransformSystem::SetLocalEulerRotationDegrees(playerTransform, Vector3(0, -90.0f * editFacing, 0));
 
@@ -473,9 +509,11 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	const Vector3 visualOffset = editingCommonMotion && actionFrame >= 0
 									 ? GetMotionRootOffsetAtFrameForPreview(motionData, actionFrame)
 									 : Vector3::Zero;
-	TransformSystem::SetLocalPosition(playerTransform, editOrigin +
+	// 移動キーと見た目のオフセットから編集位置を求める。
+	const Vector3 authoredPosition = editOrigin +
 														   Vector3(movementOffset.x * editFacing, movementOffset.y, 0.0f) +
-														   visualOffset);
+														   visualOffset;
+	TransformSystem::SetLocalPosition(playerTransform, authoredPosition);
 
 	if (region && !editorInputBlocked)
 	{
@@ -553,6 +591,13 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 		}
 	}
 
+	// 編集座標を残したまま描画位置を補正する。
+	if (previewModel && previewSkinningMatrices)
+	{
+		PlacePreviewOnFloor(*previewModel, previewSkinningMatrices, playerTransform,
+			authoredPosition, true, false);
+	}
+
 	lastRenderedActionFrame = previewSkinningMatrices ? actionFrame : -100000;
 
 	if (region && previewModel && previewSkinningMatrices)
@@ -574,7 +619,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 			if (!rootMovementActive)
 			{
 				const Vector3 playerPosition = TransformSystem::GetLocalPosition(playerTransform);
-				rootMovementStartOffset = playerPosition - editOrigin;
+				// 床補正前の位置をドラッグの基準にする。
+				rootMovementStartOffset = authoredPosition - editOrigin;
 				rootMovementStartHandle = playerPosition + Vector3(0, 4, 0);
 				GetBodyPartWorldPosition(static_cast<int>(MotionBodyPart::Waist), rootMovementStartHandle);
 				rootMovementMatrix = Matrix::CreateTranslation(rootMovementStartHandle);
@@ -597,6 +643,11 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 				// 毎フレームの加算ではなく、開始位置＋ハンドルの絶対変位を採用する。
 				rootMovementOffset =
 					rootMovementStartOffset + (rootMovementMatrix.Translation() - rootMovementStartHandle);
+				const float currentY = TransformSystem::GetLocalPosition(playerTransform).y;
+				const float lowestY = previewModel->GetLowestPointY(
+					TransformSystem::GetWorldMatrix(playerTransform), previewSkinningMatrices);
+				// 床を貫通しない下限で移動キーのYを止める。
+				rootMovementOffset.y = std::max(rootMovementOffset.y, currentY - lowestY - editOrigin.y);
 				if (!editingCommonMotion)
 				{
 					rootMovementOffset.z = 0;
@@ -605,8 +656,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 				rootMovementChanged = true;
 				Stop();
 				// データの確定を待たず、同じ描画フレームにも全身移動を反映する。
-				TransformSystem::SetLocalPosition(playerTransform, editOrigin + rootMovementOffset);
-				TransformSystem::UpdateWorldTransform(playerTransform);
+				PlacePreviewOnFloor(*previewModel, previewSkinningMatrices, playerTransform,
+					editOrigin + rootMovementOffset, true, false);
 			}
 
 			gizmoBlocksMarkerPicking = !blocked && ImGuizmo::IsOver();
@@ -648,10 +699,12 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 			const auto movement = MovementSystem::SampleAttackMovementOffset(*throwPartnerKeys, std::min(actionFrame, frame));
 			const Vector3 offset((editingThrowAttacker ? ThrowData::GrabGap : 0.0f) - editFacing * movement.x,
-				movement.y, 0.0f);
-			const Matrix partnerWorld = Matrix::CreateScale(TransformSystem::GetLocalScale(playerTransform))
+				movement.y + neutralFloorY, 0.0f);
+			Matrix partnerWorld = Matrix::CreateScale(TransformSystem::GetLocalScale(playerTransform))
 				* Matrix::CreateRotationY(XM_PIDIV2 * editFacing)
 				* Matrix::CreateTranslation(GetPreviewPlayerBasePosition() + offset);
+			// 相手役の床への貫通分を描画位置で補正する。
+			partnerWorld._42 -= std::min(0.0f, previewModel->GetLowestPointY(partnerWorld, &partnerPose.skinningMatrices));
 			casters[casterCount++] = {previewModel, partnerWorld, &partnerPose.skinningMatrices};
 		}
 	}
@@ -672,8 +725,9 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	if (previewModel && ghostSkinningMatrices && !throwPartnerMotion)
 	{
 		TransformComponent ghostTransform = playerTransform;
-		TransformSystem::SetLocalPosition(ghostTransform, GetPreviewPlayerBasePosition());
-		TransformSystem::UpdateWorldTransform(ghostTransform);
+		// ゴーストの最低点を床に合わせる。
+		PlacePreviewOnFloor(*previewModel, ghostSkinningMatrices, ghostTransform,
+			GetPreviewPlayerBasePosition(), true, true);
 		renderer.DrawModel(*previewModel, TransformSystem::GetWorldMatrix(ghostTransform),
 						   Color(0.65f, 0.85f, 1.0f, 0.22f), true, ghostSkinningMatrices);
 	}

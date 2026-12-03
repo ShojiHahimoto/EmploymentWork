@@ -8,6 +8,8 @@
 #include <chrono>
 
 #include <algorithm>
+#include <array>
+#include <limits>
 #include <cctype>
 #include <filesystem>
 #include <vector>
@@ -18,6 +20,57 @@ std::unordered_map<std::string, std::unique_ptr<ModelResource>> ModelResourceMan
 
 namespace
 {
+	/// <summary>主要ボーンごとに26方向の端にある頂点を選び、床接触の計算量を抑える。</summary>
+	/// <param name="prepared">メッシュとボーンを含む読み込み済みデータ。</param>
+	void BuildFloorSamples(PreparedModelData& prepared)
+	{
+		std::vector<std::array<const ModelVertex*, 26>> extrema(prepared.bones.size() + 1);
+		for (const auto& mesh : prepared.meshes)
+		{
+			for (const auto& vertex : mesh.vertices)
+			{
+				const auto* weight = std::max_element(std::begin(vertex.boneWeights), std::end(vertex.boneWeights));
+				const size_t bone = *weight > 0 ? vertex.boneIndices[weight - vertex.boneWeights] : prepared.bones.size();
+				// 主要ボーンごとに26方向の端の頂点を選ぶ。
+				// 最大ウェイトのボーンに頂点を振り分ける。
+				auto& group = extrema[std::min(bone, prepared.bones.size())];
+				size_t directionIndex = 0;
+				for (int x = -1; x <= 1; ++x)
+				{
+					for (int y = -1; y <= 1; ++y)
+					{
+						for (int z = -1; z <= 1; ++z)
+						{
+							if (x == 0 && y == 0 && z == 0)
+							{
+								continue;
+							}
+
+							const Vector3 direction(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
+							auto& best = group[directionIndex++];
+							if (!best || vertex.position.Dot(direction) > best->position.Dot(direction))
+							{
+								best = &vertex;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// 重複した頂点を除いて代表点を保存する。
+		for (const auto& group : extrema)
+		{
+			for (auto it = group.begin(); it != group.end(); ++it)
+			{
+				if (*it && std::find(group.begin(), it, *it) == it)
+				{
+					prepared.floorSamples.push_back(**it);
+				}
+			}
+		}
+	}
+
 	/// <summary>
 	/// DirectX11 Buffer を解放し、ポインタを nullptr に戻す。
 	/// </summary>
@@ -749,6 +802,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 		return false;
 	}
 
+	BuildFloorSamples(prepared);
 	output = std::move(prepared);
 
 	return true;
@@ -813,11 +867,47 @@ bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 	}
 
 	meshes = std::move(prepared.meshes);
+	// 読み込み時に選んだ床計測用の頂点を保持する。
+	floorSamples = std::move(prepared.floorSamples);
 	materials = std::move(uploadedMaterials);
 	bones = std::move(prepared.bones);
 	animationClips = std::move(prepared.animationClips);
 
 	return true;
+}
+
+/// <summary>現在のスキン姿勢で身体表面の最低Y座標を求める。</summary>
+/// <param name="world">縮尺・向き・位置を適用する行列。</param>
+/// <param name="skinning">描画と同じスキン行列。静的モデルではnullptr。</param>
+/// <returns>代表点の最低Y座標。代表点がない場合は原点のY座標。</returns>
+float ModelResource::GetLowestPointY(const Matrix& world, const std::vector<Matrix>* skinning) const
+{
+	float lowest = std::numeric_limits<float>::infinity();
+	for (const auto& sample : floorSamples)
+	{
+		Vector3 point = sample.position;
+		if (skinning && !skinning->empty())
+		{
+			// ボーンの変換をウェイトで合成する。
+			point = Vector3::Zero;
+			for (size_t i = 0; i < 4; ++i)
+			{
+				const float weight = sample.boneWeights[i];
+				if (weight <= 0.0f)
+				{
+					continue;
+				}
+
+				const auto index = sample.boneIndices[i];
+				const auto source = index < skinning->size() && index < 256
+					? Vector3::Transform(sample.position, (*skinning)[index]) : sample.position;
+				point += source * weight;
+			}
+		}
+
+		lowest = std::min(lowest, Vector3::Transform(point, world).y);
+	}
+	return floorSamples.empty() ? world.Translation().y : lowest;
 }
 
 /// <summary>

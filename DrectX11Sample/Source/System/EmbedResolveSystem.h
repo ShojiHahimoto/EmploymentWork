@@ -8,7 +8,8 @@ public:
 	static constexpr float StageMinX = -45.0f;
 	static constexpr float StageMaxX = 45.0f;
 
-	static void Update(World& world);
+	static void Update(World& world, bool resolveLegacyGround = true);
+	static void ResolvePoseGround(World& world, bool applyVisual = true);
 	static void ResolveTemporaryGround(World& world);
 
 private:

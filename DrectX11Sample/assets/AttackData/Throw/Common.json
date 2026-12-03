@@ -10,17 +10,32 @@
   },
   "attackerExecution": {
   "hitboxes": [],
-  "movementKeys": []
+  "movementKeys": [
+    {
+      "frame": 0,
+      "offset": {
+        "x": 0.000,
+        "y": -0.190
+      }
+    }
+  ]
 }
 ,
   "defenderExecution": {
   "hitboxes": [],
   "movementKeys": [
     {
+      "frame": 0,
+      "offset": {
+        "x": 0.506,
+        "y": -0.190
+      }
+    },
+    {
       "frame": 9,
       "offset": {
         "x": 0.506,
-        "y": 0.000
+        "y": -0.190
       }
     },
     {
@@ -38,10 +53,31 @@
       }
     },
     {
+      "frame": 28,
+      "offset": {
+        "x": -3.263,
+        "y": 2.567
+      }
+    },
+    {
       "frame": 38,
       "offset": {
-        "x": -10.482,
+        "x": -9.316,
         "y": -4.732
+      }
+    },
+    {
+      "frame": 43,
+      "offset": {
+        "x": -10.482,
+        "y": -3.301
+      }
+    },
+    {
+      "frame": 48,
+      "offset": {
+        "x": -10.943,
+        "y": -4.377
       }
     }
   ]

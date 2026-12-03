@@ -1,12 +1,12 @@
 ﻿{
   "motionDataId": "Common/JumpStart",
   "displayName": "JumpStart",
-  "totalFrames": 30,
-  "looping": true,
+  "totalFrames": 6,
+  "looping": false,
   "rootOffsetKeys": [
     {
-      "frame": 4,
-      "offset": { "x": 0.000, "y": -2.400, "z": 0.000 }
+      "frame": 3,
+      "offset": { "x": 0.000, "y": -0.597, "z": 0.000 }
     }
   ],
   "boneTracks": [
@@ -14,8 +14,12 @@
       "boneName": "Head",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": 0.275, "y": -0.046, "z": 0.013, "w": 0.960 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.104041941, "y": -0.048019357, "z": 0.005002016, "w": 0.993400395 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.104041941, "y": -0.048019357, "z": 0.005002016, "w": 0.993400395 }
         }
       ]
     },
@@ -23,8 +27,12 @@
       "boneName": "Spine",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.345, "y": -0.163, "z": -0.061, "w": 0.922 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.158534870, "y": -0.195893288, "z": -0.028321920, "w": 0.967310965 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.158534870, "y": -0.195893288, "z": -0.028321920, "w": 0.967310965 }
         }
       ]
     },
@@ -32,8 +40,12 @@
       "boneName": "Waist",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": 0.000, "y": 0.216, "z": 0.000, "w": 0.976 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.233108059, "z": 0.000000000, "w": 0.972450852 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.233108059, "z": 0.000000000, "w": 0.972450852 }
         }
       ]
     },
@@ -41,8 +53,12 @@
       "boneName": "RShoulder",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.576, "y": 0.457, "z": 0.110, "w": 0.669 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.437006563, "y": -0.300004512, "z": -0.480007201, "w": 0.699010491 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.525707841, "y": 0.513690174, "z": 0.124129184, "w": -0.666592538 }
         }
       ]
     },
@@ -50,8 +66,12 @@
       "boneName": "LShoulder",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.397, "y": -0.067, "z": -0.268, "w": 0.875 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.393917084, "y": 0.350926161, "z": 0.519890606, "w": 0.671858609 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.556436121, "y": 0.406177402, "z": 0.335548371, "w": 0.642499864 }
         }
       ]
     },
@@ -59,8 +79,12 @@
       "boneName": "RElbow",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": 0.119, "y": -0.672, "z": -0.190, "w": 0.706 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.088992395, "y": -0.324972212, "z": -0.334971368, "w": 0.879924774 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.480581224, "y": -0.162226275, "z": -0.079013497, "w": 0.858184874 }
         }
       ]
     },
@@ -68,8 +92,12 @@
       "boneName": "LElbow",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.026, "y": 0.334, "z": 0.018, "w": 0.942 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.283994347, "y": 0.377992481, "z": 0.377992481, "w": 0.795984149 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.387094349, "y": 0.285890937, "z": 0.227606192, "w": 0.846534014 }
         }
       ]
     },
@@ -77,8 +105,12 @@
       "boneName": "RHand",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.100, "y": 0.000, "z": 0.000, "w": 0.995 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.089139797, "y": 0.326666772, "z": -0.249851212, "w": 0.907147944 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.089139797, "y": 0.326666772, "z": -0.249851212, "w": 0.907147944 }
         }
       ]
     },
@@ -86,8 +118,12 @@
       "boneName": "LHand",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.126, "y": 0.000, "z": 0.000, "w": 0.992 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.106482998, "y": -0.530382216, "z": 0.067367099, "w": 0.838342309 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.106482998, "y": -0.530382216, "z": 0.067367099, "w": 0.838342309 }
         }
       ]
     },
@@ -95,8 +131,12 @@
       "boneName": "RHipjoint",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.375, "y": 0.000, "z": 0.000, "w": 0.927 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.112954549, "y": 0.000000000, "z": 0.000000000, "w": 0.993600190 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.196554974, "y": 0.005717192, "z": -0.037364081, "w": 0.979763985 }
         }
       ]
     },
@@ -104,8 +144,12 @@
       "boneName": "LHipjoint",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.758, "y": 0.000, "z": 0.000, "w": 0.653 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.203994200, "y": 0.000000000, "z": 0.000000000, "w": 0.978972137 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.384284973, "y": -0.001570574, "z": 0.001758179, "w": 0.923211575 }
         }
       ]
     },
@@ -113,8 +157,12 @@
       "boneName": "RKnees",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": 0.947, "y": 0.000, "z": 0.000, "w": 0.321 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.082962759, "y": 0.000000000, "z": 0.000000000, "w": 0.996552646 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.562472284, "y": 0.013713506, "z": -0.026151909, "w": 0.826288700 }
         }
       ]
     },
@@ -122,8 +170,12 @@
       "boneName": "LKnees",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": 0.879, "y": 0.000, "z": 0.000, "w": 0.477 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.190923184, "y": 0.000000000, "z": 0.000000000, "w": 0.981604993 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.507957876, "y": 0.001560217, "z": -0.000332315, "w": 0.861380398 }
         }
       ]
     },
@@ -131,8 +183,12 @@
       "boneName": "RFeet",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.182, "y": 0.000, "z": 0.000, "w": 0.983 }
+          "frame": 0,
+          "rotationQuaternion": { "x": -0.182053432, "y": 0.000000000, "z": 0.000000000, "w": 0.983288646 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.405827254, "y": 0.000000000, "z": 0.000000000, "w": 0.913949847 }
         }
       ]
     },
@@ -140,8 +196,12 @@
       "boneName": "LFeet",
       "keyframes": [
         {
-          "frame": 4,
-          "rotationQuaternion": { "x": -0.212, "y": 0.000, "z": 0.000, "w": 0.977 }
+          "frame": 0,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": 0.000000000, "w": 1.000000000 }
+        },
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.197714120, "y": 0.000000000, "z": 0.000000000, "w": 0.980259717 }
         }
       ]
     }

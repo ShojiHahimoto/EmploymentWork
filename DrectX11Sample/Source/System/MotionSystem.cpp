@@ -79,11 +79,39 @@ namespace
 /// <remarks>姿勢と再生時計を更新する。タイトル用の演出では状態同期を無効にできる。</remarks>
 void MotionSystem::Update(World& world, bool syncState, const AttackData* presentationAttack)
 {
+	UpdatePose(world, syncState, presentationAttack, false, false);
+}
+
+/// <summary>対戦プレイヤーの姿勢から床へ接触する高さを計算する。</summary>
+/// <param name="world">対戦World。</param>
+/// <param name="predict">trueなら再生状態を変更せず、接触判定前の床位置を測る。</param>
+/// <param name="syncState">対戦ステートとモーションを同期する場合はtrue。</param>
+void MotionSystem::EvaluateBattleFloor(World& world, bool predict, bool syncState)
+{
+	UpdatePose(world, syncState, nullptr, true, predict);
+}
+
+/// <summary>モーション姿勢を評価し、必要に応じて床接触の高さを測る。</summary>
+/// <param name="world">対象World。</param>
+/// <param name="syncState">対戦ステートに再生を同期する場合はtrue。</param>
+/// <param name="presentationAttack">演出用の攻撃データ。対戦ではnullptr。</param>
+/// <param name="measureFloor">対戦プレイヤーの床接触を測る場合はtrue。</param>
+/// <param name="predict">評価を一時コピー上で行う場合はtrue。</param>
+void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* presentationAttack,
+	bool measureFloor, bool predict)
+{
 	for (GameObject& object : world.GetGameObjects())
 	{
 		const ModelComponent* modelComponent = world.GetComponent<ModelComponent>(object.id);
 		SkeletonPoseComponent* pose = world.GetComponent<SkeletonPoseComponent>(object.id);
 		if (!modelComponent || !pose)
+		{
+			continue;
+		}
+
+		// 再生を進めず床との接触を調べる場合は、対戦プレイヤーだけを処理する。
+		auto* state = world.GetComponent<StateComponent>(object.id);
+		if (predict && (!state || object.tag != GameObjectTag::Player))
 		{
 			continue;
 		}
@@ -94,18 +122,34 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 			continue;
 		}
 
+		SkeletonPoseComponent scratchPose;
+		MotionPlayerComponent scratchPlayer;
+		MotionPlayerComponent* motionPlayer = world.GetComponent<MotionPlayerComponent>(object.id);
+		if (predict)
+		{
+			// 元の再生フレームを変えずに床との接触を調べるため、姿勢と再生状態をコピーする。
+			scratchPose = *pose;
+			pose = &scratchPose;
+			if (motionPlayer)
+			{
+				scratchPlayer = *motionPlayer;
+				motionPlayer = &scratchPlayer;
+			}
+		}
+
+		// 初回とモデル変更時に骨格を初期化する。
 		if (!pose->initialized || pose->sourceModelKey != modelComponent->resourceKey)
 		{
 			MotionPose::InitializeSkeletonPose(*pose, *model, modelComponent->resourceKey);
 		}
 
-		MotionPlayerComponent* motionPlayer = world.GetComponent<MotionPlayerComponent>(object.id);
+		// 行動に再生データとフレームを合わせる。
 		if (motionPlayer && syncState)
 		{
 			SyncMotionPlayerFromState(world, object.id, *motionPlayer, *pose);
 		}
 
-		const StateComponent* state = world.GetComponent<StateComponent>(object.id);
+		// 実行中の打撃データをスロットから取得する。
 		const HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(object.id);
 		const CharacterAssignedAttackData* assignedAttack = nullptr;
 		if (state && hitBox && (state->currentActionState == PlayerActionState::GroundAttack
@@ -118,6 +162,7 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 		const AttackData* activeAttack = syncState
 			? (assignedAttack ? &assignedAttack->attack : nullptr) : presentationAttack;
 
+		// 投げは地上、打撃は技データの基準姿勢を使う。
 		std::optional<AttackUsableState> actionBase;
 		if (syncState && state && (state->currentActionState == PlayerActionState::ThrowStartup
 			|| (state->currentActionState == PlayerActionState::ThrowLocked && world.throwPair.phase == ThrowPhase::Executing)))
@@ -129,26 +174,36 @@ void MotionSystem::Update(World& world, bool syncState, const AttackData* presen
 			actionBase = activeAttack->usableState;
 		}
 
-		if (motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase))
+		// 再生中のモーションを姿勢に反映する。
+		const bool applied = motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase);
+		if (applied && syncState && state && state->currentActionState == PlayerActionState::ThrowLocked
+			&& world.throwPair.phase == ThrowPhase::Executing)
 		{
-			if (syncState && state && state->currentActionState == PlayerActionState::ThrowLocked
-				&& world.throwPair.phase == ThrowPhase::Executing)
-			{
-				motionPlayer->visualRootOffset = Vector3::Zero;
-			}
-
-			MotionPose::UpdateSkinningMatrices(*pose, *model);
-			continue;
+			// 成立した投げは実移動だけを使う。
+			motionPlayer->visualRootOffset = Vector3::Zero;
 		}
 
 #if defined(_DEBUG)
-		if (pose->enableDebugPose)
+		// 再生姿勢がなければデバッグ姿勢を使う。
+		if (!applied && pose->enableDebugPose)
 		{
 			ApplyDebugPose(*pose, *model);
 		}
 #endif
 
+		// 確定した骨の姿勢をスキン行列に変換する。
 		MotionPose::UpdateSkinningMatrices(*pose, *model);
+		if (measureFloor && state && object.tag == GameObjectTag::Player)
+		{
+			if (const auto* transform = world.GetTransform(object.id))
+			{
+				// 原点を基準に姿勢の最低Yを測る。
+				const Matrix modelTransform = Matrix::CreateScale(transform->localScale)
+					* Matrix::CreateFromQuaternion(transform->localRotation);
+				state->poseFloorOffsetY = model->GetLowestPointY(modelTransform, &pose->skinningMatrices)
+					+ (motionPlayer ? motionPlayer->visualRootOffset.y : 0.0f);
+			}
+		}
 	}
 }
 
@@ -173,6 +228,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 		return;
 	}
 
+	// 打撃以外は行動に対応するモーションを選ぶ。
 	if (!IsAttackActionState(state->currentActionState))
 	{
 		const auto* throwData = world.GetCommonThrow();
@@ -228,6 +284,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 		}
 		if (state->currentActionState == PlayerActionState::ThrowLocked && world.throwPair.phase == ThrowPhase::Executing)
 		{
+			// 投げの両役を共通フレームに合わせる。
 			player.currentFrame = world.throwPair.frame;
 			player.blending = false;
 			player.playing = false;
@@ -237,6 +294,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 		if (state->currentActionState == PlayerActionState::Down && state->downMotionType == DownMotionType::ThrowLanding)
 		{
 			const auto* motion = MotionDataManager::GetMotionData(commonMotionDataId);
+			// 投げからのダウンは最終姿勢で止める。
 			player.currentFrame = motion ? std::max(0, motion->totalFrames - 1) : 0;
 			player.blending = false;
 			player.playing = false;
@@ -248,6 +306,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 		return;
 	}
 
+	// 技スロットがなければ状態連動の再生を解除する。
 	if (!hitBox || !attackData || hitBox->currentAttack.slotId.empty())
 	{
 		if (player.stateDriven)
@@ -267,6 +326,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 	}
 
 	const CharacterAssignedAttackData* assignedAttack = FindAssignedAttack(attackData, hitBox->currentAttack.slotId);
+	// 技にモーションがなければ再生を止める。
 	if (!assignedAttack || assignedAttack->attack.motionDataId.empty())
 	{
 		if (player.stateDriven)
@@ -310,6 +370,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 	}
 	else if (player.playing)
 	{
+		// 打撃の再生位置を技の進行フレームに合わせる。
 		player.currentFrame = std::max(0, state->actionFrame);
 	}
 }
@@ -493,6 +554,7 @@ bool MotionSystem::ApplyMotionPlayer(
 		return false;
 	}
 
+	// 攻撃の基準姿勢か、遷移元の姿勢を用意する。
 	SkeletonPose idleBasePose;
 	SkeletonPose transitionBasePose;
 	const SkeletonPose* basePose = nullptr;
@@ -512,12 +574,14 @@ bool MotionSystem::ApplyMotionPlayer(
 	}
 
 	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, actionBase.has_value());
+	// 汎用モーションの描画用オフセットを読み取る。
 	const Vector3 targetRootOffset = actionBase || IsAttackMotionDataId(player.motionDataId)
 		? Vector3::Zero
 		: SampleRootOffset(*motion, player.currentFrame);
 	player.visualRootOffset = targetRootOffset;
 	if (player.blending)
 	{
+		// 姿勢と描画オフセットを遷移元から補間する。
 		const float blendRate = std::clamp(
 			static_cast<float>(player.blendFrame + 1) / static_cast<float>(player.blendDurationFrames),
 			0.0f,
@@ -568,8 +632,10 @@ Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 		}
 	}
 
+	// 指定フレームの前後の移動キーを探す。
 	auto [previousKey, nextKey] = KeyframeSearch::FindNeighbors(motion.rootOffsetKeys, frame);
 
+	// 先頭キーまではゼロから補間する。
 	if (!previousKey && nextKey)
 	{
 		if (nextKey->frame <= 0)
@@ -583,6 +649,7 @@ Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 			1.0f);
 		return Vector3::Lerp(Vector3::Zero, nextKey->offset, t);
 	}
+	// ループ末尾は先頭キーへ補間する。
 	if (motion.looping && previousKey && !nextKey)
 	{
 		const MotionRootOffsetKeyData& firstKey = motion.rootOffsetKeys.front();
@@ -599,10 +666,12 @@ Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 			1.0f);
 		return Vector3::Lerp(previousKey->offset, firstKey.offset, t);
 	}
+	// 非ループの末尾は最後の値を保持する。
 	if (previousKey && !nextKey)
 	{
 		return previousKey->offset;
 	}
+	// 前後のキーの間を補間する。
 	if (previousKey && nextKey && previousKey->frame != nextKey->frame)
 	{
 		int frameSpan = nextKey->frame - previousKey->frame;

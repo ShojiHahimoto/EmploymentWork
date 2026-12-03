@@ -912,11 +912,14 @@ bool LoadCommonThrowData(ThrowData& data)
 	loaded.throwTechFrames = std::clamp(GetInt(root, "throwTechFrames", loaded.throwTechFrames), 0, 100000);
 	LoadAttackFrameFromJson(root, loaded.frame);
 	LoadHitboxesFromJson(root, loaded.hitboxes);
+	// 投げが成立する前の共通移動キーを読む。
 	LoadMovementKeysFromJson(root, loaded.movementKeys);
+	// 役別の項目の有無で旧形式を判定する。
 	const auto* attacker = root.Find("attackerExecution");
 	const auto* defender = root.Find("defenderExecution");
 	if (attacker && defender)
 	{
+		// 成立後の移動キーを役ごとに読む。
 		LoadMovementKeysFromJson(*attacker, loaded.attackerMovement);
 		LoadMovementKeysFromJson(*defender, loaded.defenderMovement);
 		loaded.hasExecutionMovement = true;

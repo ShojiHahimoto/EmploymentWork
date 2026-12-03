@@ -89,15 +89,20 @@ namespace
 		data.skinningMatrices = pose && pose->initialized ? &pose->skinningMatrices : nullptr;
 
 		const auto *motion = world.GetComponent<MotionPlayerComponent>(id);
-		if (motion && motion->visualRootOffset != Vector3::Zero)
+		const auto *state = world.GetComponent<StateComponent>(id);
+		// モーションと床補正を描画位置に加える。
+		Vector3 drawOffset = motion ? motion->visualRootOffset : Vector3::Zero;
+		if (state)
 		{
-			Vector3 drawOffset = motion->visualRootOffset;
-			const auto *state = world.GetComponent<StateComponent>(id);
-			if (state && state->facingDirection == FacingDirection::Left)
+			drawOffset.y += state->visualFloorOffsetY;
+			if (state->facingDirection == FacingDirection::Left)
 			{
 				drawOffset.x = -drawOffset.x;
 			}
 
+		}
+		if (drawOffset != Vector3::Zero)
+		{
 			data.world = data.world * Matrix::CreateTranslation(drawOffset);
 		}
 
@@ -495,7 +500,10 @@ void BattleScene::RunRoundEnding()
 	if (postStopMotionStarted)
 	{
 		MovementSystem::Update(world);
-		EmbedResolveSystem::Update(world);
+		EmbedResolveSystem::Update(world, false);
+		// 決着後も再生を進めずに床との接触を調べる。
+		MotionSystem::EvaluateBattleFloor(world, true, false);
+		EmbedResolveSystem::ResolvePoseGround(world, false);
 		for (int side = 0; side < World::BattlePlayerCount; ++side)
 		{
 			const auto id = world.GetBattlePlayerId(side);
@@ -510,7 +518,9 @@ void BattleScene::RunRoundEnding()
 			}
 		}
 
-		MotionSystem::Update(world, false);
+		// 決着演出の姿勢と床補正を更新する。
+		MotionSystem::EvaluateBattleFloor(world, false, false);
+		EmbedResolveSystem::ResolvePoseGround(world);
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 	}
 
@@ -585,8 +595,11 @@ void BattleScene::RunActiveRound()
 		PlayerControlSystem::Update(world);
 		// Velocity を Transform に反映する
 		MovementSystem::Update(world);
-		// 地面、壁、プレイヤー同士のめり込みを修正する
-		EmbedResolveSystem::Update(world);
+		// 壁と押し合いを補正する。
+		EmbedResolveSystem::Update(world, false);
+		// ヒット判定の前に、再生を進めずに接地を処理する。
+		MotionSystem::EvaluateBattleFloor(world, true);
+		EmbedResolveSystem::ResolvePoseGround(world, false);
 		// プレイヤーの状態を元に、今フレーム攻撃を受けるかを記録する
 		PlayerInvincibilitySystem::Update(world);
 		// 当たり判定を検証し、ヒット結果を作成する
@@ -597,12 +610,12 @@ void BattleScene::RunActiveRound()
 		HitReactionSystem::Update(world);
 		// 投げに関する処理を行う
 		ThrowSystem::Update(world);
-		// 対戦用カメラの更新をする
-		BattleCameraSystem::Update(world);
 		// プレイヤーが攻撃を受ける状態かを記録する
 		PlayerInvincibilitySystem::Update(world);
-		// モーションを更新する
-		MotionSystem::Update(world);
+		// 確定姿勢で接地と描画補正を更新する。
+		MotionSystem::EvaluateBattleFloor(world, false);
+		EmbedResolveSystem::ResolvePoseGround(world);
+		BattleCameraSystem::Update(world);
 		// Transformコンポーネントの値を元に、画面に反映する
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 	}
@@ -774,10 +787,21 @@ void BattleScene::RunInitialWorldSetup()
 {
 	SpawnDestroySystem::Update(world);
 
+	MotionSystem::EvaluateBattleFloor(world, false);
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		if (auto* state = world.GetComponent<StateComponent>(id))
+		{
+			const auto* motion = world.GetComponent<MotionPlayerComponent>(id);
+			// 初期姿勢から基準の描画高さを決める。
+			state->neutralFloorOffsetY = -state->poseFloorOffsetY + (motion ? motion->visualRootOffset.y : 0.0f);
+		}
+	}
 
+	EmbedResolveSystem::ResolvePoseGround(world);
 	BattleCameraSystem::Update(world);
 	BattleHUDSystem::Update(world, width, height);
-	MotionSystem::Update(world);
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 
 	if (world.HasActiveCamera())

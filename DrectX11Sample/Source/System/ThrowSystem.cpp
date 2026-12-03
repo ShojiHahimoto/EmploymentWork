@@ -30,6 +30,18 @@ namespace
 	{
 		if (auto* state = world.GetComponent<StateComponent>(id))
 		{
+			if (state->currentActionState == PlayerActionState::ThrowLocked
+				&& action != PlayerActionState::ThrowLocked && state->isGrounded)
+			{
+				// 地上で拘束が終わったら原点Yを0に戻す。
+				if (auto* transform = world.GetTransform(id))
+				{
+					auto position = TransformSystem::GetLocalPosition(*transform);
+					position.y = 0.0f;
+					TransformSystem::SetLocalPosition(*transform, position);
+				}
+			}
+
 			state->currentActionState = action;
 			state->actionFrame = 0;
 			state->actionDurationFrames = 0;
@@ -141,9 +153,11 @@ namespace
 			const auto* motion = MotionDataManager::GetMotionData(motions[role]);
 			if (pair.frame >= motion->totalFrames)
 			{
-				SetAction(world, ids[role], role == 1 ? PlayerActionState::Down
+				// 拘束終了後の行動を役と接地状態から選ぶ。
+				const bool grounded = state->isGrounded;
+				SetAction(world, ids[role], role == 1 ? (grounded ? PlayerActionState::Down : PlayerActionState::AirHitstun)
 					: (state->isGrounded ? PlayerActionState::Idle : PlayerActionState::Fall));
-				if (role == 1)
+				if (role == 1 && grounded)
 				{
 					state->downMotionType = DownMotionType::ThrowLanding;
 					state->actionDurationFrames = 30;
@@ -169,13 +183,15 @@ namespace
 				offset.x = -offset.x;
 			}
 
+			// 拘束開始位置に今の移動キーを足す。
 			positions[role] = origins[role] + offset;
-			positions[role].y = std::max(0.0f, positions[role].y);
 			const float x = TransformSystem::GetLocalPosition(*world.GetTransform(ids[role])).x;
+			// 各役が壁を越えない補正範囲を求める。
 			minShift[role] = x - AvailableSpace(world, ids[role], x, -1.0f) - positions[role].x;
 			maxShift[role] = x + AvailableSpace(world, ids[role], x, 1.0f) - positions[role].x;
 		}
 
+		// 両者に共通する壁補正の範囲を求める。
 		const float sharedMin = std::max(minShift[0], minShift[1]);
 		const float sharedMax = std::min(maxShift[0], maxShift[1]);
 		const bool shared = locked[0] && locked[1] && sharedMin <= sharedMax;
@@ -189,7 +205,6 @@ namespace
 			positions[role].x += shared ? std::clamp(0.0f, sharedMin, sharedMax)
 				: std::clamp(0.0f, minShift[role], maxShift[role]);
 			TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
-			world.GetComponent<StateComponent>(ids[role])->isGrounded = positions[role].y <= 0.0f;
 		}
 
 		if (!locked[0] && !locked[1])

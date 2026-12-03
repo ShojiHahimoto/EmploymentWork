@@ -41,6 +41,8 @@ class CustomizePreviewController
 	bool editorInputBlocked = false;
 	bool showJointMarkers = true; // 非表示中は関節のヒットテストも行わない。Gizmoは維持する。
 	bool showGhost = true;
+	/// <summary>補正なし表示で使う、待機の基準姿勢から求めた固定の高さ。</summary>
+	float neutralFloorY = 0.0f;
 	std::array<bool, MotionBodyPartCount>
 		selectedMarkerParts{}; // 複数選択の表示。Gizmoはアクティブ部位だけを操作する。
 	int previousGizmoFrame = -100000;

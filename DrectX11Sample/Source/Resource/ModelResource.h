@@ -108,6 +108,8 @@ struct PreparedModelMaterial
 struct PreparedModelData
 {
 	std::vector<ModelMesh> meshes;
+	/// <summary>床との接触計算に使うスキン付きの代表頂点。</summary>
+	std::vector<ModelVertex> floorSamples;
 	std::vector<PreparedModelMaterial> materials;
 	std::vector<ModelBone> bones;
 	std::vector<ModelAnimationClip> animationClips;
@@ -122,6 +124,8 @@ public:
 	static bool PrepareFromFile(const std::string &path, PreparedModelData &output);
 	bool Upload(ID3D11Device *device, PreparedModelData &&prepared);
 	const std::vector<ModelMesh>& GetMeshes() const;
+	float GetLowestPointY(const DirectX::SimpleMath::Matrix& world,
+		const std::vector<DirectX::SimpleMath::Matrix>* skinning) const;
 	const std::vector<ModelMaterial>& GetMaterials() const;
 	const std::vector<ModelBone>& GetBones() const;
 	const std::vector<ModelAnimationClip>& GetAnimationClips() const;
@@ -129,6 +133,8 @@ public:
 
 private:
 	std::vector<ModelMesh> meshes;
+	/// <summary>毎フレームの床接触に使う身体表面の代表頂点。</summary>
+	std::vector<ModelVertex> floorSamples;
 	std::vector<ModelMaterial> materials;
 	std::vector<ModelBone> bones;
 	std::vector<ModelAnimationClip> animationClips;

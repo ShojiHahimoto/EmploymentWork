@@ -316,9 +316,10 @@ namespace
 	}
 }
 
-/// <summary>移動後の地面、壁、プレイヤー同士のめり込みを補正する。</summary>
-/// <param name="world">補正対象の GameObject と Component を保持する World。</param>
-void EmbedResolveSystem::Update(World& world)
+/// <summary>壁、押し合い、必要に応じて従来の原点基準の床制約を解決する。</summary>
+/// <param name="world">対象World。</param>
+/// <param name="resolveLegacyGround">従来の原点基準の床制約も適用する場合はtrue。</param>
+void EmbedResolveSystem::Update(World& world, bool resolveLegacyGround)
 {
 	ResolveWallBounds(world);
 	ResolvePlayerPushBoxes(world);
@@ -326,7 +327,10 @@ void EmbedResolveSystem::Update(World& world)
 	ResolvePlayerPushBoxes(world);
 	ResolveCameraViewBounds(world);
 	ResolveWallBounds(world);
-	ResolveTemporaryGround(world);
+	if (resolveLegacyGround)
+	{
+		ResolveTemporaryGround(world);
+	}
 }
 
 /// <summary>
@@ -465,5 +469,100 @@ void EmbedResolveSystem::ResolveTemporaryGround(World& world)
 		}
 
 		state->isGrounded = false;
+	}
+}
+
+/// <summary>全姿勢に床の下限を適用し、実移動と見た目の接地を分けて解決する。</summary>
+/// <param name="world">床接触を評価済みの対戦World。</param>
+/// <param name="applyVisual">描画直前の補正も更新する場合はtrue。</param>
+void EmbedResolveSystem::ResolvePoseGround(World& world, bool applyVisual)
+{
+	constexpr float contactTolerance = 0.025f;
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		auto* transform = world.GetTransform(id);
+		auto* state = world.GetComponent<StateComponent>(id);
+		auto* velocity = world.GetComponent<VelocityComponent>(id);
+		if (!transform || !state || !velocity)
+		{
+			continue;
+		}
+
+		auto position = TransformSystem::GetLocalPosition(*transform);
+		// 行動と上昇の有無で接地方式を分ける。
+		const auto action = state->currentActionState;
+		const bool throwing = action == PlayerActionState::ThrowLocked;
+		const bool attacking = action == PlayerActionState::GroundAttack || action == PlayerActionState::AirAttack
+			|| action == PlayerActionState::ThrowStartup;
+		const bool rising = velocity->velocity.y > 0.0f;
+		const bool usesPhysicalGround = action == PlayerActionState::VerticalJump
+			|| action == PlayerActionState::FrontJump || action == PlayerActionState::BackJump
+			|| action == PlayerActionState::Fall;
+		if (!attacking)
+		{
+			// 地上へ戻るときだけ技の縦移動を解消する。空中終了や投げ拘束では現在の高さを引き継ぐ。
+			if (state->hasGroundAttackOrigin && state->isGrounded && !rising && !throwing)
+			{
+				position.y = state->groundAttackOriginY;
+			}
+
+			// 攻撃を抜けたら移動基準を解除する。
+			state->hasGroundAttackOrigin = false;
+			state->hasAttackMovementBase = false;
+		}
+
+		if (usesPhysicalGround)
+		{
+			// ジャンプと落下は原点Yで着地を判定する。
+			state->isGrounded = !rising && position.y <= 0.0f;
+			position.y = std::max(0.0f, position.y);
+			TransformSystem::SetLocalPosition(*transform, position);
+			if (state->isGrounded)
+			{
+				// 着地したら縦速度を止める。
+				velocity->velocity.y = 0.0f;
+			}
+
+			if (applyVisual)
+			{
+				// 床に埋まった分だけ描画を持ち上げる。
+				const float lowestY = position.y + state->poseFloorOffsetY + state->neutralFloorOffsetY;
+				state->visualFloorOffsetY = state->neutralFloorOffsetY + std::max(0.0f, -lowestY);
+			}
+			continue;
+		}
+
+		// 姿勢の最低点から床への貫通量を求める。
+		const float lowestY = position.y + state->poseFloorOffsetY + state->neutralFloorOffsetY;
+		const float lift = std::max(0.0f, -lowestY);
+		// 接地の維持と、新たな床接触を判定する。
+		const bool staysGrounded = state->isGrounded && !throwing
+			&& (!attacking || !state->attackMovementAboveGround);
+		state->isGrounded = !rising && (staysGrounded || lowestY <= contactTolerance);
+
+		// 描画だけ補正する場合を除き、実座標を押し戻す。
+		const bool visualOnly = staysGrounded && !rising && !state->hasAttackMovementBase;
+		if (!visualOnly)
+		{
+			position.y += lift;
+		}
+		TransformSystem::SetLocalPosition(*transform, position);
+
+		if (applyVisual)
+		{
+			// 基準の描画高さに必要な床補正を足す。
+			state->visualFloorOffsetY = state->neutralFloorOffsetY + (visualOnly ? lift : 0.0f);
+		}
+
+		if (state->isGrounded)
+		{
+			if (action == PlayerActionState::AirAttack && state->hasAttackMovementBase && velocity->velocity.y < 0.0f)
+			{
+				// 空中技の着地で蓄積した落下分を残さず、現在のキーを引いた値を次の基準にする。
+				state->attackMovementBaseY = position.y - state->attackMovementOffsetY;
+			}
+			velocity->velocity.y = 0.0f;
+		}
 	}
 }

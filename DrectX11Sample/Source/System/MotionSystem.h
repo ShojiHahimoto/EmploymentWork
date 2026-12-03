@@ -25,9 +25,12 @@ class MotionSystem
 {
 public:
 	static void Update(World& world, bool syncState = true, const AttackData* presentationAttack = nullptr);
+	static void EvaluateBattleFloor(World& world, bool predict, bool syncState = true);
 	static DirectX::SimpleMath::Vector3 SampleRootOffset(const MotionData& motion, int frame);
 
 private:
+	static void UpdatePose(World& world, bool syncState, const AttackData* presentationAttack,
+		bool measureFloor, bool predict);
 	static void SyncMotionPlayerFromState(
 		World& world,
 		GameObjectId objectId,

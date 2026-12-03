@@ -170,37 +170,74 @@ void MovementSystem::ApplyAttackMovement(World& world)
 			continue;
 		}
 
+		state->attackMovementAboveGround = false;
 		if (state->currentActionState != PlayerActionState::GroundAttack
 			&& state->currentActionState != PlayerActionState::AirAttack
 			&& state->currentActionState != PlayerActionState::ThrowStartup)
 		{
+			state->hasAttackMovementBase = false;
 			continue;
 		}
 
+		// 実行中の打撃または投げの移動キーを取得する。
 		const CharacterAssignedAttackData* assignedAttack = FindAssignedAttack(attackData, hitBox->currentAttack.slotId);
 		const auto* throwData = world.GetCommonThrow();
 		const auto* movementKeys = state->currentActionState == PlayerActionState::ThrowStartup
 			? (throwData ? &throwData->movementKeys : nullptr)
 			: (assignedAttack ? &assignedAttack->attack.movementKeys : nullptr);
+
+		// 地上技の開始時に、終了後の復帰先Yを記録する。
+		if (state->actionFrame == 0 && state->isGrounded
+			&& state->currentActionState != PlayerActionState::AirAttack)
+		{
+			if (state->hasGroundAttackOrigin)
+			{
+				auto position = TransformSystem::GetLocalPosition(*transform);
+				position.y = state->groundAttackOriginY;
+				TransformSystem::SetLocalPosition(*transform, position);
+			}
+
+			state->hasGroundAttackOrigin = movementKeys && !movementKeys->empty();
+			if (state->hasGroundAttackOrigin)
+			{
+				state->groundAttackOriginY = TransformSystem::GetLocalPosition(*transform).y;
+			}
+		}
+
 		if (!movementKeys || movementKeys->empty())
 		{
+			state->hasAttackMovementBase = false;
 			continue;
 		}
 
+		// 現在と前フレームのキーから移動差分を求める。
 		const Vector2 currentOffset = SampleAttackMovementOffset(*movementKeys, state->actionFrame);
 		const Vector2 previousOffset = state->actionFrame > 0
 			? SampleAttackMovementOffset(*movementKeys, state->actionFrame - 1)
 			: Vector2::Zero;
 		const Vector2 delta = currentOffset - previousOffset;
-		if (delta.LengthSquared() <= 0.000001f)
+
+		// 技開始時のYを縦移動の基準にする。
+		if (!state->hasAttackMovementBase || state->actionFrame == 0)
 		{
-			continue;
+			state->attackMovementBaseY = TransformSystem::GetLocalPosition(*transform).y;
+			state->hasAttackMovementBase = true;
 		}
 
 		const float facingSign = state->actionStartFacingDirection == FacingDirection::Right ? 1.0f : -1.0f;
 		Vector3 position = TransformSystem::GetLocalPosition(*transform);
+		// 横は向き付きの差分、縦は基準からのキー値を反映する。
 		position.x += delta.x * facingSign;
-		position.y += delta.y;
+		position.y = state->attackMovementBaseY + currentOffset.y;
+		// 着地処理で使うキー値と離陸判定を保存する。
+		state->attackMovementOffsetY = currentOffset.y;
+		state->attackMovementAboveGround = state->hasGroundAttackOrigin
+			&& position.y > state->groundAttackOriginY + 0.0001f;
+		if (const auto* velocity = world.GetComponent<VelocityComponent>(object.id))
+		{
+			// 縦速度を次フレームの移動基準に積む。
+			state->attackMovementBaseY += velocity->velocity.y;
+		}
 		TransformSystem::SetLocalPosition(*transform, position);
 	}
 }

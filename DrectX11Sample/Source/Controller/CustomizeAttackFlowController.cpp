@@ -74,12 +74,14 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 			ThrowData data;
 			LoadCommonThrowData(data);
 			prepared.commonMotionId = common.name;
+			// 両役のプレビューとモーション下書きを準備する。
 			prepared.attack.PrepareCommonMotionPreview(ThrowData::AttackerMotionId);
 			prepared.partnerAttack.PrepareCommonMotionPreview(ThrowData::DefenderMotionId);
 			prepared.status = prepared.motion.LoadDraft(ThrowData::AttackerMotionId, "投げ側", 30,
 				CustomizeMotionEditorController::DraftKind::Throw);
 			prepared.partnerMotion.LoadDraft(ThrowData::DefenderMotionId, "被投げ側", 30,
 				CustomizeMotionEditorController::DraftKind::Throw);
+			// 未保存の移動トラックに旧オフセットを移す。
 			if (!data.hasExecutionMovement)
 			{
 				for (const auto& key : prepared.motion.GetDraft().rootOffsetKeys)
@@ -151,6 +153,7 @@ void CustomizeAttackFlowController::Update()
 			swapThrowRole = false;
 			editingDefender = !editingDefender;
 			previewController.Stop();
+			// 編集する役の下書きと履歴に切り替える。
 			std::swap(attackEditor, partnerAttackEditor);
 			std::swap(motionEditor, partnerMotionEditor);
 			editHistory.Commit();
