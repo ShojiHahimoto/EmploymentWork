@@ -21,7 +21,7 @@
         "y": 4.500
       },
       "size": {
-        "x": 3.500,
+        "x": 2.700,
         "y": 9.500
       }
     },
@@ -31,7 +31,43 @@
         "y": 4.500
       },
       "size": {
-        "x": 3.500,
+        "x": 3.000,
+        "y": 9.500
+      }
+    }
+  }
+}
+  "parameters": {
+    "forwardWalkSpeed": 0.140,
+    "backwardWalkSpeed": 0.120,
+    "jumpInitialVelocity": 1.020,
+    "frontJumpHorizontalVelocity": 0.230,
+    "backJumpHorizontalVelocity": -0.200,
+    "riseGravityPerFrame": -0.045,
+    "fallGravityPerFrame": -0.040,
+    "maxHp": 10000,
+    "modelScale": {
+      "x": 0.050,
+      "y": 0.050,
+      "z": 0.050
+    },
+    "pushBox": {
+      "offset": {
+        "x": 0.500,
+        "y": 4.500
+      },
+      "size": {
+        "x": 2.700,
+        "y": 9.500
+      }
+    },
+    "hurtBox": {
+      "offset": {
+        "x": 0.500,
+        "y": 4.500
+      },
+      "size": {
+        "x": 3.000,
         "y": 9.500
       }
     }
