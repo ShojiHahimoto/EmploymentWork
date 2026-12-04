@@ -9,7 +9,7 @@
   "hitSoundId": "",
   "damage": 600,
   "hitstunFrames": 32,
-  "guardstunFrames": 23,
+  "guardstunFrames": 16,
   "hitReactionType": "HardBurst",
   "frame": {
     "startup": 5,

@@ -498,7 +498,7 @@ void EmbedResolveSystem::ResolvePoseGround(World& world, bool applyVisual)
 		const bool rising = velocity->velocity.y > 0.0f;
 		const bool usesPhysicalGround = action == PlayerActionState::VerticalJump
 			|| action == PlayerActionState::FrontJump || action == PlayerActionState::BackJump
-			|| action == PlayerActionState::Fall;
+			|| action == PlayerActionState::Fall || action == PlayerActionState::AirAttack;
 		if (!attacking)
 		{
 			// 地上へ戻るときだけ技の縦移動を解消する。空中終了や投げ拘束では現在の高さを引き継ぐ。
@@ -514,12 +514,18 @@ void EmbedResolveSystem::ResolvePoseGround(World& world, bool applyVisual)
 
 		if (usesPhysicalGround)
 		{
-			// ジャンプと落下は原点Yで着地を判定する。
+			// ジャンプ・落下・空中技は原点Yで着地を判定する。
 			state->isGrounded = !rising && position.y <= 0.0f;
 			position.y = std::max(0.0f, position.y);
 			TransformSystem::SetLocalPosition(*transform, position);
 			if (state->isGrounded)
 			{
+				// 空中技の縦キーは、着地後の原点を基準にし直す。
+				if (action == PlayerActionState::AirAttack && state->hasAttackMovementBase)
+				{
+					state->attackMovementBaseY = position.y - state->attackMovementOffsetY;
+				}
+
 				// 着地したら縦速度を止める。
 				velocity->velocity.y = 0.0f;
 			}
@@ -557,11 +563,6 @@ void EmbedResolveSystem::ResolvePoseGround(World& world, bool applyVisual)
 
 		if (state->isGrounded)
 		{
-			if (action == PlayerActionState::AirAttack && state->hasAttackMovementBase && velocity->velocity.y < 0.0f)
-			{
-				// 空中技の着地で蓄積した落下分を残さず、現在のキーを引いた値を次の基準にする。
-				state->attackMovementBaseY = position.y - state->attackMovementOffsetY;
-			}
 			velocity->velocity.y = 0.0f;
 		}
 	}

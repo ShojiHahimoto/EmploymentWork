@@ -8,7 +8,7 @@
   "motionDataId": "Attack/Air/slot_02",
   "hitSoundId": "",
   "damage": 300,
-  "hitstunFrames": 15,
+  "hitstunFrames": 19,
   "guardstunFrames": 10,
   "hitReactionType": "Normal",
   "frame": {
@@ -25,12 +25,12 @@
   "hitboxes": [
     {
       "offset": {
-        "x": -0.050,
-        "y": 2.300
+        "x": -0.250,
+        "y": 2.000
       },
       "size": {
         "x": 4.900,
-        "y": 5.600
+        "y": 4.550
       }
     }
   ],
