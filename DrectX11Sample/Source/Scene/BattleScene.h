@@ -33,6 +33,8 @@ private:
 	std::array<int, 2> visibleRoundPoints{};
 	BattleRoundTiming roundTiming;
 	std::shared_ptr<const ThrowData> commonThrow;
+	/// <summary>ラウンドをまたいで保持する投げスロット。</summary>
+	std::unordered_map<std::string, ThrowSlotData> throwSlots;
 	int introFrame = 0;
 	bool rematchFadeIn = false;
 	int endingFrame = 0;

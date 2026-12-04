@@ -170,7 +170,24 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			result.motionIds.push_back(throwData->motionDataId);
 		}
 
-		result.apply = [normalHit, hardHit, resultMusic, throwData, loadedThrow](Scene &scene)
+		std::unordered_map<std::string, ThrowSlotData> slots;
+		// 作成済みの投げと両役のモーションをロード対象に入れる。
+		for (const bool back : {false, true})
+		{
+			for (int index = 0; index < ThrowSlotCount; ++index)
+			{
+				const auto id = BuildThrowSlotId(back, index);
+				ThrowSlotData slot;
+				if (LoadThrowSlot(id, slot))
+				{
+					result.motionIds.push_back(BuildThrowMotionId(id, false));
+					result.motionIds.push_back(BuildThrowMotionId(id, true));
+					slots.emplace(id, std::move(slot));
+				}
+			}
+		}
+
+		result.apply = [normalHit, hardHit, resultMusic, throwData, loadedThrow, slots = std::move(slots)](Scene &scene)
 		{
 			if (loadedThrow)
 			{
@@ -178,6 +195,7 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			}
 
 			auto &sound = SoundManager::GetInstance();
+			static_cast<BattleScene&>(scene).throwSlots = slots;
 			sound.RegisterSound(SoundIds::ResultBgm01, std::move(*resultMusic), true, true);
 			sound.RegisterSound(SoundIds::HitNormal, std::move(*normalHit), false, false);
 			sound.RegisterSound(SoundIds::HitHard, std::move(*hardHit), false, false);
@@ -227,6 +245,7 @@ void BattleScene::BuildRoundWorld()
 	//ワールドを初期化
 	world.Clear();
 	world.SetCommonThrow(commonThrow);
+	world.throwSlots = throwSlots;
 	//カメラを生成
 	GameObjectId cameraId = world.CreateTransform("MainCamera");
 	world.AddComponent<BattleCameraFollowComponent>(cameraId);

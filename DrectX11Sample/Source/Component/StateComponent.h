@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Component/Component.h"
+#include <string>
 
 enum class PlayerActionState
 {
@@ -56,6 +57,8 @@ enum class DownMotionType
 
 struct StateComponent : public Component
 {
+	/// <summary>投げ始動時に選んだ成立スロットID。</summary>
+	std::string throwSlotId;
 	// StateUpdateSystem が確定した、今フレームの最終行動。
 	PlayerActionState currentActionState = PlayerActionState::Idle;
 

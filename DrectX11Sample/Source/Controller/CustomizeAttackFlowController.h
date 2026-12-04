@@ -37,6 +37,8 @@ struct PreparedAttackDraft
 	CustomizeAttackEditorController partnerAttack;
 	/// <summary>保存済みの0始まりのダメージ発生フレーム。未指定なら-1。</summary>
 	int throwDamageFrame = -1;
+	/// <summary>投げスロットに保存されている表示名。</summary>
+	std::string throwName;
 	std::string status;
 	std::string commonMotionId;
 };
@@ -81,6 +83,8 @@ class CustomizeAttackFlowController
 	std::array<int, 2> throwLengths{30, 30};
 	/// <summary>成立モーション編集画面に表示する1始まりのダメージ発生フレーム。</summary>
 	int throwDamageFrame = 1;
+	/// <summary>成立エディターの名前入力欄。</summary>
+	std::array<char, 128> throwName{};
 	CustomizeEditHistory editHistory;
 	/// <summary>成立編集で選択していない役のUndo・Redo履歴。</summary>
 	CustomizeEditHistory partnerEditHistory;

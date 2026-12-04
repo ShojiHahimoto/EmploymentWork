@@ -1,0 +1,64 @@
+﻿{
+  "displayName": "入れ替え蹴り",
+  "damageFrame": 3,
+  "attackerExecution": {
+  "hitboxes": [],
+  "movementKeys": []
+}
+,
+  "defenderExecution": {
+  "hitboxes": [],
+  "movementKeys": [
+    {
+      "frame": 9,
+      "offset": {
+        "x": 3.97355,
+        "y": 0
+      }
+    },
+    {
+      "frame": 19,
+      "offset": {
+        "x": 8.71403,
+        "y": 0
+      }
+    },
+    {
+      "frame": 26,
+      "offset": {
+        "x": 8.81577,
+        "y": 0
+      }
+    },
+    {
+      "frame": 34,
+      "offset": {
+        "x": 13.6525,
+        "y": -1.61126
+      }
+    },
+    {
+      "frame": 41,
+      "offset": {
+        "x": 16.0848,
+        "y": -4.31631
+      }
+    },
+    {
+      "frame": 46,
+      "offset": {
+        "x": 16.6331,
+        "y": -3.21289
+      }
+    },
+    {
+      "frame": 51,
+      "offset": {
+        "x": 17.0536,
+        "y": -4.21687
+      }
+    }
+  ]
+}
+
+}

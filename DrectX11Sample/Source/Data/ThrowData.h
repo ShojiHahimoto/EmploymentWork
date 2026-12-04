@@ -42,3 +42,22 @@ struct ThrowData
 
 bool LoadCommonThrowData(ThrowData& data);
 bool SaveCommonThrowData(const ThrowData& data);
+
+/// <summary>成立後の二体モーションと移動を保存する投げスロット。</summary>
+struct ThrowSlotData
+{
+	/// <summary>スロット一覧に出す名前。</summary>
+	std::string displayName;
+	/// <summary>成立中にHPを減らす0始まりのフレーム。</summary>
+	int damageFrame = -1;
+	/// <summary>投げ側の実移動キー。</summary>
+	std::vector<AttackMovementKeyData> attackerMovement;
+	/// <summary>被投げ側の実移動キー。</summary>
+	std::vector<AttackMovementKeyData> defenderMovement;
+};
+
+inline constexpr int ThrowSlotCount = 5;
+std::string BuildThrowSlotId(bool back, int index);
+std::string BuildThrowMotionId(const std::string& slotId, bool defender);
+bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data);
+bool SaveThrowSlot(const std::string& slotId, const ThrowSlotData& data);

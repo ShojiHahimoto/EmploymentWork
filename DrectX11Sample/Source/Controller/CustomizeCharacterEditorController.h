@@ -2,6 +2,7 @@
 
 #include "Customize/CustomizeTypes.h"
 #include "Data/CharacterData.h"
+#include "Data/ThrowData.h"
 #include "Data/BattleSetupData.h"
 
 #include <array>
@@ -30,6 +31,8 @@ class CustomizeCharacterEditorController
 
 	std::string SelectSlot(int slotIndex);
 	void PrepareAttackPicker();
+	const std::array<std::string, ThrowSlotCount>& GetThrowNames(bool back) const;
+	void AssignThrow(bool back, const std::string& id);
 
 	std::string SaveDraft();
 
@@ -79,4 +82,6 @@ class CustomizeCharacterEditorController
 	int pickingSlotIndex = 0;
 	std::string editingFolderPath;
 	std::vector<AttackData> attackPickerItems;
+	/// <summary>前後別に、選択候補として表示する保存済み投げの名前。</summary>
+	std::array<std::array<std::string, ThrowSlotCount>, 2> throwNames;
 };

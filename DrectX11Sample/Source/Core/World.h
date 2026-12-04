@@ -4,12 +4,14 @@
 #include "Component/TransformComponent.h"
 #include "Core/GameObject.h"
 #include "Data/AttackData.h"
+#include "Data/ThrowData.h"
 
 #include <array>
 #include <cassert>
 #include <memory>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 enum class SpawnType
@@ -119,6 +121,12 @@ enum class ThrowPhase
 /// <summary>一組の投げを同期して進めるラウンド状態。</summary>
 struct ThrowPairState
 {
+	/// <summary>始動側から引き継いだ成立スロットID。</summary>
+	std::string slotId;
+	/// <summary>成立時に選んだ投げ側モーションID。</summary>
+	std::string attackerMotionId;
+	/// <summary>成立時に選んだ被投げ側モーションID。</summary>
+	std::string defenderMotionId;
 	/// <summary>接触の採用から解放までの進行段階。</summary>
 	ThrowPhase phase = ThrowPhase::None;
 	/// <summary>採用された投げの攻撃側ID。</summary>
@@ -159,6 +167,8 @@ public:
 	const ThrowData* GetCommonThrow() const;
 	/// <summary>現在進行している投げ一組の状態。</summary>
 	ThrowPairState throwPair;
+	/// <summary>ロード済みの成立スロットをIDで参照する。</summary>
+	std::unordered_map<std::string, ThrowSlotData> throwSlots;
 
 	std::vector<GameObject>& GetGameObjects();
 	const std::vector<GameObject>& GetGameObjects() const;

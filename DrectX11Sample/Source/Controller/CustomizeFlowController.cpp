@@ -9,6 +9,7 @@
 #include "Manager/LoadWorker.h"
 #include "Manager/SaveWorker.h"
 #include "Data/CharacterDataLoader.h"
+#include "Data/ThrowData.h"
 #include <filesystem>
 #include "Core/Debugger.h"
 #include <chrono>
@@ -102,6 +103,22 @@ void CustomizeFlowController::Enter(LoadWorker *worker, SaveWorker *writer)
 	loadWorker = worker;
 	saveWorker = writer;
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
+
+#if defined(_DEBUG)
+	if (mode == CustomizeMode::AttackCategorySelect || mode == CustomizeMode::MainMenu)
+	{
+		// 編集画面から戻った時点で、一覧に使う保存名を更新する。
+		for (const bool back : {false, true})
+		{
+			for (int index = 0; index < ThrowSlotCount; ++index)
+			{
+				ThrowSlotData slot;
+				throwSlotNames[back][index] = LoadThrowSlot(BuildThrowSlotId(back, index), slot)
+					? slot.displayName : "空";
+			}
+		}
+	}
+#endif
 
 	if (mode == CustomizeMode::AttackSlotSelect)
 	{
@@ -278,19 +295,28 @@ void CustomizeFlowController::DrawDebugMenu()
 	// 開発用なのでゲーム用UIとは分ける、デバッグビルドのみ有効。
 	if (ImGui::Begin("Customize Debug"))
 	{
-		if (mode == CustomizeMode::AttackCategorySelect && ImGui::TreeNode("投げ設定"))
+		if (mode == CustomizeMode::AttackCategorySelect && ImGui::TreeNode("投げ"))
 		{
-			if (ImGui::Button("共通挙動"))
+			if (ImGui::Button("共通投げ"))
 			{
 				pendingThrowEditor = true;
 			}
-			if (ImGui::TreeNode("投げモーション"))
+			for (const bool back : {false, true})
 			{
-				if (ImGui::Button("標準投げ"))
+				if (ImGui::TreeNode(back ? "後ろ投げ" : "前投げ"))
 				{
-					pendingThrowMotion = true;
+					// 作成済みの枠には保存名を出す。
+					for (int index = 0; index < ThrowSlotCount; ++index)
+					{
+						const auto id = BuildThrowSlotId(back, index);
+						const auto label = std::to_string(index + 1) + ": " + throwSlotNames[back][index] + "###" + id;
+						if (ImGui::Button(label.c_str()))
+						{
+							pendingThrowMotion = id;
+						}
+					}
+					ImGui::TreePop();
 				}
-				ImGui::TreePop();
 			}
 			ImGui::TreePop();
 		}
@@ -409,11 +435,11 @@ void CustomizeFlowController::UpdateCreationMenu()
 void CustomizeFlowController::UpdateAttackCategorySelect()
 {
 #if defined(_DEBUG)
-	if (pendingThrowMotion)
+	if (!pendingThrowMotion.empty())
 	{
-		pendingThrowMotion = false;
+		CustomizeCommonMotionSlot slot{std::exchange(pendingThrowMotion, {})};
 		SceneManager::GetInstance().RequestChangeScene(std::make_unique<CustomizeAttackScene>(
-			width, height, CustomizeCommonMotionSlot{"ThrowPair"}));
+			width, height, std::move(slot)));
 		return;
 	}
 	if (pendingThrowEditor)

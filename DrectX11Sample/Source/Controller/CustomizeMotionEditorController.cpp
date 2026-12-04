@@ -8,6 +8,8 @@
 #include "Customize/MotionPose.h"
 #include "Data/MotionDataSaver.h"
 #include "Data/PosePreset.h"
+#include "Data/ThrowData.h"
+#include "System/MotionSystem.h"
 #include "Customize/MotionRotationLimits.h"
 
 #include <DirectXMath.h>
@@ -468,6 +470,16 @@ void SetAttackMovementKey(AttackData &attackData, int frame, const Vector2 &offs
 }
 } // namespace
 
+/// <summary>成立投げの編集に使う役別モーションかを調べる。</summary>
+/// <param name="attack">編集中の移動トラック。</param>
+/// <returns>成立投げならtrue。</returns>
+static bool IsThrowMovement(const AttackData& attack)
+{
+	const auto& id = attack.motionDataId;
+	return id == ThrowData::AttackerMotionId || id == ThrowData::DefenderMotionId
+		|| id.starts_with("Throw/");
+}
+
 /// <summary>UIに依存せず攻撃移動キーを追加する。既存の補間位置を初期値にする。</summary>
 /// <param name="attackData">編集対象。</param>
 /// <param name="frame">内部フレーム。</param>
@@ -480,6 +492,13 @@ void CustomizeMotionEditorController::AddAttackMovementKeyframe(AttackData &atta
 	}
 
 	offset = GetAttackMovementOffsetAtFrame(attackData, frame);
+	if (IsThrowMovement(attackData))
+	{
+		// XYを追加するフレームに、補間中のZも記録する。
+		const float depth = MotionSystem::SampleThrowDepth(draft, frame, draft.totalFrames);
+		SetMotionRootOffsetKey(draft, frame, Vector3(0.0f, 0.0f, depth));
+	}
+
 	SetAttackMovementKey(attackData, frame, offset);
 }
 
@@ -492,6 +511,12 @@ void CustomizeMotionEditorController::DeleteAttackMovementKeyframe(AttackData &a
 	if (!hasDraft || frame < 0)
 	{
 		return;
+	}
+
+	if (IsThrowMovement(attackData))
+	{
+		// 同じフレームの描画用Zも削除する。
+		DeleteRootOffsetKeyframe(frame);
 	}
 
 	std::erase_if(attackData.movementKeys,
@@ -521,7 +546,8 @@ void CustomizeMotionEditorController::UpdateAttackMovementKeyframe(AttackData &a
 /// <returns>キーがあればtrue。</returns>
 bool CustomizeMotionEditorController::HasAttackMovementKeyframe(const AttackData &attackData, int frame) const
 {
-	return frame >= 0 && FindAttackMovementKeyframe(attackData, frame) != nullptr;
+	return frame >= 0 && (FindAttackMovementKeyframe(attackData, frame) != nullptr
+		|| (IsThrowMovement(attackData) && HasRootOffsetKeyframe(frame)));
 }
 
 /// <summary>選択部位と編集値を更新し、新たに選んだ部位がIKで移動できない場合は回転モードに戻す。</summary>
@@ -1683,6 +1709,11 @@ bool CustomizeMotionEditorController::MoveTimelineKey(AttackData &attack, bool i
 	else
 	{
 		MoveKeyAtFrame(attack.movementKeys, source, destination);
+		if (IsThrowMovement(attack))
+		{
+			// タイムライン上ではXYとZを同じキーとして動かす。
+			MoveKeyAtFrame(draft.rootOffsetKeys, source, destination);
+		}
 	}
 
 	return true;

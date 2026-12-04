@@ -30,7 +30,7 @@ void CustomizeAttackScene::DescribeLoad(SceneLoadRequest &request) const
 	request.motionIds = {"Common/Idle", "Common/JumpLoop"};
 	if (const auto* slot = std::get_if<CustomizeCommonMotionSlot>(&flowController.GetTarget()))
 	{
-		if (slot->name == "ThrowPair")
+		if (slot->name.starts_with("Throw/"))
 		{
 			request.optionalTextures.emplace_back("assets/model/Player_01/AlloyAtlas.gold.color.png");
 		}

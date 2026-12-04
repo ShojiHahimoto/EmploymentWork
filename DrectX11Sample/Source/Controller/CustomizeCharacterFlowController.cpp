@@ -192,6 +192,7 @@ CustomizeCharacterFlowController::Snapshot CustomizeCharacterFlowController::Cap
 {
 	Snapshot result;
 	result.name = name;
+	result.throws = {editor.GetDraftParameter().frontThrowSlotId, editor.GetDraftParameter().backThrowSlotId};
 	for (int group = 0; group < 3; ++group)
 	{
 		result.groups[group] = editor.GetAttackSlotDrafts(static_cast<CustomizeCharacterAttackSlotGroup>(group));
@@ -205,6 +206,8 @@ CustomizeCharacterFlowController::Snapshot CustomizeCharacterFlowController::Cap
 void CustomizeCharacterFlowController::Restore(const Snapshot &snapshot)
 {
 	name = snapshot.name;
+	editor.AssignThrow(false, snapshot.throws[0]);
+	editor.AssignThrow(true, snapshot.throws[1]);
 	for (int group = 0; group < 3; ++group)
 	{
 		editor.GetAttackSlotDrafts(static_cast<CustomizeCharacterAttackSlotGroup>(group)) = snapshot.groups[group];
@@ -314,7 +317,7 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 	const int pickRight = listWidth - 55;
 	const auto groupSelected = editor.GetPickingSlotGroup();
 	const int indexSelected = editor.GetPickingSlotIndex();
-	root.BeginScrollArea("assignments", bounds, 3 * (SectionHeight + 4 * RowHeight + 8), slotScroll);
+	root.BeginScrollArea("assignments", bounds, 3 * (SectionHeight + 4 * RowHeight + 8) + SectionHeight + 2 * RowHeight, slotScroll);
 
 	int y = 0;
 	for (int group = 0; group < 3; ++group)
@@ -335,7 +338,7 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 			const auto &draft = drafts[button];
 			const auto *attack = editor.FindAttack(draft.attackDataId);
 			const std::string id = "slot/" + std::to_string(group * 4 + button);
-			const bool selected = pickerOpen && groupSelected == slotGroup && indexSelected == button;
+			const bool selected = pickerOpen && !pickingBackThrow && groupSelected == slotGroup && indexSelected == button;
 			root.AddButton(id, {0, y, pickRight, y + 46}, true, selected ? "slot_focused" : "button");
 			root.AddImage(id + "/badge", {9, y + 8, 39, y + 38}, Badges[button]);
 			root.AddLabel(id + "/name", {46, y, namesEnd, y + 46},
@@ -353,6 +356,32 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 		y += 8;
 	}
 
+	// 必殺技の下に前後の投げ割り当てを並べる。
+	root.AddSectionHeader("throw/header", {0, y, listWidth, y + SectionHeight}, "投げ", 24);
+	y += SectionHeight;
+	for (const bool back : {false, true})
+	{
+		const auto& parameter = editor.GetDraftParameter();
+		const auto& assigned = back ? parameter.backThrowSlotId : parameter.frontThrowSlotId;
+		std::string name = "空";
+		for (int index = 0; index < ThrowSlotCount; ++index)
+		{
+			const auto& savedName = editor.GetThrowNames(back)[index];
+			if (assigned == BuildThrowSlotId(back, index) && !savedName.empty())
+			{
+				name = savedName;
+				break;
+			}
+		}
+
+		const bool selected = pickerOpen && pickingBackThrow && *pickingBackThrow == back;
+		const std::string id = back ? "slot/throw/back" : "slot/throw/front";
+		root.AddButton(id, {0, y, listWidth, y + 46}, true, selected ? "slot_focused" : "button");
+		root.AddLabel(id + "/name", {12, y, listWidth - 12, y + 46},
+			std::string(back ? "後ろ投げ  " : "前投げ  ") + name, true, 18, false, true);
+		y += RowHeight;
+	}
+
 	root.EndScrollArea();
 }
 
@@ -360,6 +389,25 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 /// <param name="bounds">右パネルの内側矩形。</param>
 void CustomizeCharacterFlowController::BuildPicker(const GameUI::Rect &bounds)
 {
+	if (pickingBackThrow)
+	{
+		const bool back = *pickingBackThrow;
+		root.AddSectionHeader("throw/picker/header", {bounds.left, bounds.top, bounds.right, bounds.top + SectionHeight},
+			back ? "後ろ投げを選択" : "前投げを選択", 24);
+		int y = bounds.top + SectionHeight;
+		// 選択した方向の作成済み枠だけを表示する。
+		for (int index = 0; index < ThrowSlotCount; ++index)
+		{
+			const auto& label = editor.GetThrowNames(back)[index];
+			if (!label.empty())
+			{
+				root.AddButton("throw/picker/" + std::to_string(index), {bounds.left, y, bounds.right, y + 46}, label, true);
+				y += RowHeight;
+			}
+		}
+		return;
+	}
+
 	const auto group = editor.GetPickingSlotGroup();
 	const auto &items = editor.GetAttackPickerItems();
 	const auto &current = editor.GetAttackSlotDrafts(group)[editor.GetPickingSlotIndex()];
@@ -477,6 +525,16 @@ void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText
 		return;
 	}
 
+	for (const bool back : {false, true})
+	{
+		if (root.WasActivated(back ? "slot/throw/back" : "slot/throw/front"))
+		{
+			pickingBackThrow = back;
+			pickerOpen = true;
+			return;
+		}
+	}
+
 	for (int i = 0; i < 12; ++i)
 	{
 		const auto group = static_cast<CustomizeCharacterAttackSlotGroup>(i / 4);
@@ -500,6 +558,7 @@ void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText
 
 		if (root.WasActivated(id))
 		{
+			pickingBackThrow.reset();
 			const bool sameSlot = pickerOpen && editor.GetPickingSlotGroup() == group &&
 				editor.GetPickingSlotIndex() == button;
 			if (!sameSlot)
@@ -517,6 +576,25 @@ void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText
 
 	if (!pickerOpen)
 	{
+		return;
+	}
+
+	if (pickingBackThrow)
+	{
+		const bool back = *pickingBackThrow;
+		for (int index = 0; index < ThrowSlotCount; ++index)
+		{
+			if (root.WasActivated("throw/picker/" + std::to_string(index)))
+			{
+				// 割り当てを履歴に残して候補を閉じる。
+				CommitName();
+				auto before = Capture();
+				editor.AssignThrow(back, BuildThrowSlotId(back, index));
+				Record(std::move(before));
+				pickerOpen = false;
+				break;
+			}
+		}
 		return;
 	}
 

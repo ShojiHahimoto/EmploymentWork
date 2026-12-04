@@ -153,7 +153,8 @@ namespace
 		auto& pair = world.throwPair;
 		const GameObjectId ids[] = {pair.attackerId, pair.defenderId};
 		const Vector3 origins[] = {pair.attackerStart, pair.defenderStart};
-		const char* motions[] = {ThrowData::AttackerMotionId, ThrowData::DefenderMotionId};
+		const std::string* motions[] = {&pair.attackerMotionId, &pair.defenderMotionId};
+		const auto& slot = world.throwSlots.at(pair.slotId);
 		Vector3 positions[2]{};
 		float minShift[2]{};
 		float maxShift[2]{};
@@ -167,7 +168,7 @@ namespace
 				continue;
 			}
 
-			const auto* motion = MotionDataManager::GetMotionData(motions[role]);
+			const auto* motion = MotionDataManager::GetMotionData(*motions[role]);
 			if (pair.frame >= motion->totalFrames)
 			{
 				// 拘束終了後の行動を役と接地状態から選ぶ。
@@ -184,17 +185,10 @@ namespace
 
 			locked[role] = true;
 			Vector3 offset = Vector3::Zero;
-			const auto* data = world.GetCommonThrow();
-			if (data && data->hasExecutionMovement)
-			{
-				const auto& keys = role == 0 ? data->attackerMovement : data->defenderMovement;
-				const auto movement = MovementSystem::SampleAttackMovementOffset(keys, pair.frame);
-				offset = Vector3(movement.x, movement.y, 0.0f);
-			}
-			else
-			{
-				offset = MotionSystem::SampleRootOffset(*motion, pair.frame);
-			}
+			// 役ごとの実移動キーを共通フレームで読む。
+			const auto& keys = role == 0 ? slot.attackerMovement : slot.defenderMovement;
+			const auto movement = MovementSystem::SampleAttackMovementOffset(keys, pair.frame);
+			offset = Vector3(movement.x, movement.y, 0.0f);
 			if (state->facingDirection == FacingDirection::Left)
 			{
 				offset.x = -offset.x;
@@ -230,9 +224,9 @@ namespace
 			const auto* data = world.GetCommonThrow();
 			if (data)
 			{
-				const int lastFrame = std::min(MotionDataManager::GetMotionData(motions[0])->totalFrames,
-					MotionDataManager::GetMotionData(motions[1])->totalFrames) - 1;
-				const int damageFrame = data->damageFrame < 0 ? lastFrame : std::min(data->damageFrame, lastFrame);
+				const int lastFrame = std::min(MotionDataManager::GetMotionData(*motions[0])->totalFrames,
+					MotionDataManager::GetMotionData(*motions[1])->totalFrames) - 1;
+				const int damageFrame = slot.damageFrame < 0 ? lastFrame : std::min(slot.damageFrame, lastFrame);
 				ApplyThrowDamage(world, *data, damageFrame);
 			}
 		}
@@ -248,8 +242,11 @@ namespace
 	void BeginThrow(World& world)
 	{
 		auto& pair = world.throwPair;
-		if (!MotionDataManager::GetMotionData(ThrowData::AttackerMotionId)
-			|| !MotionDataManager::GetMotionData(ThrowData::DefenderMotionId))
+		// 受付が終わった時点で、選んだ枠の成立モーションへ切り替える。
+		pair.attackerMotionId = BuildThrowMotionId(pair.slotId, false);
+		pair.defenderMotionId = BuildThrowMotionId(pair.slotId, true);
+		if (!world.throwSlots.contains(pair.slotId) || !MotionDataManager::GetMotionData(pair.attackerMotionId)
+			|| !MotionDataManager::GetMotionData(pair.defenderMotionId))
 		{
 			ReleasePair(world);
 			return;
@@ -306,17 +303,19 @@ void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, 
 	auto& pair = world.throwPair;
 	const auto* data = world.GetCommonThrow();
 	const auto* defender = world.GetComponent<StateComponent>(contact.defenderId);
-	if (pair.phase != ThrowPhase::None || !data || !defender)
+	const auto* attacker = world.GetComponent<StateComponent>(contact.attackerId);
+	if (pair.phase != ThrowPhase::None || !data || !defender || !attacker
+		|| !world.throwSlots.contains(attacker->throwSlotId))
 	{
 		return;
 	}
 
 	pair.phase = ThrowPhase::Pending;
 	pair.attackerId = contact.attackerId;
+	pair.slotId = attacker->throwSlotId;
 	pair.defenderId = contact.defenderId;
 	const bool defenderCanTechImmediately = defender->currentActionState == PlayerActionState::ThrowStartup
 		&& defender->actionFrame < GetAttackActiveEndFrameExclusive(data->frame);
-	const auto* attacker = world.GetComponent<StateComponent>(contact.attackerId);
 	const bool simultaneousInput = defenderCanTechImmediately && attacker
 		&& attacker->actionFrame == defender->actionFrame;
 	pair.mutualTech = mutual || simultaneousInput;
@@ -442,7 +441,7 @@ const char* ThrowSystem::GetMotionId(const World& world, GameObjectId playerId)
 	}
 	if (pair.phase == ThrowPhase::Executing)
 	{
-		return attacker ? ThrowData::AttackerMotionId : ThrowData::DefenderMotionId;
+		return attacker ? pair.attackerMotionId.c_str() : pair.defenderMotionId.c_str();
 	}
 	if (pair.phase == ThrowPhase::TechRecovery)
 	{

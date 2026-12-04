@@ -150,6 +150,8 @@ namespace
 		json << "{\n";
 		json << "  \"characterId\": \"" << EscapeJsonString(parameter.characterId) << "\",\n";
 		json << "  \"characterName\": \"" << EscapeJsonString(parameter.characterName) << "\",\n";
+		json << "  \"frontThrowSlotId\": \"" << EscapeJsonString(parameter.frontThrowSlotId) << "\",\n";
+		json << "  \"backThrowSlotId\": \"" << EscapeJsonString(parameter.backThrowSlotId) << "\",\n";
 		json << "  \"parameters\": {\n";
 		json << "    \"forwardWalkSpeed\": " << parameter.forwardWalkSpeed << ",\n";
 		json << "    \"backwardWalkSpeed\": " << parameter.backwardWalkSpeed << ",\n";

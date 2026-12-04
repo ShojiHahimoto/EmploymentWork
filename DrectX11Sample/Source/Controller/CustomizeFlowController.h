@@ -35,7 +35,10 @@ class CustomizeFlowController
 #if defined(_DEBUG)
 	bool pendingCommonMotionRequest = false;
 	/// <summary>次回更新で成立後の投げエディターを開く要求。</summary>
-	bool pendingThrowMotion = false;
+	/// <summary>次に開く成立スロットID。空なら遷移要求なし。</summary>
+	std::string pendingThrowMotion;
+	/// <summary>投げメニューに表示する前後別の保存名。</summary>
+	std::array<std::array<std::string, ThrowSlotCount>, 2> throwSlotNames;
 	bool pendingThrowEditor = false;
 #endif
 	void UpdateCreationMenu();

@@ -27,6 +27,7 @@ public:
 	static void Update(World& world, bool syncState = true, const AttackData* presentationAttack = nullptr);
 	static void EvaluateBattleFloor(World& world, bool predict, bool syncState = true);
 	static DirectX::SimpleMath::Vector3 SampleRootOffset(const MotionData& motion, int frame);
+	static float SampleThrowDepth(const MotionData& motion, int frame, int totalFrames);
 
 private:
 	static void UpdatePose(World& world, bool syncState, const AttackData* presentationAttack,

@@ -339,3 +339,28 @@ bool SaveCommonThrowData(const ThrowData& data)
 	WriteActionGeometry(json, data.hitboxes, data.movementKeys);
 	return WriteActionJson(savePath, json.str());
 }
+
+/// <summary>成立後の投げデータをスロット別に保存する。</summary>
+/// <param name="slotId">投げの保存先ID。</param>
+/// <param name="data">保存する成立データ。</param>
+/// <returns>保存できた場合はtrue。</returns>
+bool SaveThrowSlot(const std::string& slotId, const ThrowSlotData& data)
+{
+	const auto path = std::filesystem::path(AttackDataRootPath) / (slotId + ".json");
+	std::error_code error;
+	std::filesystem::create_directories(path.parent_path(), error);
+	if (error || data.displayName.empty())
+	{
+		return false;
+	}
+
+	std::ostringstream json;
+	json << "{\n  \"displayName\": \"" << EscapeJsonString(data.displayName) << "\",\n";
+	json << "  \"damageFrame\": " << data.damageFrame << ",\n";
+	json << "  \"attackerExecution\": {\n";
+	WriteActionGeometry(json, {}, data.attackerMovement);
+	json << ",\n  \"defenderExecution\": {\n";
+	WriteActionGeometry(json, {}, data.defenderMovement);
+	json << "\n}\n";
+	return WriteActionJson(path, json.str());
+}

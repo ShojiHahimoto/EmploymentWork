@@ -179,8 +179,10 @@ void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* pr
 		if (applied && syncState && state && state->currentActionState == PlayerActionState::ThrowLocked
 			&& world.throwPair.phase == ThrowPhase::Executing)
 		{
-			// 成立した投げは実移動だけを使う。
-			motionPlayer->visualRootOffset = Vector3::Zero;
+			// 成立した投げはZだけを描画位置に加える。
+			const auto* motion = MotionDataManager::GetMotionData(motionPlayer->motionDataId);
+			const float depth = motion ? SampleThrowDepth(*motion, world.throwPair.frame, motion->totalFrames) : 0.0f;
+			motionPlayer->visualRootOffset = Vector3(0.0f, 0.0f, depth);
 		}
 
 #if defined(_DEBUG)
@@ -695,6 +697,35 @@ Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 	}
 
 	return Vector3::Zero;
+}
+
+/// <summary>投げの描画用Zを補間し、拘束の最終フレームでゼロに戻す。</summary>
+/// <param name="motion">役別のモーション。</param>
+/// <param name="frame">内部フレーム。</param>
+/// <param name="totalFrames">この役の再生尺。</param>
+/// <returns>モデルと影に加えるZ。</returns>
+float MotionSystem::SampleThrowDepth(const MotionData& motion, int frame, int totalFrames)
+{
+	const int end = totalFrames - 1;
+	if (frame < 0 || frame >= end)
+	{
+		return 0.0f;
+	}
+
+	auto [previous, next] = KeyframeSearch::FindNeighbors(motion.rootOffsetKeys, frame);
+	const int start = previous ? previous->frame : 0;
+	const float from = previous ? previous->offset.z : 0.0f;
+	// 最終フレームより先のキーは使わず、終端をゼロとして補間する。
+	const bool useNext = next && next->frame < end;
+	const int finish = useNext ? next->frame : end;
+	const float to = useNext ? next->offset.z : 0.0f;
+	if (finish <= start)
+	{
+		return from;
+	}
+
+	const float rate = static_cast<float>(frame - start) / static_cast<float>(finish - start);
+	return std::lerp(from, to, rate);
 }
 
 /// <summary>

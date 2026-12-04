@@ -56,6 +56,7 @@ void World::Clear()
 {
 	commonThrow.reset();
 	throwPair = {};
+	throwSlots.clear();
 	gameObjects.clear();
 	spawnRequests.clear();
 	destroyRequests.clear();

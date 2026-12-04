@@ -77,6 +77,16 @@ std::string BuildAttackDataIdFromPath(const std::filesystem::path &attackPath)
 /// <summary>技候補をファイルから準備する。描画では準備済み候補だけを参照する。</summary>
 void CustomizeCharacterEditorController::PrepareAttackPicker()
 {
+	// キャラクター編集で使う前後それぞれの候補を用意する。
+	for (const bool back : {false, true})
+	{
+		for (int index = 0; index < ThrowSlotCount; ++index)
+		{
+			ThrowSlotData slot;
+			throwNames[back][index] = LoadThrowSlot(BuildThrowSlotId(back, index), slot) ? slot.displayName : "";
+		}
+	}
+
 	attackPickerItems.clear();
 	const std::filesystem::path rootPath(AttackDataRootPath);
 	std::error_code errorCode;
@@ -97,6 +107,11 @@ void CustomizeCharacterEditorController::PrepareAttackPicker()
 			}
 
 			const std::string attackDataId = BuildAttackDataIdFromPath(entry.path());
+			if (attackDataId.starts_with("Throw/"))
+			{
+				continue;
+			}
+
 			AttackData attackData;
 
 			if (!CharacterDataLoader::LoadAttackData(attackDataId, attackData))
@@ -245,6 +260,25 @@ std::string CustomizeCharacterEditorController::SaveDraft()
 		return "Required slot is empty: " + missingSlotName;
 	}
 
+	// 前後の分類と保存済みの名前を照合する。
+	for (const bool back : {false, true})
+	{
+		const auto& id = back ? draftParameter.backThrowSlotId : draftParameter.frontThrowSlotId;
+		bool assigned = false;
+		for (int index = 0; index < ThrowSlotCount; ++index)
+		{
+			if (id == BuildThrowSlotId(back, index) && !throwNames[back][index].empty())
+			{
+				assigned = true;
+				break;
+			}
+		}
+		if (!assigned)
+		{
+			return back ? "後ろ投げを設定してください。" : "前投げを設定してください。";
+		}
+	}
+
 	std::vector<CharacterAttackSlotData> attackSlots = BuildAttackSlotsForSave();
 
 	if (CharacterDataSaver::SaveCharacterData(editingFolderPath, draftParameter, attackSlots))
@@ -253,6 +287,23 @@ std::string CustomizeCharacterEditorController::SaveDraft()
 	}
 
 	return "Character save failed.";
+}
+
+/// <summary>指定方向の投げ候補名を返す。</summary>
+/// <param name="back">後ろ投げならtrue。</param>
+/// <returns>枠順の名前一覧。空文字は未作成枠。</returns>
+const std::array<std::string, ThrowSlotCount>& CustomizeCharacterEditorController::GetThrowNames(bool back) const
+{
+	return throwNames[back];
+}
+
+/// <summary>指定方向の投げ枠にスロットIDを設定する。</summary>
+/// <param name="back">後ろ投げならtrue。</param>
+/// <param name="id">設定する投げスロットID。</param>
+void CustomizeCharacterEditorController::AssignThrow(bool back, const std::string& id)
+{
+	auto& slot = back ? draftParameter.backThrowSlotId : draftParameter.frontThrowSlotId;
+	slot = id;
 }
 
 /// <summary>CharacterData フォルダを確認し、キャラクタースロット一覧表示用の名前を更新する。</summary>

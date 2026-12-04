@@ -1,5 +1,6 @@
 ﻿#include "Data/CharacterDataLoader.h"
 
+#pragma execution_character_set("utf-8")
 #include "Data/JsonValue.h"
 #include "Data/ThrowData.h"
 #include "Core/Debugger.h"
@@ -499,6 +500,8 @@ namespace
 	{
 		parameter.characterId = GetString(root, "characterId", parameter.characterId);
 		parameter.characterName = GetString(root, "characterName", GetString(root, "displayName", parameter.characterName));
+		parameter.frontThrowSlotId = GetString(root, "frontThrowSlotId", "");
+		parameter.backThrowSlotId = GetString(root, "backThrowSlotId", "");
 
 		const JsonValue* parameters = root.Find("parameters");
 		const JsonValue& source = parameters && parameters->IsObject() ? *parameters : root;
@@ -927,6 +930,65 @@ bool LoadCommonThrowData(ThrowData& data)
 	}
 	data = std::move(loaded);
 	return true;
+}
+
+/// <summary>前後の分類と0始まりの番号から投げスロットIDを作る。</summary>
+/// <param name="back">後ろ投げならtrue。</param>
+/// <param name="index">0始まりの枠番号。</param>
+/// <returns>投げの保存先ID。</returns>
+std::string BuildThrowSlotId(bool back, int index)
+{
+	return std::string(back ? "Throw/Back/slot_0" : "Throw/Front/slot_0") + std::to_string(index);
+}
+
+/// <summary>投げ枠と役に対応するモーションIDを作る。</summary>
+/// <param name="slotId">投げの保存先ID。</param>
+/// <param name="defender">被投げ側ならtrue。</param>
+/// <returns>役別のモーションID。</returns>
+std::string BuildThrowMotionId(const std::string& slotId, bool defender)
+{
+	// 標準投げの既存モーションを前投げの先頭枠へ引き継ぐ。
+	if (slotId == BuildThrowSlotId(false, 0))
+	{
+		return defender ? ThrowData::DefenderMotionId : ThrowData::AttackerMotionId;
+	}
+
+	return slotId + (defender ? "/Defender" : "/Attacker");
+}
+
+/// <summary>成立後の役別移動と表示名を読み込む。</summary>
+/// <param name="slotId">投げの保存先ID。</param>
+/// <param name="data">読み込んだ設定の格納先。</param>
+/// <returns>保存済み設定を読み込めた場合はtrue。</returns>
+bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data)
+{
+	std::filesystem::path path;
+	JsonValue root;
+	if (!ResolveAttackDataPath(slotId, path) || !ReadJsonFile(path, root))
+	{
+		ThrowData legacy;
+		if (slotId != BuildThrowSlotId(false, 0) || !LoadCommonThrowData(legacy) || !legacy.hasExecutionMovement)
+		{
+			return false;
+		}
+
+		data = {"標準投げ", legacy.damageFrame, std::move(legacy.attackerMovement), std::move(legacy.defenderMovement)};
+		return true;
+	}
+
+	ThrowSlotData loaded;
+	loaded.displayName = GetString(root, "displayName", "");
+	loaded.damageFrame = std::clamp(GetInt(root, "damageFrame", -1), -1, 99999);
+	if (const auto* role = root.Find("attackerExecution"))
+	{
+		LoadMovementKeysFromJson(*role, loaded.attackerMovement);
+	}
+	if (const auto* role = root.Find("defenderExecution"))
+	{
+		LoadMovementKeysFromJson(*role, loaded.defenderMovement);
+	}
+	data = std::move(loaded);
+	return !data.displayName.empty();
 }
 
 /// <summary>保存済みの割り当てが削除対象の技を参照していないか調べる。</summary>

@@ -28,6 +28,8 @@ private:
 	{
 		std::string name;
 		std::array<SlotGroup, 3> groups;
+		/// <summary>前後の投げ割り当てをUndo・Redoで復元する。</summary>
+		std::array<std::string, 2> throws;
 	};
 
 	Snapshot Capture() const;
@@ -66,6 +68,8 @@ private:
 	int airborneFrames = 0;
 	bool initialAction = false;
 	bool pickerOpen = false;
+	/// <summary>投げ候補を選択中の方向。未選択なら通常技候補を使う。</summary>
+	std::optional<bool> pickingBackThrow;
 	int slotScroll = 0;
 	int pickerScroll = 0;
 	int width;

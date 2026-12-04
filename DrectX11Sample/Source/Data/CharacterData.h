@@ -28,6 +28,10 @@ struct CharacterParameterData
 	std::string characterId = "CharacterSlot00";
 	// UI やデバッグ表示で使うキャラクター名。
 	std::string characterName = "デバッグプレイヤー";
+	/// <summary>前投げに割り当てた成立スロットID。</summary>
+	std::string frontThrowSlotId;
+	/// <summary>後ろ投げに割り当てた成立スロットID。</summary>
+	std::string backThrowSlotId;
 
 	float forwardWalkSpeed = 0.14f;
 	float backwardWalkSpeed = 0.12f;

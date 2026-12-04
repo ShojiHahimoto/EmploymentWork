@@ -1,6 +1,7 @@
 ﻿#include "System/StateUpdateSystem.h"
 
 #include "Component/CharacterAttackDataComponent.h"
+#include "Component/CharacterParameterComponent.h"
 #include "Component/CommandBufferComponent.h"
 #include "Component/HitBoxComponent.h"
 #include "Component/VelocityComponent.h"
@@ -151,9 +152,21 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, b
 		|| action == PlayerActionState::BackWalk || action == PlayerActionState::Crouch;
 	if (commonThrow && state->isGrounded && !state->hitstunRequested && canStartThrow && inputFrame.throwButton.trigger)
 	{
-		ApplyActionState(*state, hitBox, attackData, commandBuffer, {PlayerActionState::ThrowStartup, true});
-		state->actionDurationFrames = GetAttackTotalFrames(commonThrow->frame);
-		return;
+		const auto* character = world.GetComponent<CharacterParameterComponent>(objectId);
+		if (character)
+		{
+			// 向きから後ろ側の列を選び、始動時の投げ枠を固定する。
+			const int backColumn = state->facingDirection == FacingDirection::Right ? 0 : 2;
+			const bool back = (inputFrame.direction - 1) % 3 == backColumn;
+			const auto& id = back ? character->parameter.backThrowSlotId : character->parameter.frontThrowSlotId;
+			if (id.starts_with(back ? "Throw/Back/" : "Throw/Front/") && world.throwSlots.contains(id))
+			{
+				ApplyActionState(*state, hitBox, attackData, commandBuffer, {PlayerActionState::ThrowStartup, true});
+				state->throwSlotId = id;
+				state->actionDurationFrames = GetAttackTotalFrames(commonThrow->frame);
+				return;
+			}
+		}
 	}
 
 	const PlayerActionDecision decision = DecideNextAction(*state, *velocity, inputFrame,

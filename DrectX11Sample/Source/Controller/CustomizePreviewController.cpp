@@ -9,6 +9,7 @@
 #include "Customize/MotionPose.h"
 #include "System/TransformSystem.h"
 #include "System/MovementSystem.h"
+#include "System/MotionSystem.h"
 #include "ThirdParty/imgui-docking/imgui.h"
 #include "ThirdParty/ImGuizmo/ImGuizmo.h"
 #include "UI/UIRoot.h"
@@ -496,8 +497,11 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	previousGizmoMode = editMode;
 	previousGizmoPart = selectedBodyPartIndex;
 
-	const bool editingThrowDefender = editingMotionDataId == ThrowData::DefenderMotionId;
-	const bool editingThrowAttacker = editingMotionDataId == ThrowData::AttackerMotionId;
+	const bool throwSlot = editingMotionDataId.starts_with("Throw/");
+	const bool editingThrowDefender = editingMotionDataId == ThrowData::DefenderMotionId
+		|| (throwSlot && editingMotionDataId.ends_with("/Defender"));
+	const bool editingThrowAttacker = editingMotionDataId == ThrowData::AttackerMotionId
+		|| (throwSlot && editingMotionDataId.ends_with("/Attacker"));
 	const Vector3 editOrigin = GetPreviewPlayerBasePosition()
 		+ Vector3(editingThrowDefender ? ThrowData::GrabGap : 0.0f, neutralFloorY, 0.0f);
 	const float editFacing = editingThrowDefender ? -1.0f : 1.0f;
@@ -506,9 +510,14 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 	const Vector2 movementOffset = !editingCommonMotion && actionFrame >= 0
 									   ? GetAttackMovementOffsetAtFrameForPreview(attackData, actionFrame)
 									   : Vector2::Zero;
-	const Vector3 visualOffset = editingCommonMotion && actionFrame >= 0
+	const bool editingThrow = editingThrowAttacker || editingThrowDefender;
+	Vector3 visualOffset = editingCommonMotion && actionFrame >= 0
 									 ? GetMotionRootOffsetAtFrameForPreview(motionData, actionFrame)
 									 : Vector3::Zero;
+	if (editingThrow)
+	{
+		visualOffset.z = MotionSystem::SampleThrowDepth(motionData, actionFrame, motionData.totalFrames);
+	}
 	// 移動キーと見た目のオフセットから編集位置を求める。
 	const Vector3 authoredPosition = editOrigin +
 														   Vector3(movementOffset.x * editFacing, movementOffset.y, 0.0f) +
@@ -635,7 +644,9 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 			ImGuizmo::SetRotationAngleLimit(false, 0, 0);
 			ImGuizmo::SetScreenTranslationEnabled(false);
 
-			const auto axes = editingCommonMotion ? ImGuizmo::TRANSLATE : ImGuizmo::TRANSLATE_X | ImGuizmo::TRANSLATE_Y;
+			// 成立投げは最終フレーム以外でZのギズモも出す。
+			const bool allowDepth = editingCommonMotion || (editingThrow && actionFrame < motionData.totalFrames - 1);
+			const auto axes = allowDepth ? ImGuizmo::TRANSLATE : ImGuizmo::TRANSLATE_X | ImGuizmo::TRANSLATE_Y;
 
 			if (ImGuizmo::Manipulate(&camera.viewMatrix._11, &camera.projectionMatrix._11, axes, ImGuizmo::WORLD,
 									 &rootMovementMatrix._11))
@@ -648,7 +659,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 					TransformSystem::GetWorldMatrix(playerTransform), previewSkinningMatrices);
 				// 床を貫通しない下限で移動キーのYを止める。
 				rootMovementOffset.y = std::max(rootMovementOffset.y, currentY - lowestY - editOrigin.y);
-				if (!editingCommonMotion)
+				if (!allowDepth)
 				{
 					rootMovementOffset.z = 0;
 				}
@@ -699,7 +710,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 			const auto movement = MovementSystem::SampleAttackMovementOffset(*throwPartnerKeys, std::min(actionFrame, frame));
 			const Vector3 offset((editingThrowAttacker ? ThrowData::GrabGap : 0.0f) - editFacing * movement.x,
-				movement.y + neutralFloorY, 0.0f);
+				movement.y + neutralFloorY, MotionSystem::SampleThrowDepth(*visibleMotion, actionFrame, throwPartnerLength));
 			Matrix partnerWorld = Matrix::CreateScale(TransformSystem::GetLocalScale(playerTransform))
 				* Matrix::CreateRotationY(XM_PIDIV2 * editFacing)
 				* Matrix::CreateTranslation(GetPreviewPlayerBasePosition() + offset);
