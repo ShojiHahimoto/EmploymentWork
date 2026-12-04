@@ -214,12 +214,12 @@ struct AttackData
 	// 調整画面やデバッグ表示で使う表示名。
 	std::string displayName;
 	// ヒット時に相手 HP から減算する攻撃力。
-	int damage = 10;
+	int damage = 0;
 
 	// この攻撃がヒットした相手を Hitstun に固定する実行時フレーム数。Customize UI では硬直差から換算する。
-	int hitstunFrames = 30;
+	int hitstunFrames = 0;
 	// この攻撃がガードされた相手を立ち/しゃがみガード硬直に固定する実行時フレーム数。Customize UI では硬直差から換算する。
-	int guardstunFrames = 30;
+	int guardstunFrames = 0;
 	// 通常攻撃か必殺技か。入力候補の作成と編集画面で使う。
 	AttackKind attackKind = AttackKind::Normal;
 	// 必殺技用のコマンド種別。通常攻撃では None を使う。

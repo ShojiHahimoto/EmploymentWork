@@ -10,5 +10,6 @@ public:
 	static bool SaveCharacterData(
 		const std::string& characterFolderPath,
 		const CharacterParameterData& parameter,
-		const std::vector<CharacterAttackSlotData>& attackSlots);
+		const std::vector<CharacterAttackSlotData>& attackSlots,
+		const CharacterThrowSlots& throws);
 };

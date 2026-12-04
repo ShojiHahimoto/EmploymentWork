@@ -33,6 +33,7 @@ class CustomizeCharacterEditorController
 	void PrepareAttackPicker();
 	const std::array<std::string, ThrowSlotCount>& GetThrowNames(bool back) const;
 	void AssignThrow(bool back, const std::string& id);
+	const CharacterThrowSlots& GetThrowSlots() const;
 
 	std::string SaveDraft();
 
@@ -72,6 +73,10 @@ class CustomizeCharacterEditorController
 
 
 	CharacterParameterData draftParameter;
+	/// <summary>保存前の前後の投げ割り当て。</summary>
+	CharacterThrowSlots draftThrows;
+	/// <summary>新規作成用の設定を読み込めなかった場合はtrue。</summary>
+	bool defaultLoadFailed = false;
 	std::array<char, CharacterNameBufferSize> characterNameBuffer = {};
 	std::array<CustomizeCharacterSlotSummary, CharacterSlotCount> slotSummaries = {};
 	std::array<CustomizeCharacterAttackSlotDraft, AttackButtonSlotCount> groundAttackSlotDrafts = {};

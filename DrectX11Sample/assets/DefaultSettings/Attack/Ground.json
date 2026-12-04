@@ -1,0 +1,29 @@
+﻿{
+  "displayName": "新規地上技",
+  "attackKind": "Normal",
+  "commandId": "None",
+  "usableState": "Ground",
+  "attackHeight": "High",
+  "damage": 100,
+  "hitstunFrames": 15,
+  "guardstunFrames": 8,
+  "hitReactionType": "Normal",
+  "frame": {
+    "startup": 5,
+    "active": 3,
+    "recovery": 10
+  },
+  "hitboxes": [
+    {
+      "offset": {
+        "x": 2.5,
+        "y": 4
+      },
+      "size": {
+        "x": 2,
+        "y": 2
+      }
+    }
+  ],
+  "movementKeys": []
+}

@@ -150,8 +150,6 @@ namespace
 		json << "{\n";
 		json << "  \"characterId\": \"" << EscapeJsonString(parameter.characterId) << "\",\n";
 		json << "  \"characterName\": \"" << EscapeJsonString(parameter.characterName) << "\",\n";
-		json << "  \"frontThrowSlotId\": \"" << EscapeJsonString(parameter.frontThrowSlotId) << "\",\n";
-		json << "  \"backThrowSlotId\": \"" << EscapeJsonString(parameter.backThrowSlotId) << "\",\n";
 		json << "  \"parameters\": {\n";
 		json << "    \"forwardWalkSpeed\": " << parameter.forwardWalkSpeed << ",\n";
 		json << "    \"backwardWalkSpeed\": " << parameter.backwardWalkSpeed << ",\n";
@@ -216,10 +214,11 @@ namespace
 	/// </summary>
 	/// <param name="parameter">キャラクター ID を保存するための基本情報。</param>
 	/// <param name="attackSlots">保存する技スロット情報。</param>
+	/// <param name="throws">前後の投げの割り当て。</param>
 	/// <returns>保存用 JSON テキスト。</returns>
 	std::string BuildAttackListJson(
 		const CharacterParameterData& parameter,
-		const std::vector<CharacterAttackSlotData>& attackSlots)
+		const std::vector<CharacterAttackSlotData>& attackSlots, const CharacterThrowSlots& throws)
 	{
 		std::ostringstream json;
 		json << "{\n";
@@ -229,7 +228,10 @@ namespace
 		WriteAttackSlotArray(json, "airAttackSlots", attackSlots, AttackSlotType::Normal, AttackUsableState::Air);
 		json << ",\n";
 		WriteAttackSlotArray(json, "specialAttackSlots", attackSlots, AttackSlotType::Special, AttackUsableState::Unknown);
-		json << "\n";
+		json << ",\n  \"throwSlots\": {\n";
+		json << "    \"front\": \"" << EscapeJsonString(throws.front) << "\",\n";
+		json << "    \"back\": \"" << EscapeJsonString(throws.back) << "\"\n";
+		json << "  }\n";
 		json << "}\n";
 		return json.str();
 	}
@@ -242,12 +244,13 @@ namespace
 /// 保存するキャラクター基本情報。編集画面では主に characterName を変更する。</param>
 /// <param name="attackSlots">保存する技スロット情報。
 /// キャラクターに割り当てる技スロット情報。</param>
+/// <param name="throws">前後の投げの割り当て。</param>
 /// <returns>両方の JSON を保存できた場合は true。</returns>
 /// <remarks>CharacterData を Loader 互換の Parameter.json / AttackList.json として保存する。</remarks>
 bool CharacterDataSaver::SaveCharacterData(
 	const std::string& characterFolderPath,
 	const CharacterParameterData& parameter,
-	const std::vector<CharacterAttackSlotData>& attackSlots)
+	const std::vector<CharacterAttackSlotData>& attackSlots, const CharacterThrowSlots& throws)
 {
 	if (characterFolderPath.empty() || parameter.characterId.empty())
 	{
@@ -269,6 +272,6 @@ bool CharacterDataSaver::SaveCharacterData(
 		BuildParameterJson(parameter));
 	const bool savedAttackList = WriteUtf8BomTextFile(
 		characterFolder / "AttackList.json",
-		BuildAttackListJson(parameter, attackSlots));
+		BuildAttackListJson(parameter, attackSlots, throws));
 	return savedParameter && savedAttackList;
 }

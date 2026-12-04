@@ -177,6 +177,8 @@ std::string CustomizeCharacterEditorController::SelectSlot(int slotIndex)
 	editingFolderPath = BuildCharacterFolderPath(selectedSlotIndex);
 
 	draftParameter = CharacterParameterData{};
+	draftThrows = {};
+	defaultLoadFailed = false;
 	draftParameter.characterId = BuildCharacterId(selectedSlotIndex);
 	draftParameter.characterName = "Character Slot " + std::to_string(selectedSlotIndex);
 
@@ -191,11 +193,14 @@ std::string CustomizeCharacterEditorController::SelectSlot(int slotIndex)
 
 	const bool hasSavedData = std::filesystem::exists(std::filesystem::path(editingFolderPath) / "Parameter.json") ||
 							  std::filesystem::exists(std::filesystem::path(editingFolderPath) / "AttackList.json");
-	const bool loadedCompletely =
-		hasSavedData && CharacterDataLoader::LoadCharacterData(editingFolderPath, loadedCharacter);
-	if (hasSavedData)
+	// 未保存の枠だけ初期設定を下書きへ読み込む。
+	const bool loadedCompletely = CharacterDataLoader::LoadCharacterData(
+		hasSavedData ? editingFolderPath : "assets/DefaultSettings/Character", loadedCharacter);
+	defaultLoadFailed = !hasSavedData && !loadedCompletely;
+	if (hasSavedData || loadedCompletely)
 	{
 		draftParameter = loadedCharacter.parameter;
+		draftThrows = loadedCharacter.throws;
 		draftParameter.characterId = BuildCharacterId(selectedSlotIndex);
 
 		for (const CharacterAssignedAttackData &assignedAttack : loadedCharacter.attacks)
@@ -233,7 +238,7 @@ std::string CustomizeCharacterEditorController::SelectSlot(int slotIndex)
 
 	if (!hasSavedData)
 	{
-		return "New character draft created.";
+		return defaultLoadFailed ? "キャラクターの初期設定を読み込めませんでした。" : "新規キャラクターの下書きを作成しました。";
 	}
 
 	return loadedCompletely ? "Loaded existing character data."
@@ -245,6 +250,11 @@ std::string CustomizeCharacterEditorController::SelectSlot(int slotIndex)
 /// <returns>ユーザー表示用の処理結果メッセージ。</returns>
 std::string CustomizeCharacterEditorController::SaveDraft()
 {
+	if (defaultLoadFailed)
+	{
+		return "キャラクターの初期設定を読み込めなかったため保存できません。";
+	}
+
 	draftParameter.characterId = BuildCharacterId(selectedSlotIndex);
 	draftParameter.characterName = characterNameBuffer.data();
 
@@ -263,7 +273,7 @@ std::string CustomizeCharacterEditorController::SaveDraft()
 	// 前後の分類と保存済みの名前を照合する。
 	for (const bool back : {false, true})
 	{
-		const auto& id = back ? draftParameter.backThrowSlotId : draftParameter.frontThrowSlotId;
+		const auto& id = back ? draftThrows.back : draftThrows.front;
 		bool assigned = false;
 		for (int index = 0; index < ThrowSlotCount; ++index)
 		{
@@ -281,7 +291,7 @@ std::string CustomizeCharacterEditorController::SaveDraft()
 
 	std::vector<CharacterAttackSlotData> attackSlots = BuildAttackSlotsForSave();
 
-	if (CharacterDataSaver::SaveCharacterData(editingFolderPath, draftParameter, attackSlots))
+	if (CharacterDataSaver::SaveCharacterData(editingFolderPath, draftParameter, attackSlots, draftThrows))
 	{
 		return "Saved: " + editingFolderPath;
 	}
@@ -302,8 +312,15 @@ const std::array<std::string, ThrowSlotCount>& CustomizeCharacterEditorControlle
 /// <param name="id">設定する投げスロットID。</param>
 void CustomizeCharacterEditorController::AssignThrow(bool back, const std::string& id)
 {
-	auto& slot = back ? draftParameter.backThrowSlotId : draftParameter.frontThrowSlotId;
+	auto& slot = back ? draftThrows.back : draftThrows.front;
 	slot = id;
+}
+
+/// <summary>前後の投げの下書きを取得する。</summary>
+/// <returns>現在の投げ割り当て。</returns>
+const CharacterThrowSlots& CustomizeCharacterEditorController::GetThrowSlots() const
+{
+	return draftThrows;
 }
 
 /// <summary>CharacterData フォルダを確認し、キャラクタースロット一覧表示用の名前を更新する。</summary>

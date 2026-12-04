@@ -46,6 +46,7 @@ class CustomizeAttackEditorController
 	std::string SelectSlot(CustomizeAttackCategory category, int slotIndex, bool commonThrow = false);
 
 	std::string SaveDraft();
+	bool HasDraftLoadFailed() const;
 
 	AttackEditState GetEditState() const;
 	void ApplyEditState(const AttackEditState &editState);
@@ -84,8 +85,7 @@ class CustomizeAttackEditorController
 	const std::array<char, MotionDataIdBufferSize> &GetMotionDataIdBuffer() const;
 
   private:
-	AttackData CreateDefaultAttackData(CustomizeAttackCategory category, int slotIndex,
-									   const std::string &attackDataId) const;
+	bool LoadDefaultAttackData(CustomizeAttackCategory category, int slotIndex, AttackData& attackData) const;
 
 	void CopyDisplayNameToBuffer();
 
@@ -97,6 +97,8 @@ class CustomizeAttackEditorController
 	void NormalizeDraftForSelectedCategory();
 
 	AttackEditState state;
+	/// <summary>技の保存済みデータか初期設定の読み込みに失敗した場合はtrue。</summary>
+	bool draftLoadFailed = false;
 	std::array<char, AttackNameBufferSize> displayNameBuffer = {};
 	std::array<char, MotionDataIdBufferSize> motionDataIdBuffer = {};
 	std::string editingAttackDataId;

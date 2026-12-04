@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Component/Component.h"
-#include "Data/AttackData.h"
+#include "Data/CharacterData.h"
 
 #include <vector>
 
@@ -12,5 +12,7 @@ struct CharacterAttackDataComponent : public Component
 {
 	// slotId と読み込み済み AttackData の対応。System は JSON ではなくここを読む。
 	std::vector<CharacterAssignedAttackData> attacks;
+	/// <summary>前後の投げの割り当て。</summary>
+	CharacterThrowSlots throws;
 
 };

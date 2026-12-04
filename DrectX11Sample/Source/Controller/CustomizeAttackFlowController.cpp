@@ -57,7 +57,12 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 
 	if (const auto *slot = std::get_if<CustomizeAttackSlot>(&target))
 	{
-		prepared.attack.SelectSlot(slot->category, slot->index, slot->commonThrow);
+		const auto status = prepared.attack.SelectSlot(slot->category, slot->index, slot->commonThrow);
+		if (prepared.attack.HasDraftLoadFailed())
+		{
+			prepared.status = status;
+			return prepared;
+		}
 		const std::string oldId = prepared.attack.GetDraft().motionDataId;
 		prepared.attack.EnsureDraftMotionDataId();
 
@@ -407,6 +412,12 @@ void CustomizeAttackFlowController::EnsureDraftAttackMotionDataId()
 /// </summary>
 void CustomizeAttackFlowController::SaveDraftMotion()
 {
+	if (attackEditor.HasDraftLoadFailed())
+	{
+		statusMessage = "技のデータを読み込めなかったため保存できません。";
+		return;
+	}
+
 	if (!saveWorker || pendingSave.valid() || !motionEditor.HasDraft())
 	{
 		return;

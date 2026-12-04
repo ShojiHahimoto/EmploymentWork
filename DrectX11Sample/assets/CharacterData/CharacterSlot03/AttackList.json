@@ -65,5 +65,9 @@
       "button": "AttackY",
       "attackDataId": "Special/slot_01"
     }
-  ]
+  ],
+  "throwSlots": {
+    "front": "Throw/Front/slot_00",
+    "back": "Throw/Back/slot_00"
+  }
 }

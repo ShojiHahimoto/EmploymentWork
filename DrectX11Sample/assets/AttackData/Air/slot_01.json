@@ -4,16 +4,16 @@
   "attackKind": "Normal",
   "commandId": "None",
   "usableState": "Air",
-  "attackHeight": "High",
+  "attackHeight": "Mid",
   "motionDataId": "Attack/Air/slot_01",
   "hitSoundId": "",
   "damage": 300,
-  "hitstunFrames": 20,
-  "guardstunFrames": 15,
+  "hitstunFrames": 21,
+  "guardstunFrames": 16,
   "hitReactionType": "Normal",
   "frame": {
-    "startup": 10,
-    "active": 5,
+    "startup": 9,
+    "active": 6,
     "recovery": 10
   },
   "canAttackCancel": false,
@@ -25,12 +25,12 @@
   "hitboxes": [
     {
       "offset": {
-        "x": 2.500,
-        "y": 4.000
+        "x": 3.000,
+        "y": 1.400
       },
       "size": {
-        "x": 2.000,
-        "y": 2.000
+        "x": 2.750,
+        "y": 4.150
       }
     }
   ],

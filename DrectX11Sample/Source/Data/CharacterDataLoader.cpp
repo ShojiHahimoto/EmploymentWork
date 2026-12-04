@@ -500,8 +500,6 @@ namespace
 	{
 		parameter.characterId = GetString(root, "characterId", parameter.characterId);
 		parameter.characterName = GetString(root, "characterName", GetString(root, "displayName", parameter.characterName));
-		parameter.frontThrowSlotId = GetString(root, "frontThrowSlotId", "");
-		parameter.backThrowSlotId = GetString(root, "backThrowSlotId", "");
 
 		const JsonValue* parameters = root.Find("parameters");
 		const JsonValue& source = parameters && parameters->IsObject() ? *parameters : root;
@@ -793,9 +791,15 @@ bool CharacterDataLoader::LoadCharacterData(const std::string& characterFolderPa
 
 	JsonValue attackListRoot;
 	std::vector<CharacterAttackSlotData> attackSlots;
+	outCharacterData.throws = {};
 	if (ReadJsonFile(characterFolder / "AttackList.json", attackListRoot))
 	{
 		LoadAttackSlotsFromJson(attackListRoot, attackSlots);
+		if (const auto* slots = attackListRoot.Find("throwSlots"))
+		{
+			outCharacterData.throws.front = GetString(*slots, "front", "");
+			outCharacterData.throws.back = GetString(*slots, "back", "");
+		}
 	}
 	else
 	{

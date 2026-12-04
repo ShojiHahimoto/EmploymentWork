@@ -192,7 +192,7 @@ CustomizeCharacterFlowController::Snapshot CustomizeCharacterFlowController::Cap
 {
 	Snapshot result;
 	result.name = name;
-	result.throws = {editor.GetDraftParameter().frontThrowSlotId, editor.GetDraftParameter().backThrowSlotId};
+	result.throws = {editor.GetThrowSlots().front, editor.GetThrowSlots().back};
 	for (int group = 0; group < 3; ++group)
 	{
 		result.groups[group] = editor.GetAttackSlotDrafts(static_cast<CustomizeCharacterAttackSlotGroup>(group));
@@ -361,8 +361,8 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 	y += SectionHeight;
 	for (const bool back : {false, true})
 	{
-		const auto& parameter = editor.GetDraftParameter();
-		const auto& assigned = back ? parameter.backThrowSlotId : parameter.frontThrowSlotId;
+		const auto& throws = editor.GetThrowSlots();
+		const auto& assigned = back ? throws.back : throws.front;
 		std::string name = "空";
 		for (int index = 0; index < ThrowSlotCount; ++index)
 		{

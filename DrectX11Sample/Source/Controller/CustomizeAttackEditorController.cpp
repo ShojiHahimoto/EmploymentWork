@@ -129,6 +129,7 @@ void ClampAttackDataValues(AttackData &attackData)
 /// <param name="commonThrow">共通投げ設定を開く場合はtrue。</param>
 std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory category, int slotIndex, bool commonThrow)
 {
+	draftLoadFailed = false;
 	selectedCategory = category;
 	selectedSlotIndex = slotIndex;
 	editingAttackDataId = commonThrow ? ThrowData::CommonId : BuildAttackDataId(category, slotIndex);
@@ -162,13 +163,23 @@ std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory 
 	std::string statusMessage;
 	const bool hasSavedData = std::filesystem::exists(BuildAttackDataPath(editingAttackDataId));
 
-	if (!hasSavedData || !CharacterDataLoader::LoadAttackData(editingAttackDataId, state.attackData))
+	if (!hasSavedData)
 	{
-		state.attackData = CreateDefaultAttackData(category, slotIndex, editingAttackDataId);
+		state.attackData = {};
+		if (!LoadDefaultAttackData(category, slotIndex, state.attackData))
+		{
+			draftLoadFailed = true;
+			return "技の初期設定を読み込めませんでした。";
+		}
 		statusMessage = "New draft created.";
 	}
 	else
 	{
+		if (!CharacterDataLoader::LoadAttackData(editingAttackDataId, state.attackData))
+		{
+			draftLoadFailed = true;
+			return "保存済みの技を読み込めませんでした。";
+		}
 		state.attackData.attackDataId = editingAttackDataId;
 		statusMessage = "Loaded existing attack data.";
 	}
@@ -211,6 +222,11 @@ std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory 
 /// <returns>ユーザー表示用の処理結果メッセージ。</returns>
 std::string CustomizeAttackEditorController::SaveDraft()
 {
+	if (draftLoadFailed)
+	{
+		return "技のデータを読み込めなかったため保存できません。";
+	}
+
 	SyncDraftFromEditor();
 
 	if (state.throwTechFrames)
@@ -513,39 +529,32 @@ const std::array<char, CustomizeAttackEditorController::MotionDataIdBufferSize> 
 	return motionDataIdBuffer;
 }
 
-/// <summary>未保存スロットを開いた時に使う初期 AttackData を作る。</summary>
+/// <summary>未保存スロット用の初期設定を読み込む。</summary>
 /// <param name="category">作成する技カテゴリ。</param>
 /// <param name="slotIndex">カテゴリ内スロット番号。</param>
-/// <param name="attackDataId">保存先 AttackData ID。</param>
-/// <returns>編集開始用の初期 AttackData。</returns>
-AttackData CustomizeAttackEditorController::CreateDefaultAttackData(CustomizeAttackCategory category, int slotIndex,
-																	const std::string &attackDataId) const
+/// <param name="attackData">読み込んだ初期設定の格納先。</param>
+/// <returns>初期設定を読み込めた場合はtrue。</returns>
+bool CustomizeAttackEditorController::LoadDefaultAttackData(CustomizeAttackCategory category, int slotIndex,
+	AttackData& attackData) const
 {
-	AttackData attackData;
-	attackData.attackDataId = attackDataId;
-	attackData.displayName =
-		std::string(CategoryLabels[ToCategoryIndex(category)]) + " Slot " + std::to_string(slotIndex);
+	const std::string path = std::string("assets/DefaultSettings/Attack/")
+		+ CategoryLabels[ToCategoryIndex(category)] + ".json";
+	if (!CharacterDataLoader::LoadAttackData(path, attackData))
+	{
+		return false;
+	}
+
+	// テンプレートの値を使い、保存先に対応するIDだけを設定する。
+	attackData.attackDataId = editingAttackDataId;
 	attackData.motionDataId = BuildMotionDataId(category, slotIndex);
-	attackData.attackKind = category == CustomizeAttackCategory::Special ? AttackKind::Special : AttackKind::Normal;
-	attackData.commandId =
-		category == CustomizeAttackCategory::Special ? AttackCommandId::Hadouken : AttackCommandId::None;
-	attackData.usableState =
-		category == CustomizeAttackCategory::Air ? AttackUsableState::Air : AttackUsableState::Ground;
-	attackData.attackHeight = AttackHeight::High;
-	attackData.damage = 100;
-	attackData.hitstunFrames = 15;
-	attackData.guardstunFrames = 8;
-	attackData.hitReactionType = HitReactionType::Normal;
-	attackData.frame.startup = 5;
-	attackData.frame.active = 3;
-	attackData.frame.recovery = 10;
+	return true;
+}
 
-	AttackHitboxData hitbox;
-	hitbox.offset = Vector2(2.5f, 4.0f);
-	hitbox.size = Vector2(2.0f, 2.0f);
-	attackData.hitboxes.push_back(hitbox);
-
-	return attackData;
+/// <summary>技の読み込みに失敗したかを取得する。</summary>
+/// <returns>下書きの保存を許可できない場合はtrue。</returns>
+bool CustomizeAttackEditorController::HasDraftLoadFailed() const
+{
+	return draftLoadFailed;
 }
 
 /// <summary>draft の表示名を ImGui 入力用固定バッファへコピーする。</summary>

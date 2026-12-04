@@ -25,32 +25,37 @@ struct CharacterBoxParameterData
 struct CharacterParameterData
 {
 	// CharacterData フォルダ名と対応するキャラクター ID。
-	std::string characterId = "CharacterSlot00";
+	std::string characterId;
 	// UI やデバッグ表示で使うキャラクター名。
-	std::string characterName = "デバッグプレイヤー";
-	/// <summary>前投げに割り当てた成立スロットID。</summary>
-	std::string frontThrowSlotId;
-	/// <summary>後ろ投げに割り当てた成立スロットID。</summary>
-	std::string backThrowSlotId;
+	std::string characterName;
 
-	float forwardWalkSpeed = 0.14f;
-	float backwardWalkSpeed = 0.12f;
-	float jumpInitialVelocity = 1.02f;
-	float frontJumpHorizontalVelocity = 0.23f;
-	float backJumpHorizontalVelocity = -0.20f;
-	float riseGravityPerFrame = -0.045f;
-	float fallGravityPerFrame = -0.040f;
-	int maxHp = 10000;
-	DirectX::SimpleMath::Vector3 modelScale = DirectX::SimpleMath::Vector3(0.05f, 0.05f, 0.05f);
-	CharacterBoxParameterData pushBox = { DirectX::SimpleMath::Vector2(0.5f, 4.5f), DirectX::SimpleMath::Vector2(3.5f, 9.5f) };
-	CharacterBoxParameterData hurtBox = { DirectX::SimpleMath::Vector2(0.5f, 4.5f), DirectX::SimpleMath::Vector2(3.5f, 9.5f) };
+	float forwardWalkSpeed = 0.0f;
+	float backwardWalkSpeed = 0.0f;
+	float jumpInitialVelocity = 0.0f;
+	float frontJumpHorizontalVelocity = 0.0f;
+	float backJumpHorizontalVelocity = 0.0f;
+	float riseGravityPerFrame = 0.0f;
+	float fallGravityPerFrame = 0.0f;
+	int maxHp = 0;
+	DirectX::SimpleMath::Vector3 modelScale = DirectX::SimpleMath::Vector3::One;
+	CharacterBoxParameterData pushBox;
+	CharacterBoxParameterData hurtBox;
 };
 
-/// <summary>
-/// キャラクター基本パラメータと、そのキャラクターに割り当てられた技データをまとめる。
-/// </summary>
+/// <summary>キャラクターに割り当てる前後の投げ。</summary>
+struct CharacterThrowSlots
+{
+	/// <summary>前投げに割り当てた成立スロットID。</summary>
+	std::string front;
+	/// <summary>後ろ投げに割り当てた成立スロットID。</summary>
+	std::string back;
+};
+
+/// <summary>キャラクターの基本設定と技の割り当て。</summary>
 struct CharacterData
 {
 	CharacterParameterData parameter;
 	std::vector<CharacterAssignedAttackData> attacks;
+	/// <summary>前後の投げの割り当て。</summary>
+	CharacterThrowSlots throws;
 };

@@ -4,7 +4,7 @@
   "attackKind": "Normal",
   "commandId": "None",
   "usableState": "Air",
-  "attackHeight": "High",
+  "attackHeight": "Mid",
   "motionDataId": "Attack/Air/slot_02",
   "hitSoundId": "",
   "damage": 300,
@@ -25,12 +25,12 @@
   "hitboxes": [
     {
       "offset": {
-        "x": 0.950,
-        "y": 3.000
+        "x": -0.050,
+        "y": 2.300
       },
       "size": {
-        "x": 3.900,
-        "y": 3.250
+        "x": 4.900,
+        "y": 5.600
       }
     }
   ],

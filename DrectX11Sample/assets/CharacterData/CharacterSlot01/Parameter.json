@@ -1,8 +1,6 @@
 ﻿{
   "characterId": "CharacterSlot01",
   "characterName": "ファイター",
-  "frontThrowSlotId": "Throw/Front/slot_00",
-  "backThrowSlotId": "Throw/Back/slot_00",
   "parameters": {
     "forwardWalkSpeed": 0.140,
     "backwardWalkSpeed": 0.120,

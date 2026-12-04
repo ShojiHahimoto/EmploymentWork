@@ -94,6 +94,7 @@ namespace
 
 		CharacterAttackDataComponent characterAttackData;
 		characterAttackData.attacks = characterData.attacks;
+		characterAttackData.throws = characterData.throws;
 		world.AddComponent<CharacterAttackDataComponent>(objectId, characterAttackData);
 
 		HitBoxComponent hitBox;

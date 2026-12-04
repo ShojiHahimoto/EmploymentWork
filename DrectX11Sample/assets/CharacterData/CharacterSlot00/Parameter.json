@@ -1,8 +1,6 @@
 ﻿{
   "characterId": "CharacterSlot00",
   "characterName": "1号",
-  "frontThrowSlotId": "Throw/Front/slot_00",
-  "backThrowSlotId": "Throw/Back/slot_00",
   "parameters": {
     "forwardWalkSpeed": 0.140,
     "backwardWalkSpeed": 0.120,
@@ -23,7 +21,7 @@
         "y": 4.500
       },
       "size": {
-        "x": 3.500,
+        "x": 2.700,
         "y": 9.500
       }
     },
@@ -33,7 +31,7 @@
         "y": 4.500
       },
       "size": {
-        "x": 3.500,
+        "x": 3.000,
         "y": 9.500
       }
     }

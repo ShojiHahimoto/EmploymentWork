@@ -4,7 +4,7 @@
   "attackKind": "Normal",
   "commandId": "None",
   "usableState": "Ground",
-  "attackHeight": "Mid",
+  "attackHeight": "High",
   "motionDataId": "Attack/Ground/slot_01",
   "hitSoundId": "",
   "damage": 400,
