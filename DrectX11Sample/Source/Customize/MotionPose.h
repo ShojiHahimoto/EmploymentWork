@@ -30,6 +30,11 @@ public:
 		const DirectX::SimpleMath::Vector3& eulerDegrees);
 
 	static void UpdateSkinningMatrices(SkeletonPose& pose, const ModelResource& model);
+	static void MirrorPose(const SkeletonPose& source, SkeletonPose& destination, const ModelResource& model);
+	static DirectX::SimpleMath::Quaternion MirrorRotation(
+		const DirectX::SimpleMath::Quaternion& rotation,
+		const DirectX::SimpleMath::Quaternion& sourceBind, const DirectX::SimpleMath::Matrix& sourceParent,
+		const DirectX::SimpleMath::Quaternion& targetBind, const DirectX::SimpleMath::Matrix& targetParent);
 
 	static void ApplyMotionData(
 		SkeletonPose& pose,

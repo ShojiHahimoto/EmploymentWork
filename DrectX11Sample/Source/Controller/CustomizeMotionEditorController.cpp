@@ -1346,7 +1346,6 @@ std::string CustomizeMotionEditorController::MirrorPose(const CustomizePreviewCo
 		{Part::RShoulder, Part::LShoulder}, {Part::RElbow, Part::LElbow}, {Part::RHand, Part::LHand},
 		{Part::RHipjoint, Part::LHipjoint}, {Part::RKnees, Part::LKnees}, {Part::RFeet, Part::LFeet}
 	};
-	const Matrix reflection = Matrix::CreateScale(-1.0f, 1.0f, 1.0f);
 	std::array<Quaternion, 6> rotations;
 	std::array<int, 6> targets{};
 
@@ -1372,12 +1371,7 @@ std::string CustomizeMotionEditorController::MirrorPose(const CustomizePreviewCo
 
 		// 親の基準軸を使うため、選択外の親の現在姿勢には依存しない。
 		const Quaternion current = GetMotionRotationQuaternionAtFrame(draft, MotionSkeleton::GetBodyPartName(source), frame);
-		const Matrix delta = Matrix::CreateFromQuaternion(sourceBind).Transpose() * Matrix::CreateFromQuaternion(current);
-		const Matrix modelDelta = sourceParent.Transpose() * delta * sourceParent;
-		const Matrix reflected = reflection * modelDelta * reflection;
-		const Matrix local = Matrix::CreateFromQuaternion(targetBind) * targetParent * reflected * targetParent.Transpose();
-		rotations[index] = Quaternion::CreateFromRotationMatrix(local);
-		rotations[index].Normalize();
+		rotations[index] = MotionPose::MirrorRotation(current, sourceBind, sourceParent, targetBind, targetParent);
 		targets[index] = target;
 	}
 

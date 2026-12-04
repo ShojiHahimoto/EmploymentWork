@@ -1,6 +1,6 @@
 ﻿{
   "displayName": "入れ替え蹴り",
-  "damageFrame": 3,
+  "damageFrame": 26,
   "attackerExecution": {
   "hitboxes": [],
   "movementKeys": []
@@ -55,7 +55,7 @@
       "frame": 51,
       "offset": {
         "x": 17.0536,
-        "y": -4.21687
+        "y": -4.17441
       }
     }
   ]

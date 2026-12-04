@@ -29,6 +29,35 @@ namespace
 	constexpr int DefaultCommonBlendFrames = 3;
 	constexpr int NoMotionBlendFrames = 0;
 
+
+	/// <summary>成立した投げの共通姿勢に拘束されているか調べる。</summary>
+	/// <param name="world">投げペアを保持するWorld。</param>
+	/// <param name="id">対象プレイヤー。</param>
+	/// <param name="state">現在の行動。</param>
+	/// <returns>成立投げの拘束中ならtrue。</returns>
+	bool UsesThrowPose(const World& world, GameObjectId id, const StateComponent& state)
+	{
+		const auto& pair = world.throwPair;
+		return pair.phase == ThrowPhase::Executing && state.currentActionState == PlayerActionState::ThrowLocked
+			&& (pair.attackerId == id || pair.defenderId == id);
+	}
+
+	/// <summary>通常の向き、または二体投げの開始方向から鏡映の有無を決める。</summary>
+	/// <param name="world">投げペアを保持するWorld。</param>
+	/// <param name="id">対象プレイヤー。</param>
+	/// <param name="state">現在の行動と向き。</param>
+	/// <returns>表示姿勢を鏡映する場合はtrue。</returns>
+	bool ShouldMirrorPose(const World& world, GameObjectId id, const StateComponent& state)
+	{
+		const auto& pair = world.throwPair;
+		const bool caught = pair.phase == ThrowPhase::TechWindow
+			&& state.currentActionState == PlayerActionState::ThrowLocked
+			&& (pair.attackerId == id || pair.defenderId == id);
+		return caught || UsesThrowPose(world, id, state) ? pair.mirrorPose
+			: state.facingDirection == FacingDirection::Left;
+	}
+
+
 	/// <summary>
 	/// 遷移先 ActionState がモーションブレンド対象か確認する。
 	/// </summary>
@@ -141,12 +170,57 @@ void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* pr
 		if (!pose->initialized || pose->sourceModelKey != modelComponent->resourceKey)
 		{
 			MotionPose::InitializeSkeletonPose(*pose, *model, modelComponent->resourceKey);
+			pose->poseMirrored = false;
+			pose->poseWasThrow = false;
+			pose->poseWasThrowAttacker = false;
 		}
+
+		const bool battlePlayer = state && object.tag == GameObjectTag::Player;
+		const bool throwing = battlePlayer && UsesThrowPose(world, object.id, *state);
+		const bool mirror = battlePlayer && ShouldMirrorPose(world, object.id, *state);
+		const bool throwLanding = battlePlayer && state->currentActionState == PlayerActionState::Down
+			&& state->downMotionType == DownMotionType::ThrowLanding;
+		const auto* transform = world.GetTransform(object.id);
 
 		// 行動に再生データとフレームを合わせる。
 		if (motionPlayer && syncState)
 		{
+			const bool enteringThrow = throwing && !pose->poseWasThrow;
+			const bool enteringGrab = !throwing && world.throwPair.phase == ThrowPhase::TechWindow
+				&& state && state->currentActionState == PlayerActionState::ThrowLocked
+				&& motionPlayer->boundActionState != PlayerActionState::ThrowLocked;
 			SyncMotionPlayerFromState(world, object.id, *motionPlayer, *pose);
+			if (!throwing && pose->poseWasThrowAttacker)
+			{
+				// 投げ側の拘束解除では、確定済みの向きで次の姿勢を直接適用する。
+				motionPlayer->blending = false;
+				motionPlayer->blendFrame = 0;
+				motionPlayer->blendDurationFrames = 0;
+				motionPlayer->blendFromBonePoses.clear();
+				motionPlayer->blendFromRootOffset = Vector3::Zero;
+			}
+			else if (!throwLanding && (enteringGrab || throwing != pose->poseWasThrow))
+			{
+				const bool mirrorChanged = mirror != pose->poseMirrored;
+				if (EnableMotionTransitionBlend && (enteringThrow || mirrorChanged))
+				{
+					// 成立時は両役で同時にブレンドし、鏡映が変わる場合だけ元姿勢を変換する。
+					if (mirrorChanged)
+					{
+						SkeletonPose blendStart;
+						MotionPose::MirrorPose(*pose, blendStart, *model);
+						motionPlayer->blendFromBonePoses = std::move(blendStart.bonePoses);
+					}
+					else
+					{
+						motionPlayer->blendFromBonePoses = pose->bonePoses;
+					}
+					motionPlayer->blendFromRootOffset = Vector3::Zero;
+					motionPlayer->blendDurationFrames = DefaultCommonBlendFrames;
+					motionPlayer->blendFrame = 0;
+					motionPlayer->blending = true;
+				}
+			}
 		}
 
 		// 実行中の打撃データをスロットから取得する。
@@ -194,10 +268,25 @@ void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* pr
 #endif
 
 		// 確定した骨の姿勢をスキン行列に変換する。
-		MotionPose::UpdateSkinningMatrices(*pose, *model);
+		if (mirror)
+		{
+			// 表示用の行列だけを鏡映し、次回のブレンド元は書き換えない。
+			SkeletonPose displayed;
+			MotionPose::MirrorPose(*pose, displayed, *model);
+			MotionPose::UpdateSkinningMatrices(displayed, *model);
+			pose->boneModelMatrices.swap(displayed.boneModelMatrices);
+			pose->skinningMatrices.swap(displayed.skinningMatrices);
+		}
+		else
+		{
+			MotionPose::UpdateSkinningMatrices(*pose, *model);
+		}
+		pose->poseMirrored = mirror;
+		pose->poseWasThrow = throwing;
+		pose->poseWasThrowAttacker = throwing && world.throwPair.attackerId == object.id;
 		if (measureFloor && state && object.tag == GameObjectTag::Player)
 		{
-			if (const auto* transform = world.GetTransform(object.id))
+			if (transform)
 			{
 				// 原点を基準に姿勢の最低Yを測る。
 				const Matrix modelTransform = Matrix::CreateScale(transform->localScale)
@@ -288,7 +377,6 @@ void MotionSystem::SyncMotionPlayerFromState(
 		{
 			// 投げの両役を共通フレームに合わせる。
 			player.currentFrame = world.throwPair.frame;
-			player.blending = false;
 			player.playing = false;
 			return;
 		}

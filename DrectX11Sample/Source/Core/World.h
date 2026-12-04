@@ -127,6 +127,8 @@ struct ThrowPairState
 	std::string attackerMotionId;
 	/// <summary>成立時に選んだ被投げ側モーションID。</summary>
 	std::string defenderMotionId;
+	/// <summary>投げ側が左向きで成立し、両役の姿勢を鏡映する場合はtrue。</summary>
+	bool mirrorPose = false;
 	/// <summary>接触の採用から解放までの進行段階。</summary>
 	ThrowPhase phase = ThrowPhase::None;
 	/// <summary>採用された投げの攻撃側ID。</summary>

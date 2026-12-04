@@ -177,6 +177,82 @@ void MotionPose::UpdateSkinningMatrices(SkeletonPose& pose, const ModelResource&
 	}
 }
 
+/// <summary>基準姿勢からの回転をモデル空間で鏡映し、対象ボーンへ移す。</summary>
+/// <param name="rotation">入力ボーンの現在回転。</param>
+/// <param name="sourceBind">入力ボーンの基準回転。</param>
+/// <param name="sourceParent">入力側の親の基準軸。</param>
+/// <param name="targetBind">対象ボーンの基準回転。</param>
+/// <param name="targetParent">対象側の親の基準軸。</param>
+/// <returns>対象ボーンのローカル回転。</returns>
+Quaternion MotionPose::MirrorRotation(const Quaternion& rotation,
+	const Quaternion& sourceBind, const Matrix& sourceParent,
+	const Quaternion& targetBind, const Matrix& targetParent)
+{
+	const Matrix reflection = Matrix::CreateScale(-1.0f, 1.0f, 1.0f);
+	// 基準との差分をモデル空間で反射する。
+	const Matrix delta = Matrix::CreateFromQuaternion(sourceBind).Transpose() * Matrix::CreateFromQuaternion(rotation);
+	const Matrix mirrored = reflection * sourceParent.Transpose() * delta * sourceParent * reflection;
+	const Matrix local = Matrix::CreateFromQuaternion(targetBind) * targetParent * mirrored * targetParent.Transpose();
+	auto result = Quaternion::CreateFromRotationMatrix(local);
+	result.Normalize();
+	return result;
+}
+
+/// <summary>左右のボーンを交換し、中央ボーンを含むローカル姿勢を鏡映する。</summary>
+/// <param name="source">書き換えない元の姿勢。</param>
+/// <param name="destination">鏡映後の姿勢の出力先。元の姿勢とは別インスタンス。</param>
+/// <param name="model">基準姿勢と実ボーン階層。</param>
+void MotionPose::MirrorPose(const SkeletonPose& source, SkeletonPose& destination, const ModelResource& model)
+{
+	const auto& bones = model.GetBones();
+	destination.bonePoses = source.bonePoses;
+	if (source.bonePoses.size() != bones.size())
+	{
+		return;
+	}
+
+	// 親の基準軸を親から子の順で作る。
+	std::vector<Matrix> bases(bones.size());
+	const auto parentBasis = [&](size_t index)
+	{
+		const int parent = bones[index].parentIndex;
+		return parent >= 0 ? bases[parent] : Matrix::Identity;
+	};
+	for (size_t index = 0; index < bones.size(); ++index)
+	{
+		bases[index] = Matrix::CreateFromQuaternion(bones[index].bindLocalRotation) * parentBasis(index);
+	}
+
+	for (size_t target = 0; target < bones.size(); ++target)
+	{
+		// Left/Rightの対応がなければ自分自身を鏡映する。
+		auto name = bones[target].name;
+		const auto left = name.find("Left");
+		const auto right = name.find("Right");
+		int other = -1;
+		if (left != std::string::npos)
+		{
+			other = model.FindBoneIndex(name.replace(left, 4, "Right"));
+		}
+		else if (right != std::string::npos)
+		{
+			other = model.FindBoneIndex(name.replace(right, 5, "Left"));
+		}
+		const size_t index = other >= 0 ? static_cast<size_t>(other) : target;
+		const auto& input = source.bonePoses[index];
+		const auto from = parentBasis(index);
+		const auto to = parentBasis(target);
+		auto& output = destination.bonePoses[target];
+		output.localRotation = MirrorRotation(input.localRotation, bones[index].bindLocalRotation, from,
+			bones[target].bindLocalRotation, to);
+
+		// 平行移動も基準からの差分だけを鏡映する。
+		auto offset = Vector3::TransformNormal(input.localPosition - bones[index].bindLocalPosition, from);
+		offset.x = -offset.x;
+		output.localPosition = bones[target].bindLocalPosition + Vector3::TransformNormal(offset, to.Transpose());
+	}
+}
+
 /// <summary>現在姿勢をモデル読み込み時の bind pose へ戻す。</summary>
 /// <param name="pose">リセットする姿勢 Component。
 /// リセットする姿勢。</param>

@@ -3,27 +3,12 @@
   "damageFrame": 38,
   "attackerExecution": {
   "hitboxes": [],
-  "movementKeys": [
-    {
-      "frame": 0,
-      "offset": {
-        "x": 0,
-        "y": -0.19
-      }
-    }
-  ]
+  "movementKeys": []
 }
 ,
   "defenderExecution": {
   "hitboxes": [],
   "movementKeys": [
-    {
-      "frame": 0,
-      "offset": {
-        "x": 0.506,
-        "y": -0.19
-      }
-    },
     {
       "frame": 9,
       "offset": {

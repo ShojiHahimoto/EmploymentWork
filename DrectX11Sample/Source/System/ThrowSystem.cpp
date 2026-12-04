@@ -146,6 +146,39 @@ namespace
 		HitResolveSystem::ApplyDamage(world, pair.defenderId, data.damage);
 	}
 
+	/// <summary>投げの移動が終わった側を拘束から解放する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	/// <param name="id">解放する選手。</param>
+	/// <param name="defender">被投げ側の場合はtrue。</param>
+	/// <param name="swapped">掴み時から両者の左右が入れ替わった場合はtrue。</param>
+	void ReleaseThrowRole(World& world, GameObjectId id, bool defender, bool swapped)
+	{
+		auto* state = world.GetComponent<StateComponent>(id);
+		auto* transform = world.GetTransform(id);
+		if (swapped)
+		{
+			// ダウンを評価する前に、向きと描画回転を同時に切り替える。
+			const bool left = state->facingDirection == FacingDirection::Right;
+			state->facingDirection = left ? FacingDirection::Left : FacingDirection::Right;
+			TransformSystem::SetLocalEulerRotationDegrees(*transform, Vector3(0.0f, left ? 90.0f : -90.0f, 0.0f));
+		}
+
+		// 床基準以下まで下げた被投げ側は、接地済みとして原点Yを戻す。
+		if (defender && TransformSystem::GetLocalPosition(*transform).y <= 0.0f)
+		{
+			state->isGrounded = true;
+		}
+
+		const bool grounded = state->isGrounded;
+		SetAction(world, id, defender ? (grounded ? PlayerActionState::Down : PlayerActionState::AirHitstun)
+			: (grounded ? PlayerActionState::Idle : PlayerActionState::Fall));
+		if (defender && grounded)
+		{
+			state->downMotionType = DownMotionType::ThrowLanding;
+			state->actionDurationFrames = StateUpdateSystem::GetDownFrames(DownMotionType::ThrowLanding);
+		}
+	}
+
 	/// <summary>成立モーションを共通フレームで進め、各役の終端で拘束を解除する。</summary>
 	/// <param name="world">対象の対戦World。</param>
 	void ApplyThrowFrame(World& world)
@@ -159,6 +192,7 @@ namespace
 		float minShift[2]{};
 		float maxShift[2]{};
 		bool locked[2]{};
+		bool release[2]{};
 
 		for (int role = 0; role < 2; ++role)
 		{
@@ -171,15 +205,7 @@ namespace
 			const auto* motion = MotionDataManager::GetMotionData(*motions[role]);
 			if (pair.frame >= motion->totalFrames)
 			{
-				// 拘束終了後の行動を役と接地状態から選ぶ。
-				const bool grounded = state->isGrounded;
-				SetAction(world, ids[role], role == 1 ? (grounded ? PlayerActionState::Down : PlayerActionState::AirHitstun)
-					: (state->isGrounded ? PlayerActionState::Idle : PlayerActionState::Fall));
-				if (role == 1 && grounded)
-				{
-					state->downMotionType = DownMotionType::ThrowLanding;
-					state->actionDurationFrames = StateUpdateSystem::GetDownFrames(DownMotionType::ThrowLanding);
-				}
+				release[role] = true;
 				continue;
 			}
 
@@ -216,6 +242,22 @@ namespace
 			positions[role].x += shared ? std::clamp(0.0f, sharedMin, sharedMax)
 				: std::clamp(0.0f, minShift[role], maxShift[role]);
 			TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
+		}
+
+		// 壁補正後の左右順を掴み時と比べ、終了した役だけを解放する。
+		if (release[0] || release[1])
+		{
+			const float startGap = origins[1].x - origins[0].x;
+			const float gap = TransformSystem::GetLocalPosition(*world.GetTransform(ids[1])).x
+				- TransformSystem::GetLocalPosition(*world.GetTransform(ids[0])).x;
+			const bool swapped = startGap * gap < 0.0f;
+			for (int role = 0; role < 2; ++role)
+			{
+				if (release[role])
+				{
+					ReleaseThrowRole(world, ids[role], role == 1, swapped);
+				}
+			}
 		}
 
 		// 両役が拘束されているフレームだけダメージを適用する。
@@ -311,6 +353,8 @@ void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, 
 	}
 
 	pair.phase = ThrowPhase::Pending;
+	// 掴みから成立まで、二体を同じ基準で鏡映する。
+	pair.mirrorPose = attacker->facingDirection == FacingDirection::Left;
 	pair.attackerId = contact.attackerId;
 	pair.slotId = attacker->throwSlotId;
 	pair.defenderId = contact.defenderId;
