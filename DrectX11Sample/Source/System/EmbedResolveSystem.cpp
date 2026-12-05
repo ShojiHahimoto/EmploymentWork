@@ -316,16 +316,17 @@ namespace
 	}
 }
 
-/// <summary>1Pを左、2Pを右に保ち、プッシュボックスを壁際に並べる。</summary>
+/// <summary>左右の並びを保ち、プッシュボックスを壁際に並べる。</summary>
 /// <param name="world">選手を生成済みの対戦World。</param>
 /// <param name="rightWall">右壁に寄せる場合はtrue。</param>
-void EmbedResolveSystem::PlacePlayersAtWall(World& world, bool rightWall)
+/// <param name="leftSide">左側に置くプレイヤー番号。</param>
+void EmbedResolveSystem::PlacePlayersAtWall(World& world, bool rightWall, int leftSide)
 {
 	TransformComponent* transforms[2]{};
 	Aabb2D boxes[2]{};
 	for (int side = 0; side < 2; ++side)
 	{
-		const auto id = world.GetBattlePlayerId(side);
+		const auto id = world.GetBattlePlayerId(side == 0 ? leftSide : 1 - leftSide);
 		transforms[side] = world.GetTransform(id);
 		const auto* state = world.GetComponent<StateComponent>(id);
 		const auto* hitBox = world.GetComponent<HitBoxComponent>(id);

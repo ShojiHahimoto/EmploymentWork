@@ -251,7 +251,7 @@ namespace Input
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::AttackY, KeyboardKey::U);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Throw, KeyboardKey::O);
 		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Guard, KeyboardKey::I);
-		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Pause, KeyboardKey::Escape);
+		addKeyboardButton(InputActionMapId::Gameplay, InputActionId::Pause, KeyboardKey::Tab);
 
 		// 仮の 2P 操作。ゲームパッド 0 が接続されていれば Player 1 に入力が入る。
 		// 将来は JSON の Binding 差し替えで 1P/2P とデバイス番号を自由に変更する。
@@ -577,10 +577,10 @@ namespace Input
 	/// <summary>共通UIマップから指定した機器の値のみを集める。</summary>
 	/// <param name="gamepadIndex">パッド番号。-1の場合はキーボード。</param>
 	/// <returns>他の機器を合流していないUI入力値。</returns>
-	PlayerInputState InputSystem::ReadDeviceUIActions(int gamepadIndex)
+	PlayerInputState InputSystem::ReadDeviceUIActions(int gamepadIndex, bool allowDuringGameplay)
 	{
 		PlayerInputState result{};
-		if (currentActionMap != InputActionMapId::UI)
+		if (currentActionMap != InputActionMapId::UI && !allowDuringGameplay)
 		{
 			return result;
 		}

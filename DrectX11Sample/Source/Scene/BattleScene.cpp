@@ -231,6 +231,8 @@ void BattleScene::Enter()
 	resultMenu = {};
 	visibleRoundPoints = {};
 	trainingResetPosition = TrainingResetPosition::Center;
+	trainingSidesSwapped = false;
+	pauseMenu = {};
 	//ラウンド中の演出の時間を取得
 	roundTiming = BattleResultSystem::LoadTiming();
 	//サウンド初期化
@@ -335,6 +337,11 @@ void BattleScene::Exit()
 
 void BattleScene::Update()
 {
+	if (UpdatePauseMenu())
+	{
+		return;
+	}
+
 #if defined(_DEBUG)
 	UpdateDebugSceneViewCamera();
 #endif
@@ -367,6 +374,109 @@ void BattleScene::Update()
 	{
 		RunActiveRound();
 	}
+}
+
+/// <summary>ポーズの開閉と、開いた選手のメニュー入力を処理する。</summary>
+/// <returns>今フレームの対戦更新を止める場合はtrue。</returns>
+bool BattleScene::UpdatePauseMenu()
+{
+	if (!pauseMenu.active)
+	{
+		if (round.endReason != RoundEndReason::None || roundFadeIn || resultMenu.active
+			|| resultMenu.choice != BattleResultChoice::None)
+		{
+			return false;
+		}
+
+		// 同時なら1Pをメニューの操作側にする。
+		for (int side = 0; side < World::BattlePlayerCount; ++side)
+		{
+			if (setupData.players[side].cpuControlled ||
+				!Input::InputSystem::GetActionState(side, Input::InputActionId::Pause).trigger)
+			{
+				continue;
+			}
+
+			pauseMenu = {};
+			pauseMenu.active = true;
+			pauseMenu.ownerSide = side;
+			pauseMenu.previousSubmit = true;
+			return true;
+		}
+		return false;
+	}
+
+	const int side = pauseMenu.ownerSide;
+	if (Input::InputSystem::GetActionState(side, Input::InputActionId::Pause).trigger)
+	{
+		pauseMenu.active = false;
+		return true;
+	}
+
+	// ゲームプレイのマップを保ち、操作側のUIアクションだけを読む。
+	const auto& device = setupData.players[side].device;
+	const int gamepad = device.kind == BattleSetup::InputDeviceKind::Keyboard ? -1 : device.gamepadIndex;
+	const auto input = Input::InputSystem::ReadDeviceUIActions(gamepad, true);
+	const auto axis = input.actions[static_cast<size_t>(Input::InputActionId::Move)].value.axis;
+	const int direction = axis.y > 0.5f ? -1 : axis.y < -0.5f ? 1 : 0;
+	if (direction != 0 && direction != pauseMenu.previousDirection)
+	{
+		pauseMenu.selectedIndex = std::clamp(pauseMenu.selectedIndex + direction, 0, 3);
+	}
+	pauseMenu.previousDirection = direction;
+
+	const bool submit = input.actions[static_cast<size_t>(Input::InputActionId::Submit)].value.IsActive(
+		Input::InputSystem::GetSettings().buttonThreshold);
+	const bool confirmed = submit && !pauseMenu.previousSubmit;
+	pauseMenu.previousSubmit = submit;
+	if (!confirmed)
+	{
+		return true;
+	}
+
+	// 決定した項目を処理し、このフレームでは対戦を進めない。
+	pauseMenu.active = false;
+	switch (pauseMenu.selectedIndex)
+	{
+	case 1:
+		if (isBattle)
+		{
+			RequestRematch();
+		}
+		else
+		{
+			SwapTrainingPositions();
+			trainingSidesSwapped = !trainingSidesSwapped;
+		}
+		break;
+	case 2:
+		SceneManager::GetInstance().RequestChangeScene(std::make_unique<BattleSetupScene>(width, height, setupData, isBattle));
+		break;
+	case 3:
+		SceneManager::GetInstance().RequestChangeScene(std::make_unique<TitleScene>(width, height));
+		break;
+	default:
+		break;
+	}
+	return true;
+}
+
+/// <summary>トレーニング中の二人のX座標だけを交換する。</summary>
+void BattleScene::SwapTrainingPositions()
+{
+	auto* first = world.GetTransform(world.GetBattlePlayerId(0));
+	auto* second = world.GetTransform(world.GetBattlePlayerId(1));
+	if (!first || !second)
+	{
+		return;
+	}
+
+	auto firstPosition = TransformSystem::GetLocalPosition(*first);
+	auto secondPosition = TransformSystem::GetLocalPosition(*second);
+	std::swap(firstPosition.x, secondPosition.x);
+	TransformSystem::SetLocalPosition(*first, firstPosition);
+	TransformSystem::SetLocalPosition(*second, secondPosition);
+	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 }
 
 /// <summary>操作側のリセット入力を受け、記憶した位置でトレーニングを初期化する。</summary>
@@ -837,9 +947,15 @@ void BattleScene::Draw(Renderer& renderer)
 #endif
 
 	DrawBattleHUD(renderer);
-	if (resultMenu.active)
+	if (resultMenu.active || pauseMenu.active)
 	{
 		Renderer::DrawScreenRect({0, 0, width, height}, Color(0, 0, 0, ResultBackdropOpacity));
+	}
+
+	if (pauseMenu.active)
+	{
+		BattleHUDSystem::DrawPauseMenu(renderer, width, height, isBattle, pauseMenu.selectedIndex);
+		return;
 	}
 
 	DrawRoundPresentation();
@@ -935,9 +1051,17 @@ void BattleScene::InitializeBattleHUD()
 void BattleScene::RunInitialWorldSetup()
 {
 	SpawnDestroySystem::Update(world);
+	if (!isBattle && trainingSidesSwapped)
+	{
+		// 再生成した選手を交代後の並びに置き、初期待機の向きを揃える。
+		SwapTrainingPositions();
+		PlayerFacingSystem::Update(world);
+		PlayerControlSystem::Update(world);
+	}
 	if (!isBattle && trainingResetPosition != TrainingResetPosition::Center)
 	{
-		EmbedResolveSystem::PlacePlayersAtWall(world, trainingResetPosition == TrainingResetPosition::Right);
+		EmbedResolveSystem::PlacePlayersAtWall(world, trainingResetPosition == TrainingResetPosition::Right,
+			trainingSidesSwapped ? 1 : 0);
 	}
 
 	MotionSystem::EvaluateBattleFloor(world, false);
@@ -1046,8 +1170,7 @@ void BattleScene::RunResultMenu()
 	switch (resultMenu.choice)
 	{
 	case BattleResultChoice::Rematch:
-		SoundManager::GetInstance().StopBGM();
-		FadeManager::GetInstance().Start(0, 1, roundTiming.fadeOutFrames);
+		RequestRematch();
 		break;
 	case BattleResultChoice::CharacterSelect:
 		SceneManager::GetInstance().RequestChangeScene(std::make_unique<BattleSetupScene>(width, height, setupData));
@@ -1058,6 +1181,14 @@ void BattleScene::RunResultMenu()
 	case BattleResultChoice::None:
 		break;
 	}
+}
+
+/// <summary>再戦を予約し、初期化前の暗転を開始する。</summary>
+void BattleScene::RequestRematch()
+{
+	resultMenu.choice = BattleResultChoice::Rematch;
+	SoundManager::GetInstance().StopBGM();
+	FadeManager::GetInstance().Start(0, 1, roundTiming.fadeOutFrames);
 }
 
 /// <summary>再戦の暗転が完了したら対戦を初期化し、暗転明けまで対戦BGMを待たせる。</summary>

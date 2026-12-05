@@ -8,7 +8,7 @@ class BattleSetupScene : public Scene
 {
 public:
 	BattleSetupScene(int initialWidth, int initialHeight, bool isBattle = true);
-	BattleSetupScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& previousMatch);
+	BattleSetupScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& previousMatch, bool isBattle = true);
 	~BattleSetupScene() override = default;
 
 	void Enter() override;

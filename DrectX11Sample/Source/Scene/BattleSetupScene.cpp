@@ -17,8 +17,9 @@ BattleSetupScene::BattleSetupScene(int initialWidth, int initialHeight, bool isB
 /// <param name="initialWidth">初期ウィンドウ幅。</param>
 /// <param name="initialHeight">初期ウィンドウ高さ。</param>
 /// <param name="previousMatch">引き継ぐ対戦設定。</param>
-BattleSetupScene::BattleSetupScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& previousMatch)
-	: BattleSetupScene(initialWidth, initialHeight)
+/// <param name="isBattle">引き続き通常対戦を行う場合はtrue。</param>
+BattleSetupScene::BattleSetupScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& previousMatch, bool isBattle)
+	: BattleSetupScene(initialWidth, initialHeight, isBattle)
 {
 	session.setupData = previousMatch;
 	resumeCharacterSelection = true;

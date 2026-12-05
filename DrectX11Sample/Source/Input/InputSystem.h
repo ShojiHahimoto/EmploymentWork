@@ -42,7 +42,7 @@ namespace Input
 
 		// セットアップ画面などが物理入力状態を直接確認するための API。
 		static int GetMaxGamepadCount();
-		static PlayerInputState ReadDeviceUIActions(int gamepadIndex);
+		static PlayerInputState ReadDeviceUIActions(int gamepadIndex, bool allowDuringGameplay = false);
 		static bool IsGamepadConnected(int gamepadIndex);
 		static bool IsKeyboardKeyDown(KeyboardKey key);
 		static bool IsGamepadButtonDown(int gamepadIndex, GamepadButton button);

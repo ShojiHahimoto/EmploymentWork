@@ -229,7 +229,7 @@ namespace BattleSetup
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackX, config.attackX);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackY, config.attackY);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Throw, config.throwButton);
-				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Pause, Input::KeyboardKey::Escape);
+				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Pause, Input::KeyboardKey::Tab);
 				if (enableTrainingReset)
 				{
 					AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::TrainingReset, Input::KeyboardKey::Backspace);

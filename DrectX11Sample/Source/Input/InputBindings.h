@@ -40,6 +40,7 @@ namespace Input
 		Z = 'Z',
 
 		Backspace = 0x08,
+		Tab = 0x09,
 		Down = 0x28,
 		Enter = 0x0D,
 		Escape = 0x1B,

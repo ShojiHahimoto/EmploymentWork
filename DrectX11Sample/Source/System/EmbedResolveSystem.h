@@ -11,7 +11,7 @@ public:
 	static void Update(World& world, bool resolveLegacyGround = true);
 	static void ResolvePoseGround(World& world, bool applyVisual = true);
 	static void ResolveTemporaryGround(World& world);
-	static void PlacePlayersAtWall(World& world, bool rightWall);
+	static void PlacePlayersAtWall(World& world, bool rightWall, int leftSide = 0);
 
 private:
 	static void ResolveWallBounds(World& world);

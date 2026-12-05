@@ -594,6 +594,44 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 	GameUI::UIRenderer::Draw(renderer, labels);
 }
 
+/// <summary>ポーズの4項目と現在の選択を画面中央に描画する。</summary>
+/// <param name="renderer">描画先のレンダラー。</param>
+/// <param name="width">画面幅。</param>
+/// <param name="height">画面高さ。</param>
+/// <param name="isBattle">通常対戦ならtrue。</param>
+/// <param name="selectedIndex">選択中の項目番号。</param>
+void BattleHUDSystem::DrawPauseMenu(Renderer& renderer, int width, int height, bool isBattle, int selectedIndex)
+{
+	const wchar_t* labels[] = {L"再開", isBattle ? L"バトルをやり直す" : L"位置を交代",
+		L"キャラクター選択に戻る", L"タイトルに戻る"};
+	const float scale = std::min(width / 1600.0f, height / 900.0f);
+	const float buttonWidth = 400.0f * scale;
+	const float buttonHeight = 58.0f * scale;
+	const float step = 70.0f * scale;
+	const float firstY = (height - (buttonHeight + 3.0f * step)) * 0.5f;
+	std::vector<GameUI::DrawCommand> commands;
+	for (int index = 0; index < 4; ++index)
+	{
+		const bool focused = index == selectedIndex;
+		GameUI::DrawCommand button;
+		button.type = GameUI::DrawCommandType::NineSliceImage;
+		button.bounds = MakeRect((width - buttonWidth) * 0.5f, firstY + index * step, buttonWidth, buttonHeight);
+		button.imageId = focused ? "button_primary" : "button";
+		commands.push_back(button);
+
+		GameUI::DrawCommand label;
+		label.type = GameUI::DrawCommandType::Text;
+		label.bounds = button.bounds;
+		label.text = labels[index];
+		label.fontSize = 27.0f * scale;
+		label.bold = true;
+		label.horizontalAlignment = GameUI::TextHorizontalAlignment::Center;
+		label.color = focused ? Color(1, 1, 1, 1) : Color(0.09f, 0.1f, 0.12f, 1);
+		commands.push_back(label);
+	}
+	GameUI::UIRenderer::Draw(renderer, commands);
+}
+
 /// <summary>人間側のリザルト選択肢とフォーカス、決定済み表示を描画する。</summary>
 /// <param name="renderer">専用UIの合成先。</param>
 /// <param name="width">描画幅。</param>

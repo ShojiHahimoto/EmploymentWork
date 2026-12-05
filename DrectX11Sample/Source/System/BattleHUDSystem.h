@@ -43,6 +43,7 @@ public:
 		bool isBattle, const BattleSetup::BattleSetupData& setup);
 	static void DrawResultMenu(Renderer& renderer, int width, int height,
 		const BattleSetup::BattleSetupData& setup, const BattleResultMenu& menu);
+	static void DrawPauseMenu(Renderer& renderer, int width, int height, bool isBattle, int selectedIndex);
 
 private:
 	static void UpdateUIObject(World& world, GameObject& object, int screenWidth, bool holdDamage);

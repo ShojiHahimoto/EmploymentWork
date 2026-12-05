@@ -27,6 +27,21 @@ public:
 	const World& GetWorld() const override;
 
 private:
+	/// <summary>ポーズメニューの操作状態。</summary>
+	struct BattlePauseMenu
+	{
+		/// <summary>ポーズ画面を表示している場合はtrue。</summary>
+		bool active = false;
+		/// <summary>ポーズを開いたプレイヤー番号。</summary>
+		int ownerSide = 0;
+		/// <summary>現在選択している項目。</summary>
+		int selectedIndex = 0;
+		/// <summary>前回の上下入力。長押しで連続移動しないために保持する。</summary>
+		int previousDirection = 0;
+		/// <summary>前回の決定押下。開く前からの押しっぱなしを無視する。</summary>
+		bool previousSubmit = false;
+	};
+
 	/// <summary>トレーニングのリセット位置。</summary>
 	enum class TrainingResetPosition
 	{
@@ -58,6 +73,10 @@ private:
 	bool isBattle = true;
 	/// <summary>直前に指定したリセット位置。方向入力がなければこの位置を使う。</summary>
 	TrainingResetPosition trainingResetPosition = TrainingResetPosition::Center;
+	/// <summary>初期化時に1Pを右、2Pを左へ置く場合はtrue。</summary>
+	bool trainingSidesSwapped = false;
+	/// <summary>入力と描画で共有するポーズの状態。</summary>
+	BattlePauseMenu pauseMenu;
 	int width;
 	int height;
 	ID3D11ShaderResourceView* hudNumberTexture = nullptr;
@@ -66,6 +85,9 @@ private:
 	void RunInitialWorldSetup();
 	void BuildRoundWorld();
 	bool TryResetTraining();
+	bool UpdatePauseMenu();
+	void SwapTrainingPositions();
+	void RequestRematch();
 	void RunActiveRound();
 	void RunRoundIntro();
 	void RunRoundEnding();
