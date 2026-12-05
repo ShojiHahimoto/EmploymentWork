@@ -4,6 +4,7 @@
 #include "Data/MotionDataLoader.h"
 #include "Data/MotionDataSaver.h"
 #include "Data/MotionSkeletonDefinition.h"
+#include "Manager/SceneManager.h"
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
@@ -21,6 +22,17 @@ static int timedSolves = 0;
 static int alternativeSolutions = 0;
 
 using namespace DirectX::SimpleMath;
+// このテストはファイルから読み込み、実行中のシーンにはアクセスしない。
+SceneManager& SceneManager::GetInstance()
+{
+    std::abort();
+}
+
+Scene* SceneManager::GetCurrentScene()
+{
+    std::abort();
+}
+
 static std::vector<ModelBone> testBones;
 const std::vector<ModelBone>& ModelResource::GetBones() const { return testBones; }
 int ModelResource::FindBoneIndex(const std::string& name) const
@@ -110,8 +122,8 @@ static void CheckSolve(const ModelResource& model, const SkeletonPose& base, con
         assert(base.bonePoses[i].localScale == sampled.bonePoses[i].localScale);
         const int parent = testBones[i].parentIndex;
         if (parent >= 0)
-            assert(std::abs(Vector3::Distance(base.boneWorldMatrices[i].Translation(),base.boneWorldMatrices[parent].Translation())
-                - Vector3::Distance(sampled.boneWorldMatrices[i].Translation(),sampled.boneWorldMatrices[parent].Translation())) < 0.002f);
+            assert(std::abs(Vector3::Distance(base.boneModelMatrices[i].Translation(),base.boneModelMatrices[parent].Translation())
+                - Vector3::Distance(sampled.boneModelMatrices[i].Translation(),sampled.boneModelMatrices[parent].Translation())) < 0.002f);
     }
     // 対象チェーン外のローカル姿勢は一切編集しない。腰・背中と反対側はワールドでも固定。
     for (auto fixedPart : {MotionBodyPart::Waist, MotionBodyPart::Spine,
@@ -190,8 +202,8 @@ static void CheckBending(const ModelResource& model, const SkeletonPose& base)
         const auto& chain = *MotionIk::FindChain(part);
         const int root = MotionSkeleton::FindModelBoneIndex(model, MotionSkeleton::GetBodyPartName(static_cast<int>(chain.parts[0])));
         const int end = MotionSkeleton::FindModelBoneIndex(model, MotionSkeleton::GetBodyPartName(static_cast<int>(part)));
-        const Vector3 start = base.boneWorldMatrices[end].Translation();
-        const Vector3 target = Vector3::Lerp(start, base.boneWorldMatrices[root].Translation(), 0.1f);
+        const Vector3 start = base.boneModelMatrices[end].Translation();
+        const Vector3 target = Vector3::Lerp(start, base.boneModelMatrices[root].Translation(), 0.1f);
         MotionIkResult result;
         assert(MotionIk::Solve(model, base, Matrix::Identity, chain, target, result));
         std::cout << "Bend " << MotionSkeleton::GetBodyPartName(static_cast<int>(part))
@@ -258,26 +270,28 @@ int main(int argc, char** argv)
     // Known rotations check the constraint itself independently of the IK solver.
     for (const auto part : {MotionBodyPart::RElbow, MotionBodyPart::LElbow, MotionBodyPart::RKnees, MotionBodyPart::LKnees})
     {
-        const float sign = (part == MotionBodyPart::RElbow || part == MotionBodyPart::LElbow) ? -1.0f : 1.0f;
+        const bool elbow = part == MotionBodyPart::RElbow || part == MotionBodyPart::LElbow;
+        const bool rightElbow = part == MotionBodyPart::RElbow;
+        const Vector3 bendAxis = elbow ? (rightElbow ? -Vector3::UnitZ : Vector3::UnitZ) : Vector3::UnitX;
         const Quaternion bind = Quaternion::CreateFromYawPitchRoll(0.3f, 0.1f, -0.2f);
         const auto rotation = [&](float degrees)
         {
-            return Quaternion::CreateFromRotationMatrix(Matrix::CreateRotationX(DirectX::XMConvertToRadians(degrees))
+            return Quaternion::CreateFromRotationMatrix(Matrix::CreateFromAxisAngle(bendAxis, DirectX::XMConvertToRadians(degrees))
                 * Matrix::CreateFromQuaternion(bind));
         };
-        const auto valid = MotionIk::MeasureLimitViolation(part, rotation(sign * 80), bind, bind);
-        const auto reversed = MotionIk::MeasureLimitViolation(part, rotation(-sign * 20), bind, bind);
-        const auto excessive = MotionIk::MeasureLimitViolation(part, rotation(sign * 178), bind, bind);
+        const auto valid = MotionIk::MeasureLimitViolation(part, rotation(80), bind, bind);
+        const auto reversed = MotionIk::MeasureLimitViolation(part, rotation(-20), bind, bind);
+        const auto excessive = MotionIk::MeasureLimitViolation(part, rotation(178), bind, bind);
         assert(valid.Length() < 0.002f);
         assert(std::abs(reversed.Length() - 20) < 0.002f);
         const auto limit = MotionSkeleton::GetPoseRotationLimit(part);
-        const float maximum = sign < 0 ? -limit.minimum.x : limit.maximum.x;
+        const float maximum = elbow ? (rightElbow ? -limit.minimum.z : limit.maximum.z) : limit.maximum.x;
         assert(excessive.Length() >= 178 - maximum - 0.002f);
-        const auto negated = MotionIk::MeasureLimitViolation(part, -rotation(sign * 178), bind, bind);
+        const auto negated = MotionIk::MeasureLimitViolation(part, -rotation(178), bind, bind);
         assert(Vector3::Distance(negated, excessive) < 0.002f);
         ++checks;
     }
-    for (const char* path : {"DrectX11Sample/assets/model/DebugPlayer/man.fbx", "DrectX11Sample/assets/model/DebugPlayer2/woman.fbx"})
+    for (const char* path : {"DrectX11Sample/assets/model/Player_01/Player_01_SurfaceAtlas.fbx"})
     {
         Assimp::Importer importer;
         const auto* scene = importer.ReadFile(path, aiProcess_Triangulate | aiProcess_JoinIdenticalVertices
@@ -297,7 +311,7 @@ int main(int argc, char** argv)
             {
                 const int parent = MotionSkeleton::FindModelBoneIndex(model, MotionSkeleton::GetBodyPartName(static_cast<int>(chain.parts[i])));
                 const int child = MotionSkeleton::FindModelBoneIndex(model, MotionSkeleton::GetBodyPartName(static_cast<int>(chain.parts[i+1])));
-                Vector3 axis = Vector3::Transform(pose.boneWorldMatrices[child].Translation(), pose.boneWorldMatrices[parent].Invert());
+                Vector3 axis = Vector3::Transform(pose.boneModelMatrices[child].Translation(), pose.boneModelMatrices[parent].Invert());
                 axis.Normalize();
                 std::cout << "Long axis " << MotionSkeleton::GetBodyPartName(static_cast<int>(chain.parts[i])) << '=' << axis.y << '\n';
                 assert(std::abs(axis.y) > 0.98f);
@@ -312,7 +326,7 @@ int main(int argc, char** argv)
             for (const auto* name : part.modelBoneNames)
                 if (name[0] && (index = model.FindBoneIndex(name)) >= 0) break;
             assert(index >= 0);
-            auto pos = pose.boneWorldMatrices[index].Translation();
+            auto pos = pose.boneModelMatrices[index].Translation();
             std::cout << part.editorName << " -> " << testBones[index].name << " (" << pos.x << ',' << pos.y << ',' << pos.z << ") parents:";
             for (int p = testBones[index].parentIndex; p >= 0; p = testBones[p].parentIndex) std::cout << ' ' << testBones[p].name;
             std::cout << '\n';

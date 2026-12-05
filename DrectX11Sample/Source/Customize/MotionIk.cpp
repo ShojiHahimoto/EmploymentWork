@@ -300,17 +300,26 @@ static bool SolveUnconstrained(const ModelResource &model, const SkeletonPose &b
 
 	//肘が曲がっている向きを計算
 	Vector3 pole = upper - oldDirection * upper.Dot(oldDirection);
+	const auto joint = chain.parts[1];
+	// 右肘は負Z、左肘は正Z、膝は正X。曲げ面の生成と補正で同じ軸を使う。
+	Vector3 bendAxis = Vector3::UnitX;
+	if (joint == Part::RElbow)
+	{
+		bendAxis = -Vector3::UnitZ;
+	}
+	else if (joint == Part::LElbow)
+	{
+		bendAxis = Vector3::UnitZ;
+	}
 
 	// 腕が伸び切っている場合向きを作る。開始関節の座標軸から一定の基準を選ぶ。
 	if (pole.LengthSquared() < a * a * 1e-6)
 	{
 		// 伸び切りで選ぶ曲げ面は、肘/膝の許可された曲げ方向から作る。
 		// 根元のZ軸を使うだけでは、左右や脚で逆曲がりの側を選んでしまう。
-		const auto limit = MotionSkeleton::GetPoseRotationLimit(chain.parts[1]);	//中間部分（肘膝）の可動域
-		const Vector3 hinge = Vector3::TransformNormal(Vector3::UnitX, worlds[1]);	//中間のローカルXをワールドに変換
-		const float bendSign = limit.maximum.x > 0.0f ? 1.0f : -1.0f;				//中間の曲げられる方向
+		const Vector3 hinge = Vector3::TransformNormal(bendAxis, worlds[1]);
 		//曲げ軸と前腕（または脛）の方向で外積を求める
-		pole = -bendSign * hinge.Cross(oldDirection);
+		pole = -hinge.Cross(oldDirection);
 		//方向成分を取り除く
 		pole -= oldDirection * pole.Dot(oldDirection);
 
@@ -368,10 +377,7 @@ static bool SolveUnconstrained(const ModelResource &model, const SkeletonPose &b
 		upperDirection.Normalize();
 
 		Vector3 normal = upperDirection.Cross(end - middle);
-		const float bendSign = MotionSkeleton::GetPoseRotationLimit(chain.parts[1]).maximum.x > 0 ? 1.0f : -1.0f;
-		normal *= bendSign;
-
-		Vector3 hinge = Vector3::TransformNormal(Vector3::UnitX, midWorld);
+		Vector3 hinge = Vector3::TransformNormal(bendAxis, midWorld);
 		hinge -= upperDirection * hinge.Dot(upperDirection);
 
 		if (normal.LengthSquared() > 1e-10f && hinge.LengthSquared() > 1e-10f)

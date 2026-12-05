@@ -167,8 +167,10 @@ namespace MotionSkeleton
 			return {true, {-170,-130,-170}, {170,130,170}, 175};
 		case Part::RHipjoint: case Part::LHipjoint:
 			return {true, {-155,-100,-110}, {115,100,110}, 165};
-		case Part::RElbow: case Part::LElbow:
-			return {true, {-170,-110,-15}, {0,110,15}, 175};
+		case Part::RElbow:
+			return {true, {-15,-110,-170}, {15,110,0}, 175};
+		case Part::LElbow:
+			return {true, {-15,-110,0}, {15,110,170}, 175};
 		case Part::RKnees: case Part::LKnees:
 			return {true, {0,-25,-10}, {165,25,10}, 170};
 		case Part::RHand: case Part::LHand:
