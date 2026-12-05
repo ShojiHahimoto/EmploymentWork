@@ -14,7 +14,7 @@ private:
 
 	bool WasCustomizeTriggered();
 	bool WasBattleShortcutTriggered();
-	void RequestBattleSetupScene();
+	void RequestBattleSetupScene(bool isBattle);
 	void RequestCustomizeScene();
-	void RequestBattleScene();
+	void RequestTrainingScene();
 };

@@ -564,7 +564,8 @@ BattleSetupInputConfigController::BattleSetupInputConfigController(BattleSetupSe
 BattleSetupFlowController::BattleSetupFlowController(
 	BattleSetupSession& sharedSession,
 	int initialWidth,
-	int initialHeight)
+	int initialHeight,
+	bool isBattle)
 	: BattleSetupControllerContext(sharedSession)
 	, setupData(sharedSession.setupData)
 	, statusMessage(sharedSession.statusMessage)
@@ -573,6 +574,7 @@ BattleSetupFlowController::BattleSetupFlowController(
 	, deviceAssignmentController(sharedSession)
 	, characterSelectionController(sharedSession)
 	, inputConfigController(sharedSession)
+	, isBattle(isBattle)
 {
 	width = initialWidth;
 	height = initialHeight;
@@ -1037,7 +1039,7 @@ void BattleSetupFlowController::StartBattle()
 	}
 
 	SceneManager::GetInstance().RequestChangeScene(
-		std::make_unique<BattleScene>(width, height, setupData));
+		std::make_unique<BattleScene>(width, height, setupData, isBattle));
 }
 
 

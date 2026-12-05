@@ -316,6 +316,43 @@ namespace
 	}
 }
 
+/// <summary>1Pを左、2Pを右に保ち、プッシュボックスを壁際に並べる。</summary>
+/// <param name="world">選手を生成済みの対戦World。</param>
+/// <param name="rightWall">右壁に寄せる場合はtrue。</param>
+void EmbedResolveSystem::PlacePlayersAtWall(World& world, bool rightWall)
+{
+	TransformComponent* transforms[2]{};
+	Aabb2D boxes[2]{};
+	for (int side = 0; side < 2; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		transforms[side] = world.GetTransform(id);
+		const auto* state = world.GetComponent<StateComponent>(id);
+		const auto* hitBox = world.GetComponent<HitBoxComponent>(id);
+		if (!transforms[side] || !state || !hitBox)
+		{
+			return;
+		}
+
+		boxes[side] = BuildAabb(*transforms[side], *state, hitBox->pushBox);
+	}
+
+	// 外側の箱を壁に合わせ、内側の箱をその選手の隣に置く。
+	const float gap = boxes[1].minX - boxes[0].maxX;
+	const float shiftToRightWall = StageMaxX - boxes[1].maxX;
+	const float shiftToLeftWall = StageMinX - boxes[0].minX;
+	const float shifts[] = {
+		rightWall ? shiftToRightWall + gap : shiftToLeftWall,
+		rightWall ? shiftToRightWall : shiftToLeftWall - gap,
+	};
+	for (int side = 0; side < 2; ++side)
+	{
+		auto position = TransformSystem::GetLocalPosition(*transforms[side]);
+		position.x += shifts[side];
+		TransformSystem::SetLocalPosition(*transforms[side], position);
+	}
+}
+
 /// <summary>壁、押し合い、必要に応じて従来の原点基準の床制約を解決する。</summary>
 /// <param name="world">対象World。</param>
 /// <param name="resolveLegacyGround">従来の原点基準の床制約も適用する場合はtrue。</param>

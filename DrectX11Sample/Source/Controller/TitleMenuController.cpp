@@ -4,6 +4,27 @@
 #include "Core/Renderer.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+
+namespace
+{
+	struct MenuItem
+	{
+		/// <summary>クリック判定に使うID。</summary>
+		const char* id;
+		/// <summary>画面に表示する名前。</summary>
+		const wchar_t* label;
+		/// <summary>選択時の遷移要求。</summary>
+		TitleMenuCommand command;
+	};
+
+	constexpr MenuItem MenuItems[] = {
+		{"training", L"トレーニング", TitleMenuCommand::StartTrainingSetup},
+		{"battle", L"バトル", TitleMenuCommand::StartBattleSetup},
+		{"customize", L"カスタマイズ", TitleMenuCommand::OpenCustomize},
+	};
+	constexpr int MenuCount = static_cast<int>(std::size(MenuItems));
+}
 
 /// <summary>タイトル用の画面サイズを保持する。</summary>
 /// <param name="initialWidth">画面幅。</param>
@@ -15,7 +36,8 @@ TitleMenuController::TitleMenuController(int initialWidth, int initialHeight)
 void TitleMenuController::Enter()
 {
 	inputRoot = {};
-	selectedIndex = previousDirection = 0;
+	selectedIndex = 1;
+	previousDirection = 0;
 	submitArmed = previousSubmitDown = pointerArmed = false;
 	pendingCommand = TitleMenuCommand::None;
 	BuildDrawCommands();
@@ -44,8 +66,10 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 	if (!input.pointerDown) pointerArmed = true;
 	if (!pointerArmed) pointerInput.pointerPressed = pointerInput.pointerReleased = false;
 	inputRoot.BeginFrame({0, 0, width, height}, pointerInput);
-	inputRoot.AddButton("battle", GetButtonBounds(0));
-	inputRoot.AddButton("customize", GetButtonBounds(1));
+	for (int index = 0; index < MenuCount; ++index)
+	{
+		inputRoot.AddButton(MenuItems[index].id, GetButtonBounds(index));
+	}
 	inputRoot.EndFrame();
 	if (input.focusLost)
 	{
@@ -56,26 +80,52 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 	}
 	// 静止カーソルはパッドの選択を奪わない。
 	if (input.pointerDelta.x || input.pointerDelta.y || pointerInput.pointerPressed)
-		for (int i = 0; i < 2; ++i)
-			if (GetButtonBounds(i).Contains(input.pointerPosition)) selectedIndex = i;
+	{
+		for (int index = 0; index < MenuCount; ++index)
+		{
+			if (GetButtonBounds(index).Contains(input.pointerPosition))
+			{
+				selectedIndex = index;
+				break;
+			}
+		}
+	}
+
+	// 左右入力で隣を選び、先頭と末尾では止める。
 	const int direction = horizontal > 0.5f ? 1 : horizontal < -0.5f ? -1 : 0;
-	if (direction && direction != previousDirection) selectedIndex = direction > 0 ? 1 : 0;
+	if (direction && direction != previousDirection)
+	{
+		selectedIndex = std::clamp(selectedIndex + direction, 0, MenuCount - 1);
+	}
 	previousDirection = direction;
-	if (input.focusMove) selectedIndex = 1 - selectedIndex;
+	if (!direction && input.focusMove)
+	{
+		selectedIndex = (selectedIndex + (input.focusMove > 0 ? 1 : MenuCount - 1)) % MenuCount;
+	}
 	if (!submitDown) submitArmed = true;
 	const bool submit = (submitArmed && submitDown && !previousSubmitDown)
 		|| input.keysPressed[static_cast<size_t>(GameUI::Key::Enter)];
 	previousSubmitDown = submitDown;
 	// 同フレームにクリックと決定があっても遷移要求は一つだけ。
-	if (inputRoot.WasActivated("battle")) selectedIndex = 0;
-	else if (inputRoot.WasActivated("customize")) selectedIndex = 1;
-	else if (!submit)
+	bool clicked = false;
+	for (int index = 0; index < MenuCount; ++index)
 	{
-		if (previousSelection != selectedIndex) BuildDrawCommands();
-		return;
+		if (inputRoot.WasActivated(MenuItems[index].id))
+		{
+			selectedIndex = index;
+			clicked = true;
+			break;
+		}
 	}
-	pendingCommand = selectedIndex == 0 ? TitleMenuCommand::StartBattleSetup : TitleMenuCommand::OpenCustomize;
-	if (previousSelection != selectedIndex) BuildDrawCommands();
+
+	if (clicked || submit)
+	{
+		pendingCommand = MenuItems[selectedIndex].command;
+	}
+	if (previousSelection != selectedIndex)
+	{
+		BuildDrawCommands();
+	}
 }
 
 /// <summary>基準画面を縦横比固定でクライアント領域に収める。</summary>
@@ -90,12 +140,24 @@ GameUI::Rect TitleMenuController::MapRect(const GameUI::Rect& reference) const
 }
 
 /// <summary>透明余白を除いた、選択状態によらず固定の操作矩形を返す。</summary>
-/// <param name="index">左0、右1。</param>
+/// <param name="index">左から0始まりの項目番号。</param>
 /// <returns>入力範囲。</returns>
 GameUI::Rect TitleMenuController::GetButtonBounds(int index) const
 {
-	const int x = index == 0 ? 180 : 850;
-	return MapRect({x + 30, 778, x + 620, 884});
+	const auto image = GetButtonImageRect(index);
+	return MapRect({image.left + 22, image.top + 39, image.right - 23, image.bottom - 43});
+}
+
+/// <summary>既存のボタン画像を基準画面上で等間隔に中央配置する。</summary>
+/// <param name="index">左から0始まりの項目番号。</param>
+/// <returns>透明余白を含む画像の基準矩形。</returns>
+GameUI::Rect TitleMenuController::GetButtonImageRect(int index) const
+{
+	constexpr int buttonWidth = 480;
+	constexpr int gap = 36;
+	constexpr int startX = (1672 - (buttonWidth * MenuCount + gap * (MenuCount - 1))) / 2;
+	const int x = startX + (buttonWidth + gap) * index;
+	return {x, 751, x + buttonWidth, 911};
 }
 
 /// <summary>タイトル画像と文字を共通レンダラーの描画要求へ変換する。</summary>
@@ -108,18 +170,17 @@ void TitleMenuController::BuildDrawCommands()
 	logo.bounds = MapRect({190, -70, 1480, 360}).ToNativeRect();
 	logo.imageId = "title_v2_logo";
 	drawCommands.push_back(logo);
-	for (int i = 0; i < 2; ++i)
+	for (int i = 0; i < MenuCount; ++i)
 	{
-		const int x = i == 0 ? 180 : 850;
 		GameUI::DrawCommand background;
 		background.type = GameUI::DrawCommandType::Image;
-		background.bounds = MapRect({x, 725, x + 651, 942}).ToNativeRect();
+		background.bounds = MapRect(GetButtonImageRect(i)).ToNativeRect();
 		background.imageId = selectedIndex == i ? "title_v2_selected" : "title_v2_normal";
 		drawCommands.push_back(background);
 		GameUI::DrawCommand label;
 		label.type = GameUI::DrawCommandType::Text;
 		label.bounds = GetButtonBounds(i).Inset(20, 8).ToNativeRect();
-		label.text = i == 0 ? L"バトルスタート" : L"カスタマイズ";
+		label.text = MenuItems[i].label;
 		label.bold = true;
 		label.fontSize = 36.0f;
 		// 文字が収まらない画面のみ実測幅に合わせる。

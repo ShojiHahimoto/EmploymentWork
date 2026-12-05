@@ -39,6 +39,7 @@ namespace Input
 		Y = 'Y',
 		Z = 'Z',
 
+		Backspace = 0x08,
 		Down = 0x28,
 		Enter = 0x0D,
 		Escape = 0x1B,

@@ -7,8 +7,9 @@
 /// </summary>
 /// <param name="initialWidth">初期ウィンドウ幅。</param>
 /// <param name="initialHeight">初期ウィンドウ高さ。</param>
-BattleSetupScene::BattleSetupScene(int initialWidth, int initialHeight)
-	: flowController(session, initialWidth, initialHeight)
+/// <param name="isBattle">通常対戦のセットアップならtrue。</param>
+BattleSetupScene::BattleSetupScene(int initialWidth, int initialHeight, bool isBattle)
+	: flowController(session, initialWidth, initialHeight, isBattle)
 {
 }
 

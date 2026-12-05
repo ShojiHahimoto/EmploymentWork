@@ -128,8 +128,10 @@ BattleScene::BattleScene(int initialWidth, int initialHeight)
 /// <param name="initialWidth">初期ウィンドウ幅。</param>
 /// <param name="initialHeight">初期ウィンドウ高さ。</param>
 /// <param name="battleSetupData">1P/2Pの入力デバイスとキャラ選択情報。</param>
-BattleScene::BattleScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& battleSetupData)
+/// <param name="isBattle">通常対戦ならtrue。</param>
+BattleScene::BattleScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& battleSetupData, bool isBattle)
 	: setupData(battleSetupData)
+	, isBattle(isBattle)
 	, width(initialWidth)
 	, height(initialHeight)
 {
@@ -220,7 +222,7 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 void BattleScene::Enter()
 {
 	//キーコンを取得
-	Input::InputSystem::SetBindings(BattleSetup::BuildInputBindings(setupData));
+	Input::InputSystem::SetBindings(BattleSetup::BuildInputBindings(setupData, !isBattle));
 	//アクションマップをゲームプレイに変更
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::Gameplay);
 
@@ -228,6 +230,7 @@ void BattleScene::Enter()
 	round = {};
 	resultMenu = {};
 	visibleRoundPoints = {};
+	trainingResetPosition = TrainingResetPosition::Center;
 	//ラウンド中の演出の時間を取得
 	roundTiming = BattleResultSystem::LoadTiming();
 	//サウンド初期化
@@ -307,9 +310,13 @@ void BattleScene::BuildRoundWorld()
 	{
 		FadeManager::GetInstance().Start(1, 0, roundTiming.fadeInFrames);
 	}
-	BattleResultSystem::BeginRound(world, round,
-		roundTiming.roundIntroDelayFrames + roundTiming.roundDisplayFrames +
-		roundTiming.roundToFightFrames + roundTiming.fightDisplayFrames + roundTiming.fightToControlFrames);
+	if (isBattle)
+	{
+		// 通常対戦だけ開幕演出とタイマーを開始する。
+		BattleResultSystem::BeginRound(world, round,
+			roundTiming.roundIntroDelayFrames + roundTiming.roundDisplayFrames +
+			roundTiming.roundToFightFrames + roundTiming.fightDisplayFrames + roundTiming.fightToControlFrames);
+	}
 	RunInitialWorldSetup();
 }
 
@@ -331,6 +338,11 @@ void BattleScene::Update()
 #if defined(_DEBUG)
 	UpdateDebugSceneViewCamera();
 #endif
+
+	if (!isBattle && TryResetTraining())
+	{
+		return;
+	}
 
 	//決着がついた場合ラウンド終了演出を開始
 	if (resultMenu.choice == BattleResultChoice::Rematch)
@@ -355,6 +367,42 @@ void BattleScene::Update()
 	{
 		RunActiveRound();
 	}
+}
+
+/// <summary>操作側のリセット入力を受け、記憶した位置でトレーニングを初期化する。</summary>
+/// <returns>今フレームにリセットした場合はtrue。</returns>
+bool BattleScene::TryResetTraining()
+{
+	constexpr float directionThreshold = 0.5f;
+	// 1Pから調べ、同時入力でも最初の要求だけを使う。
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		if (setupData.players[side].cpuControlled ||
+			!Input::InputSystem::GetActionState(side, Input::InputActionId::TrainingReset).trigger)
+		{
+			continue;
+		}
+
+		// 左右を優先し、どの方向もなければ直前の位置を維持する。
+		const auto axis = Input::InputSystem::GetActionState(side, Input::InputActionId::Move).value.axis;
+		if (axis.x > directionThreshold)
+		{
+			trainingResetPosition = TrainingResetPosition::Right;
+		}
+		else if (axis.x < -directionThreshold)
+		{
+			trainingResetPosition = TrainingResetPosition::Left;
+		}
+		else if (axis.y < -directionThreshold)
+		{
+			trainingResetPosition = TrainingResetPosition::Center;
+		}
+
+		BuildRoundWorld();
+		return true;
+	}
+
+	return false;
 }
 
 /// <summary>ラウンド開始時の演出。開幕表示と待機モーションを進め、最後の待ち時間まで対戦操作を止める。</summary>
@@ -713,7 +761,15 @@ void BattleScene::RunActiveRound()
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 	}
 
-	BattleResultSystem::Update(world, round);
+	if (isBattle)
+	{
+		BattleResultSystem::Update(world, round);
+	}
+	else
+	{
+		// 黄色を保持しなくなった選手をHUD更新の前に回復する。
+		HitResolveSystem::RestoreTrainingHealth(world);
+	}
 	if (round.endReason != RoundEndReason::None && round.endReason != RoundEndReason::TimeOver)
 	{
 		world.ClearHitStop();
@@ -879,6 +935,10 @@ void BattleScene::InitializeBattleHUD()
 void BattleScene::RunInitialWorldSetup()
 {
 	SpawnDestroySystem::Update(world);
+	if (!isBattle && trainingResetPosition != TrainingResetPosition::Center)
+	{
+		EmbedResolveSystem::PlacePlayersAtWall(world, trainingResetPosition == TrainingResetPosition::Right);
+	}
 
 	MotionSystem::EvaluateBattleFloor(world, false);
 	for (int side = 0; side < World::BattlePlayerCount; ++side)
@@ -893,7 +953,7 @@ void BattleScene::RunInitialWorldSetup()
 	}
 
 	EmbedResolveSystem::ResolvePoseGround(world);
-	BattleCameraSystem::Update(world);
+	BattleCameraSystem::Update(world, !isBattle);
 	BattleHUDSystem::Update(world, width, height);
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 
@@ -919,7 +979,7 @@ void BattleScene::DrawBattleHUD(Renderer& renderer)
 		textures[index] = FindSceneTexture(BattleHUDSystem::TexturePaths[index]);
 	}
 
-	BattleHUDSystem::Draw(renderer, world, width, height, hudNumberTexture, textures, visibleRoundPoints);
+	BattleHUDSystem::Draw(renderer, world, width, height, hudNumberTexture, textures, visibleRoundPoints, isBattle, setupData);
 }
 
 /// <summary>

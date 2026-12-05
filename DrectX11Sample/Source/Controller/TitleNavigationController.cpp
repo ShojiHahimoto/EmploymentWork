@@ -34,15 +34,17 @@ void TitleNavigationController::Update(TitleMenuCommand menuCommand)
 		return;
 	}
 
+#if defined(_DEBUG)
 	if (WasBattleShortcutTriggered())
 	{
-		RequestBattleScene();
+		RequestTrainingScene();
 		return;
 	}
+#endif
 
-	if (menuCommand == TitleMenuCommand::StartBattleSetup)
+	if (menuCommand == TitleMenuCommand::StartTrainingSetup || menuCommand == TitleMenuCommand::StartBattleSetup)
 	{
-		RequestBattleSetupScene();
+		RequestBattleSetupScene(menuCommand == TitleMenuCommand::StartBattleSetup);
 	}
 }
 
@@ -71,14 +73,15 @@ bool TitleNavigationController::WasBattleShortcutTriggered()
 }
 
 /// <summary>
-/// 通常のバトル開始先である BattleSetupScene への切り替えを予約する。
+/// トレーニングと通常対戦で共有するセットアップへの切り替えを予約する。
 /// </summary>
-void TitleNavigationController::RequestBattleSetupScene()
+/// <param name="isBattle">通常対戦を選んだ場合はtrue。</param>
+void TitleNavigationController::RequestBattleSetupScene(bool isBattle)
 {
 	SceneManager::GetInstance().RequestChangeScene(
 		std::make_unique<BattleSetupScene>(
 			static_cast<int>(Application::GetWidth()),
-			static_cast<int>(Application::GetHeight())));
+			static_cast<int>(Application::GetHeight()), isBattle));
 }
 
 /// <summary>
@@ -93,12 +96,14 @@ void TitleNavigationController::RequestCustomizeScene()
 }
 
 /// <summary>
-/// B キー用に BattleSetupScene を経由しないバトル開始を予約する。
+/// デバッグ用にセットアップなしでトレーニングを開始する。
 /// </summary>
-void TitleNavigationController::RequestBattleScene()
+void TitleNavigationController::RequestTrainingScene()
 {
+	auto setup = BattleSetup::CreateDefaultBattleSetupData();
+	setup.players[1].cpuControlled = true;
 	SceneManager::GetInstance().RequestChangeScene(
 		std::make_unique<BattleScene>(
 			static_cast<int>(Application::GetWidth()),
-			static_cast<int>(Application::GetHeight())));
+			static_cast<int>(Application::GetHeight()), setup, false));
 }

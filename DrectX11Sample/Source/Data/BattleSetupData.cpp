@@ -205,8 +205,9 @@ namespace BattleSetup
 
 	/// <summary>BattleSetupData から Gameplay 用 Binding を構築し、既定 UI Binding と合わせて返す。</summary>
 	/// <param name="setupData">BattleScene に反映する入力設定。</param>
+	/// <param name="enableTrainingReset">トレーニング用のリセット入力を登録する場合はtrue。</param>
 	/// <returns>InputSystem に渡す Binding 配列。</returns>
-	std::vector<Input::InputBinding> BuildInputBindings(const BattleSetupData& setupData)
+	std::vector<Input::InputBinding> BuildInputBindings(const BattleSetupData& setupData, bool enableTrainingReset)
 	{
 		std::vector<Input::InputBinding> bindings = Input::CreateDefaultInputBindings();
 		RemoveGameplayBindings(bindings);
@@ -229,6 +230,10 @@ namespace BattleSetup
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::AttackY, config.attackY);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Throw, config.throwButton);
 				AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::Pause, Input::KeyboardKey::Escape);
+				if (enableTrainingReset)
+				{
+					AddKeyboardButtonBinding(bindings, playerIndex, Input::InputActionId::TrainingReset, Input::KeyboardKey::Backspace);
+				}
 				continue;
 			}
 
@@ -242,6 +247,10 @@ namespace BattleSetup
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::AttackY, config.attackY);
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::Throw, config.throwButton);
 			AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::Pause, Input::GamepadButton::Start);
+			if (enableTrainingReset)
+			{
+				AddGamepadButtonBinding(bindings, playerIndex, gamepadIndex, Input::InputActionId::TrainingReset, Input::GamepadButton::Back);
+			}
 		}
 
 		return bindings;

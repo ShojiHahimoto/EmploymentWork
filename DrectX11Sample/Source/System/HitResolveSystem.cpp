@@ -388,6 +388,49 @@ void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int da
 		health->maxHp);
 }
 
+/// <summary>黄色ゲージに直前のHPを残す状態か判定する。</summary>
+/// <param name="world">対戦中の選手と投げの状態。</param>
+/// <param name="playerId">対象の選手。</param>
+/// <returns>黄色を保持するならtrue。</returns>
+bool HitResolveSystem::ShouldHoldDamage(const World& world, GameObjectId playerId)
+{
+	const auto* state = world.GetComponent<StateComponent>(playerId);
+	if (!state)
+	{
+		return false;
+	}
+
+	const auto& pair = world.throwPair;
+	switch (state->currentActionState)
+	{
+	case PlayerActionState::ThrowLocked:
+		return pair.phase == ThrowPhase::Executing && pair.defenderId == playerId;
+	case PlayerActionState::Hitstun:
+	case PlayerActionState::StandGuardstun:
+	case PlayerActionState::CrouchGuardstun:
+	case PlayerActionState::AirHitstun:
+	case PlayerActionState::Down:
+		return true;
+	default:
+		return false;
+	}
+}
+
+/// <summary>黄色表示が終わった選手のHPを全回復する。</summary>
+/// <param name="world">トレーニング中の対戦World。</param>
+void HitResolveSystem::RestoreTrainingHealth(World& world)
+{
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		const auto id = world.GetBattlePlayerId(side);
+		auto* health = world.GetComponent<HealthComponent>(id);
+		if (health && !ShouldHoldDamage(world, id))
+		{
+			health->currentHp = health->maxHp;
+		}
+	}
+}
+
 /// <summary>
 /// 防御側を被弾状態へ遷移させ、実行中の攻撃情報を消す。
 /// </summary>

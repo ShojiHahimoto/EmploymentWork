@@ -35,6 +35,8 @@ namespace Input
 		Submit,
 		Cancel,
 		Throw,
+		/// <summary>トレーニング中の選手と位置をリセットする。</summary>
+		TrainingReset,
 		Count
 	};
 

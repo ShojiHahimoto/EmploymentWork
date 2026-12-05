@@ -8,7 +8,7 @@ class World;
 class BattleCameraSystem
 {
 public:
-	static void Update(World& world);
+	static void Update(World& world, bool snap = false);
 
 	static bool CalculateVisibleXRange(
 		const CameraComponent& camera,
@@ -20,7 +20,7 @@ public:
 private:
 	static float CalculateVisibleHalfWidth(
 		const CameraComponent& camera,
-		const TransformComponent& cameraTransform,
+		float cameraZ,
 		float targetPlaneZ);
 	static float ClampCameraXToStage(float targetCameraX, float visibleHalfWidth);
 };

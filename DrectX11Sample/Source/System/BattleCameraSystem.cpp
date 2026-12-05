@@ -142,7 +142,8 @@ namespace
 
 /// <summary>2 Player の位置から、バトル用メインカメラの Transform を更新する。</summary>
 /// <param name="world">ActiveCamera と BattlePlayerId を保持する World。</param>
-void BattleCameraSystem::Update(World& world)
+/// <param name="snap">補間せず追従先へ移す場合はtrue。</param>
+void BattleCameraSystem::Update(World& world, bool snap)
 {
 	if (!world.HasActiveCamera())
 	{
@@ -168,12 +169,14 @@ void BattleCameraSystem::Update(World& world)
 
 	Vector3 cameraPosition = TransformSystem::GetLocalPosition(*cameraTransform);
 	const float targetPlaneZ = (player1.position.z + player2.position.z) * 0.5f;
-	const float visibleHalfWidth = CalculateVisibleHalfWidth(camera, *cameraTransform, targetPlaneZ);
+	// 即時配置では、このフレームの描画に使う奥行きで横幅を求める。
+	const float projectionZ = snap ? BaseCameraZ : cameraPosition.z;
+	const float visibleHalfWidth = CalculateVisibleHalfWidth(camera, projectionZ, targetPlaneZ);
 	const float playerCenterX = (player1.position.x + player2.position.x) * 0.5f;
 	const float targetCameraX = ClampCameraXToStage(playerCenterX, visibleHalfWidth);
-	const float smoothCameraX = CalculateSmoothCameraX(cameraPosition.x, targetCameraX, *follow);
+	const float smoothCameraX = snap ? targetCameraX : CalculateSmoothCameraX(cameraPosition.x, targetCameraX, *follow);
 	const float clampedCameraX = ClampCameraXToStage(smoothCameraX, visibleHalfWidth);
-	if (clampedCameraX != smoothCameraX)
+	if (snap || clampedCameraX != smoothCameraX)
 	{
 		follow->velocityX = 0.0f;
 	}
@@ -182,7 +185,7 @@ void BattleCameraSystem::Update(World& world)
 	const float targetCameraY = BaseCameraY + std::clamp(highestPlayerY * JumpLiftRate, 0.0f, MaxJumpLift);
 
 	cameraPosition.x = clampedCameraX;
-	cameraPosition.y += (targetCameraY - cameraPosition.y) * VerticalFollowRate;
+	cameraPosition.y += (targetCameraY - cameraPosition.y) * (snap ? 1.0f : VerticalFollowRate);
 	cameraPosition.z = BaseCameraZ;
 	TransformSystem::SetLocalPosition(*cameraTransform, cameraPosition);
 }
@@ -201,13 +204,13 @@ bool BattleCameraSystem::CalculateVisibleXRange(
 	float& outMinX,
 	float& outMaxX)
 {
-	const float visibleHalfWidth = CalculateVisibleHalfWidth(camera, cameraTransform, targetPlaneZ);
+	const Vector3 cameraPosition = TransformSystem::GetLocalPosition(cameraTransform);
+	const float visibleHalfWidth = CalculateVisibleHalfWidth(camera, cameraPosition.z, targetPlaneZ);
 	if (visibleHalfWidth <= 0.0f)
 	{
 		return false;
 	}
 
-	const Vector3 cameraPosition = TransformSystem::GetLocalPosition(cameraTransform);
 	outMinX = cameraPosition.x - visibleHalfWidth;
 	outMaxX = cameraPosition.x + visibleHalfWidth;
 	return true;
@@ -217,16 +220,15 @@ bool BattleCameraSystem::CalculateVisibleXRange(
 /// カメラの FOV、アスペクト比、対象 Z 平面までの距離から、画面半分の横幅を計算する。
 /// </summary>
 /// <param name="camera">FOV とアスペクト比を持つ CameraComponent。</param>
-/// <param name="cameraTransform">カメラ位置を持つ TransformComponent。</param>
+/// <param name="cameraZ">画角計算に使うカメラのZ座標。</param>
 /// <param name="targetPlaneZ">表示範囲を求めたい対象平面の Z 座標。</param>
 /// <returns>対象平面上で画面半分に相当する X 幅。</returns>
 float BattleCameraSystem::CalculateVisibleHalfWidth(
 	const CameraComponent& camera,
-	const TransformComponent& cameraTransform,
+	float cameraZ,
 	float targetPlaneZ)
 {
-	const Vector3 cameraPosition = TransformSystem::GetLocalPosition(cameraTransform);
-	const float distanceToPlane = std::max(MinProjectionDistance, targetPlaneZ - cameraPosition.z);
+	const float distanceToPlane = std::max(MinProjectionDistance, targetPlaneZ - cameraZ);
 	const float fovRadians = XMConvertToRadians(camera.fovYDegrees);
 	const float visibleHalfHeight = std::tan(fovRadians * 0.5f) * distanceToPlane;
 	return visibleHalfHeight * camera.aspectRatio;

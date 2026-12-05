@@ -14,6 +14,7 @@
 #include "UI/UIRenderer.h"
 #include "Data/BattleSetupData.h"
 #include "System/BattleResultSystem.h"
+#include "System/HitResolveSystem.h"
 
 #include <SimpleMath.h>
 
@@ -27,6 +28,7 @@ using namespace DirectX::SimpleMath;
 namespace
 {
 	const Color InputHistoryBackColor(0.02f, 0.02f, 0.025f, 0.58f);
+	constexpr float InputHistoryWidth = 168.0f;
 	const Color InputHistoryFrameColor(0.95f, 0.95f, 0.95f, 0.88f);
 	const Color InputHistoryDirectionColor(1.0f, 0.92f, 0.28f, 1.0f);
 
@@ -66,22 +68,6 @@ namespace
 			1.0f);
 	}
 
-	/// <summary>
-	/// 指定 Player が、HPバーのダメージ蓄積表示を止める硬直中か確認する。
-	/// </summary>
-	/// <param name="world">StateComponent を取得する World。</param>
-	/// <param name="playerId">確認する Player GameObject ID。</param>
-	/// <returns>被弾・ガード・ダウン系の硬直中ならtrue。</returns>
-	bool IsPlayerInDamageHoldState(const World& world, GameObjectId playerId)
-	{
-		const StateComponent* state = world.GetComponent<StateComponent>(playerId);
-		return state
-			&& (state->currentActionState == PlayerActionState::Hitstun
-				|| state->currentActionState == PlayerActionState::StandGuardstun
-				|| state->currentActionState == PlayerActionState::CrouchGuardstun
-				|| state->currentActionState == PlayerActionState::AirHitstun
-				|| state->currentActionState == PlayerActionState::Down);
-	}
 
 	/// <summary>
 	/// タイマー残りフレームから表示用の秒数を作る。
@@ -403,13 +389,12 @@ namespace
 		float x,
 		float y)
 	{
-		constexpr float rowWidth = 168.0f;
 		constexpr float rowHeight = 24.0f;
 		constexpr float digitWidth = 12.0f;
 		constexpr float digitHeight = 17.0f;
 		constexpr float digitGap = 1.0f;
 
-		Renderer::DrawScreenRect(MakeRect(x, y, rowWidth, rowHeight), InputHistoryBackColor);
+		Renderer::DrawScreenRect(MakeRect(x, y, InputHistoryWidth, rowHeight), InputHistoryBackColor);
 
 		float currentX = x + 6.0f;
 		const float contentY = y + 3.0f;
@@ -454,6 +439,7 @@ namespace
 	void DrawInputHistoryForPlayer(
 		const World& world,
 		int playerIndex,
+		float startX,
 		float startY,
 		const BattleHUDSystem::Textures& textures,
 		ID3D11ShaderResourceView* numberTexture,
@@ -467,7 +453,6 @@ namespace
 			return;
 		}
 
-		constexpr float startX = 24.0f;
 		constexpr float rowGap = 4.0f;
 		constexpr float rowHeight = 24.0f;
 		const int entryCount = std::min(
@@ -489,12 +474,12 @@ namespace
 	}
 
 	/// <summary>
-	/// 入力履歴表示を描画する。現段階では 1P のみ左側に表示する。
+	/// 操作する選手の入力履歴を画面の両端に描画する。
 	/// </summary>
 	/// <param name="world">Player と InputHistoryComponent を保持する World。</param>
 	/// <param name="numberTexture">数字スプライトシートの ShaderResourceView。</param>
 	void DrawInputHistories(const World& world, ID3D11ShaderResourceView* numberTexture,
-		const BattleHUDSystem::Textures& textures, float startY)
+		const BattleHUDSystem::Textures& textures, float width, float startY, const BattleSetup::BattleSetupData& setup)
 	{
 		int sourceDigitWidth = 0;
 		int sourceDigitHeight = 0;
@@ -503,14 +488,17 @@ namespace
 			return;
 		}
 
-		DrawInputHistoryForPlayer(
-			world,
-			0,
-			startY,
-			textures,
-			numberTexture,
-			sourceDigitWidth,
-			sourceDigitHeight);
+		constexpr float margin = 24.0f;
+		for (int side = 0; side < World::BattlePlayerCount; ++side)
+		{
+			if (setup.players[side].cpuControlled)
+			{
+				continue;
+			}
+
+			const float x = side == 0 ? margin : width - margin - InputHistoryWidth;
+			DrawInputHistoryForPlayer(world, side, x, startY, textures, numberTexture, sourceDigitWidth, sourceDigitHeight);
+		}
 	}
 }
 
@@ -536,7 +524,8 @@ void BattleHUDSystem::Update(World& world, int screenWidth, int screenHeight, bo
 
 /// <summary>対戦HUDと入力履歴を描画する。</summary>
 void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWidth, int screenHeight,
-	ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints)
+	ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints,
+	bool isBattle, const BattleSetup::BattleSetupData& setup)
 {
 	const float width = static_cast<float>(screenWidth);
 	const float scale = std::min(width / 1600.0f, screenHeight / 900.0f);
@@ -573,7 +562,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 			label.horizontalAlignment = GameUI::TextHorizontalAlignment::Center;
 			labels.push_back(label);
 
-			for (int mark = 0; mark < 2; ++mark)
+			for (int mark = 0; isBattle && mark < 2; ++mark)
 			{
 				const float inset = (25.0f + mark * 34.0f) * scale;
 				const float x = right ? center + timerHalf + inset : center - timerHalf - inset - 30.0f * scale;
@@ -582,7 +571,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 			}
 		}
 
-		if (const auto* timer = world.GetComponent<BattleTimerComponent>(object.id))
+		if (const auto* timer = world.GetComponent<BattleTimerComponent>(object.id); isBattle && timer)
 		{
 			const int seconds = CalculateDisplaySeconds(*timer);
 			const std::string digits = seconds < 10 ? "0" + std::to_string(seconds) : std::to_string(seconds);
@@ -597,7 +586,11 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 		}
 	}
 
-	DrawInputHistories(world, numberTexture, textures, std::max(92.0f, 116.0f * scale));
+	// トレーニングだけ、画面左右の操作側に履歴を出す。
+	if (!isBattle)
+	{
+		DrawInputHistories(world, numberTexture, textures, width, screenHeight * 0.27f, setup);
+	}
 	GameUI::UIRenderer::Draw(renderer, labels);
 }
 
@@ -704,10 +697,6 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 	}
 
 	const float currentRatio = CalculateHealthRatio(*health);
-	const auto* state = world.GetComponent<StateComponent>(targetPlayerId);
-	const auto& throwPair = world.throwPair;
-	const bool holdThrow = holdDamage && state && state->currentActionState == PlayerActionState::ThrowLocked
-		&& throwPair.phase == ThrowPhase::Executing && throwPair.defenderId == targetPlayerId;
 	if (!gauge.initialized)
 	{
 		gauge.healthRatio = currentRatio;
@@ -718,7 +707,7 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 	{
 		gauge.healthRatio = currentRatio;
 		// 投げの拘束から空中被弾やダウンへ移っても黄色を保持する。
-		if (holdDamage && (holdThrow || IsPlayerInDamageHoldState(world, targetPlayerId)))
+		if (holdDamage && HitResolveSystem::ShouldHoldDamage(world, targetPlayerId))
 		{
 			// 保持中は黄色ゲージに減る前の長さを残す。
 			gauge.damageRatio = std::max(gauge.damageRatio, gauge.healthRatio);

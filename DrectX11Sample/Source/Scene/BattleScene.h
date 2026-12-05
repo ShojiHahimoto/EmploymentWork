@@ -13,7 +13,7 @@ class BattleScene : public Scene
 {
 public:
 	BattleScene(int initialWidth, int initialHeight);
-	BattleScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& battleSetupData);
+	BattleScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& battleSetupData, bool isBattle = true);
 	~BattleScene() override = default;
 
 	void Enter() override;
@@ -27,6 +27,14 @@ public:
 	const World& GetWorld() const override;
 
 private:
+	/// <summary>トレーニングのリセット位置。</summary>
+	enum class TrainingResetPosition
+	{
+		Center,
+		Left,
+		Right
+	};
+
 	World world;
 	BattleRoundState round;
 	BattleResultMenu resultMenu;
@@ -46,6 +54,10 @@ private:
 	bool victoryMotionStarted = false;
 	const char* roundBanner = nullptr;
 	BattleSetup::BattleSetupData setupData;
+	/// <summary>通常対戦ならtrue、トレーニングならfalse。</summary>
+	bool isBattle = true;
+	/// <summary>直前に指定したリセット位置。方向入力がなければこの位置を使う。</summary>
+	TrainingResetPosition trainingResetPosition = TrainingResetPosition::Center;
 	int width;
 	int height;
 	ID3D11ShaderResourceView* hudNumberTexture = nullptr;
@@ -53,6 +65,7 @@ private:
 	void InitializeBattleHUD();
 	void RunInitialWorldSetup();
 	void BuildRoundWorld();
+	bool TryResetTraining();
 	void RunActiveRound();
 	void RunRoundIntro();
 	void RunRoundEnding();

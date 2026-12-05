@@ -81,5 +81,5 @@ namespace BattleSetup
 
 	bool AreDevicesUnique(const BattleSetupData& setupData);
 
-	std::vector<Input::InputBinding> BuildInputBindings(const BattleSetupData& setupData);
+	std::vector<Input::InputBinding> BuildInputBindings(const BattleSetupData& setupData, bool enableTrainingReset);
 }

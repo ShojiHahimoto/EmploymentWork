@@ -39,7 +39,8 @@ public:
 	};
 	using Textures = std::array<ID3D11ShaderResourceView*, TexturePaths.size()>;
 	static void Draw(Renderer& renderer, const World& world, int screenWidth, int screenHeight,
-		ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints);
+		ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints,
+		bool isBattle, const BattleSetup::BattleSetupData& setup);
 	static void DrawResultMenu(Renderer& renderer, int width, int height,
 		const BattleSetup::BattleSetupData& setup, const BattleResultMenu& menu);
 

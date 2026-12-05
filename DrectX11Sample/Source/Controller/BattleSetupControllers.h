@@ -166,7 +166,7 @@ private:
 class BattleSetupFlowController : protected BattleSetupControllerContext
 {
 public:
-	BattleSetupFlowController(BattleSetupSession& session, int initialWidth, int initialHeight);
+	BattleSetupFlowController(BattleSetupSession& session, int initialWidth, int initialHeight, bool isBattle);
 
 	void Enter(SaveWorker *writer, bool resumeCharacterSelection);
 	void Exit();
@@ -187,6 +187,8 @@ private:
 	std::vector<BattleSetupControls> previousControls;
 	std::array<bool, Input::MaxPlayers> readyFocused{};
 	bool selectingCharacters = false;
+	/// <summary>セットアップ完了後に通常対戦へ入るならtrue。</summary>
+	bool isBattle;
 
 	void BuildUI(GameUI::InputFrame frame);
 	void UpdateSetupUI();
