@@ -33,6 +33,8 @@ class TitlePresentationController
 	static constexpr float CameraHeightAboveTarget = 7.0f;
 	static constexpr float TargetHeight = 5.0f;
 	float angle = 0.0f;
+	/// <summary>待機の先頭姿勢を床面に合わせる描画用のY補正。</summary>
+	float neutralFloorY = 0.0f;
 	int waitFrames = 120;
 	int elapsedWaitFrames = 0;
 	int attackFramesRemaining = 0;

@@ -88,6 +88,28 @@ void TitlePresentationController::Enter(World &world, const PreparedTitlePresent
 	StartMotion(world, "Common/Idle");
 	MotionSystem::Update(world, false);
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
+
+	// 待機の先頭姿勢から、演出中に共通で使う床基準を求める。
+	neutralFloorY = 0.0f;
+	for (const auto& object : world.GetGameObjects())
+	{
+		const auto* pose = world.GetComponent<SkeletonPoseComponent>(object.id);
+		const auto* component = world.GetComponent<ModelComponent>(object.id);
+		const auto* transform = world.GetTransform(object.id);
+		const auto* player = world.GetComponent<MotionPlayerComponent>(object.id);
+		if (!pose || !pose->initialized || !component || !transform || !player)
+		{
+			continue;
+		}
+
+		if (const auto* model = ModelResourceManager::GetModel(component->resourceKey))
+		{
+			const Matrix modelWorld = TransformSystem::GetWorldMatrix(*transform)
+				* Matrix::CreateTranslation(player->visualRootOffset);
+			neutralFloorY = -model->GetLowestPointY(modelWorld, &pose->skinningMatrices);
+			break;
+		}
+	}
 }
 
 /// <summary>指定モーションを0Fから開始する。保存されたループ設定を使用する。</summary>
@@ -177,7 +199,7 @@ void TitlePresentationController::Update(World &world)
 /// <param name="renderer">描画先。</param>
 /// <param name="width">画面幅。</param>
 /// <param name="height">画面高さ。</param>
-/// <remarks>中央固定の本体行列に、汎用モーションの見た目オフセットだけを加えて描く。</remarks>
+/// <remarks>見た目オフセットと床補正を描画行列にだけ加え、モデルと影で共有する。</remarks>
 void TitlePresentationController::Draw(World &world, Renderer &renderer, int width, int height) const
 {
 
@@ -215,7 +237,15 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 				modelWorld *= Matrix::CreateTranslation(player->visualRootOffset);
 			}
 
-			casters.push_back({model, modelWorld, pose && pose->initialized ? &pose->skinningMatrices : nullptr});
+			// 基準の高さを適用し、今の姿勢が床に埋まる分だけ持ち上げる。
+			const auto* skinning = pose && pose->initialized ? &pose->skinningMatrices : nullptr;
+			if (player && skinning)
+			{
+				modelWorld._42 += neutralFloorY;
+				modelWorld._42 -= std::min(0.0f, model->GetLowestPointY(modelWorld, skinning));
+			}
+
+			casters.push_back({model, modelWorld, skinning});
 		}
 	}
 

@@ -163,16 +163,31 @@ namespace
 			TransformSystem::SetLocalEulerRotationDegrees(*transform, Vector3(0.0f, left ? 90.0f : -90.0f, 0.0f));
 		}
 
-		// 床基準以下まで下げた被投げ側は、接地済みとして原点Yを戻す。
-		if (defender && TransformSystem::GetLocalPosition(*transform).y <= 0.0f)
+		// 投げ側は成立モーションの縦移動を終え、開始時の地上基準へ戻る。
+		if (!defender)
+		{
+			auto position = TransformSystem::GetLocalPosition(*transform);
+			position.y = world.throwPair.attackerStart.y;
+			TransformSystem::SetLocalPosition(*transform, position);
+			state->isGrounded = true;
+			if (auto* velocity = world.GetComponent<VelocityComponent>(id))
+			{
+				velocity->velocity.y = 0.0f;
+			}
+
+			SetAction(world, id, PlayerActionState::Idle);
+			return;
+		}
+
+		// 被投げ側は終了位置の接地に応じてダウンか空中のけぞりへ進む。
+		if (TransformSystem::GetLocalPosition(*transform).y <= 0.0f)
 		{
 			state->isGrounded = true;
 		}
 
 		const bool grounded = state->isGrounded;
-		SetAction(world, id, defender ? (grounded ? PlayerActionState::Down : PlayerActionState::AirHitstun)
-			: (grounded ? PlayerActionState::Idle : PlayerActionState::Fall));
-		if (defender && grounded)
+		SetAction(world, id, grounded ? PlayerActionState::Down : PlayerActionState::AirHitstun);
+		if (grounded)
 		{
 			state->downMotionType = DownMotionType::ThrowLanding;
 			state->actionDurationFrames = StateUpdateSystem::GetDownFrames(DownMotionType::ThrowLanding);
