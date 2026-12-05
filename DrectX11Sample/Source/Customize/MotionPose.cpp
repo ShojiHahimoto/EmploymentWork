@@ -142,7 +142,7 @@ bool MotionPose::SetBoneLocalEulerRotationDegrees(
 /// <param name="pose">計算結果を書き込む姿勢 Component。</param>
 /// <param name="model">親子階層と offsetMatrix を持つ ModelResource。
 /// ボーン階層と offsetMatrix を持つ ModelResource。</param>
-/// <remarks>現在のローカルボーン姿勢から、親子階層反映済みのスキニング行列を更新する。</remarks>
+/// <remarks>首への回転分配は行列にだけ反映し、編集・保存用のローカル姿勢は変更しない。</remarks>
 void MotionPose::UpdateSkinningMatrices(SkeletonPose& pose, const ModelResource& model)
 {
 	const std::vector<ModelBone>& bones = model.GetBones();
@@ -154,12 +154,48 @@ void MotionPose::UpdateSkinningMatrices(SkeletonPose& pose, const ModelResource&
 	pose.boneModelMatrices.assign(bones.size(), Matrix::Identity);
 	pose.skinningMatrices.assign(bones.size(), Matrix::Identity);
 
+	// 実ボーンの親子関係を確認し、頭の基準姿勢からの回転を首の座標系で取り出す。
+	const int headIndex = model.FindBoneIndex("mixamorig:Head");
+	const int neckIndex = model.FindBoneIndex("mixamorig:Neck");
+	Matrix neckShare = Matrix::Identity;
+	Matrix headCompensation = Matrix::Identity;
+	const bool splitHeadRotation = headIndex >= 0 && neckIndex >= 0
+		&& bones[headIndex].parentIndex == neckIndex;
+	if (splitHeadRotation)
+	{
+		constexpr float NeckRotationShare = 20.0f / 55.0f;
+		const Matrix bindHead = Matrix::CreateFromQuaternion(bones[headIndex].bindLocalRotation);
+		const Matrix posedHead = Matrix::CreateFromQuaternion(pose.bonePoses[headIndex].localRotation);
+		const Quaternion headDelta = Quaternion::CreateFromRotationMatrix(bindHead.Transpose() * posedHead);
+
+		// 首には差分の一部を加え、頭にはその逆を加えて最終的な向きを保つ。
+		neckShare = Matrix::CreateFromQuaternion(Quaternion::Slerp(Quaternion::Identity, headDelta, NeckRotationShare));
+		headCompensation = neckShare.Transpose();
+	}
+
 	// ModelResource は親を先に登録する。15部位の編集用階層ではなく、全ボーンを含む実階層で FK を行う。
 	// 計算結果はローカル空間。本体 Transform を含む実ワールド変換は GetBoneWorldMatrix で行う。
 	for (size_t boneIndex = 0; boneIndex < bones.size(); ++boneIndex)
 	{
-		const Matrix localMatrix = CreateLocalMatrix(pose.bonePoses[boneIndex]);
+		Matrix localMatrix = CreateLocalMatrix(pose.bonePoses[boneIndex]);
 		const int parentIndex = bones[boneIndex].parentIndex;
+
+		// 回転だけを差し替える。首と頭のローカル位置は元のまま親の回転に追従させる。
+		if (splitHeadRotation && (static_cast<int>(boneIndex) == neckIndex || static_cast<int>(boneIndex) == headIndex))
+		{
+			const Vector3 translation = localMatrix.Translation();
+			if (static_cast<int>(boneIndex) == neckIndex)
+			{
+				const auto& neck = pose.bonePoses[boneIndex];
+				localMatrix = Matrix::CreateScale(neck.localScale) * neckShare
+					* Matrix::CreateFromQuaternion(neck.localRotation);
+			}
+			else
+			{
+				localMatrix *= headCompensation;
+			}
+			localMatrix.Translation(translation);
+		}
 
 		//親がいる場合親の行列をかける。親から登録しているため、親の行列にはすでにさらに上の親からの変換結果が適応されている
 		if (parentIndex >= 0 && static_cast<size_t>(parentIndex) < pose.boneModelMatrices.size())
