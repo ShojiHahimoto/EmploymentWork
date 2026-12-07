@@ -504,7 +504,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 		|| (throwSlot && editingMotionDataId.ends_with("/Attacker"));
 	const Vector3 editOrigin = GetPreviewPlayerBasePosition()
 		+ Vector3(editingThrowDefender ? ThrowData::GrabGap : 0.0f, neutralFloorY, 0.0f);
-	const float editFacing = editingThrowDefender ? -1.0f : 1.0f;
+	const bool editingCaughtWait = editingMotionDataId == "Common/ThrownWait";
+	const float editFacing = editingThrowDefender || editingCaughtWait ? -1.0f : 1.0f;
 	TransformSystem::SetLocalEulerRotationDegrees(playerTransform, Vector3(0, -90.0f * editFacing, 0));
 
 	const Vector2 movementOffset = !editingCommonMotion && actionFrame >= 0
@@ -556,9 +557,25 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 		const auto *idleMotion = MotionDataManager::GetMotionData(baseMotionId);
 
+		// 掴まれ待機は、待機1F目を鏡映した左向きの姿勢から編集する。
+		if (editingCaughtWait && idleMotion)
+		{
+			SkeletonPose rightIdlePose;
+			MotionPose::ApplyMotionData(rightIdlePose, *idleMotion, 0, *previewModel);
+			MotionPose::MirrorPose(rightIdlePose, idleBasePose, *previewModel);
+			basePose = &idleBasePose;
+		}
+
 		if (showGhost && idleMotion)
 		{
-			MotionPose::ApplyMotionData(ghostSkeletonPose, *idleMotion, 0, *previewModel);
+			if (editingCaughtWait && basePose)
+			{
+				ghostSkeletonPose = idleBasePose;
+			}
+			else
+			{
+				MotionPose::ApplyMotionData(ghostSkeletonPose, *idleMotion, 0, *previewModel);
+			}
 			MotionPose::UpdateSkinningMatrices(ghostSkeletonPose, *previewModel);
 			ghostSkinningMatrices = &ghostSkeletonPose.skinningMatrices;
 		}
@@ -567,7 +584,14 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 		{
 			if (idleMotion)
 			{
-				MotionPose::ApplyMotionData(skeletonPose, *idleMotion, 0, *previewModel);
+				if (editingCaughtWait && basePose)
+				{
+					skeletonPose.bonePoses = idleBasePose.bonePoses;
+				}
+				else
+				{
+					MotionPose::ApplyMotionData(skeletonPose, *idleMotion, 0, *previewModel);
+				}
 				MotionPose::UpdateSkinningMatrices(skeletonPose, *previewModel);
 				previewSkinningMatrices = &skeletonPose.skinningMatrices;
 			}
@@ -587,7 +611,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 
 			if (motion)
 			{
-				if (idleMotion && !editingCommonMotion)
+				// 空の下書きは初回キーと同じ待機姿勢で表示する。
+				if (idleMotion && !basePose && (!editingCommonMotion || motion->boneTracks.empty()))
 				{
 					MotionPose::ApplyMotionData(idleBasePose, *idleMotion, 0, *previewModel);
 					basePose = &idleBasePose;

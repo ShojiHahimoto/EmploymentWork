@@ -2,6 +2,7 @@
 
 #include "Component/CharacterAttackDataComponent.h"
 #include "Data/KeyframeSearch.h"
+#include "Data/MotionSkeletonDefinition.h"
 #include "Component/HitBoxComponent.h"
 #include "Component/ModelComponent.h"
 #include "Component/MotionPlayerComponent.h"
@@ -249,7 +250,10 @@ void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* pr
 		}
 
 		// 再生中のモーションを姿勢に反映する。
-		const bool applied = motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase);
+		const bool swapThrowExit = syncState && throwing && world.throwPair.attackerId == object.id
+			&& ThrowSystem::PredictAttackerExitSwap(world);
+		const bool applied = motionPlayer && ApplyMotionPlayer(*pose, *motionPlayer, *model, actionBase,
+			swapThrowExit, mirror);
 		if (applied && syncState && state && state->currentActionState == PlayerActionState::ThrowLocked
 			&& world.throwPair.phase == ThrowPhase::Executing)
 		{
@@ -628,10 +632,13 @@ bool MotionSystem::IsAttackActionState(PlayerActionState actionState)
 /// <returns>MotionData を姿勢へ反映できた場合は true。
 /// モーションを取得して姿勢へ反映できた場合true。</returns>
 /// <remarks>現在フレームの姿勢を反映し、攻撃では地上・空中別の基準姿勢へ前後を補間する。</remarks>
+/// <param name="swapThrowExit">投げ側の解除時に向きが反転する場合はtrue。</param>
+/// <param name="throwMirrored">成立中の投げ姿勢を鏡映する場合はtrue。</param>
 bool MotionSystem::ApplyMotionPlayer(
 	SkeletonPoseComponent& pose,
 	MotionPlayerComponent& player,
-	const ModelResource& model, std::optional<AttackUsableState> actionBase)
+	const ModelResource& model, std::optional<AttackUsableState> actionBase,
+	bool swapThrowExit, bool throwMirrored)
 {
 	if (player.motionDataId.empty())
 	{
@@ -663,7 +670,46 @@ bool MotionSystem::ApplyMotionPlayer(
 		basePose = &transitionBasePose;
 	}
 
-	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, actionBase.has_value());
+	// 解除後の表示姿勢を、投げ中の本体回転と鏡映の下で同じ向きに見える姿勢へ戻す。
+	SkeletonPose throwEndPose;
+	const bool hasFinalKey = swapThrowExit && std::any_of(motion->boneTracks.begin(), motion->boneTracks.end(),
+		[motion](const MotionBoneTrackData& track)
+		{
+			return !track.keyframes.empty() && track.keyframes.back().frame == motion->totalFrames - 1;
+		});
+	if (swapThrowExit && !hasFinalKey && basePose && actionBase)
+	{
+		SkeletonPose exitPose = idleBasePose;
+		if (!throwMirrored)
+		{
+			MotionPose::MirrorPose(idleBasePose, exitPose, model);
+		}
+
+		// 入れ替え後の腰を、投げ中の本体に対する親ローカル姿勢へ変換する。
+		const int waist = MotionSkeleton::FindModelBoneIndex(model, "Waist");
+		MotionPose::UpdateSkinningMatrices(exitPose, model);
+		BonePose localWaist;
+		Matrix targetWaist;
+		const Matrix turn = Matrix::CreateRotationY(XM_PI);
+		if (MotionPose::GetBoneWorldMatrix(exitPose, waist, turn, targetWaist)
+			&& MotionPose::WorldToLocalPose(exitPose, model, waist, Matrix::Identity, targetWaist, localWaist))
+		{
+			exitPose.bonePoses[waist] = localWaist;
+
+			// 投げ中の描画で鏡映される場合は、補間先を保存キーと同じ側に戻す。
+			if (throwMirrored)
+			{
+				MotionPose::MirrorPose(exitPose, throwEndPose, model);
+			}
+			else
+			{
+				throwEndPose = std::move(exitPose);
+			}
+		}
+	}
+
+	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, actionBase.has_value(),
+		throwEndPose.bonePoses.empty() ? nullptr : &throwEndPose);
 	// 汎用モーションの描画用オフセットを読み取る。
 	const Vector3 targetRootOffset = actionBase || IsAttackMotionDataId(player.motionDataId)
 		? Vector3::Zero

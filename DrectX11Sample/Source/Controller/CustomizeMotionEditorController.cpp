@@ -10,6 +10,7 @@
 #include "Data/PosePreset.h"
 #include "Data/ThrowData.h"
 #include "System/MotionSystem.h"
+#include "Resource/ModelResource.h"
 #include "Customize/MotionRotationLimits.h"
 
 #include <DirectXMath.h>
@@ -929,7 +930,7 @@ Vector2 CustomizeMotionEditorController::GetAttackMovementOffsetAtFrame(const At
 	return ::GetAttackMovementOffsetAtFrame(attackData, frame);
 }
 
-/// <summary>モデルのbind回転と技の基準姿勢を、編集時の共通サンプリングに設定する。</summary>
+/// <summary>キー追加や数値編集で使う基準姿勢と、技の末尾復帰を設定する。</summary>
 /// <param name="preview">部位ごとのモデルbind回転を提供するプレビュー。
 /// モデルの各部位のbind回転を取得するプレビュー。</param>
 /// <param name="attack">技編集ならtrue。汎用モーションではfalseで末尾復帰を無効にする。</param>
@@ -942,6 +943,27 @@ void CustomizeMotionEditorController::ConfigurePoseSampling(const CustomizePrevi
 	const char* baseId = MotionPose::GetAttackBaseMotionId(usableState);
 	const auto *baseMotion = attack ? MotionDataManager::GetMotionData(baseId) : nullptr;
 
+	// 空の汎用モーションでは、プレビューと同じ待機姿勢を初回キーに使う。
+	const bool caughtWait = !attack && draft.motionDataId == "Common/ThrownWait";
+	const auto* model = ModelResourceManager::GetModel(PlayerModelKey);
+	SkeletonPose commonBase;
+	if (!attack && (draft.boneTracks.empty() || caughtWait) && model)
+	{
+		if (const auto* idle = MotionDataManager::GetMotionData("Common/Idle"))
+		{
+			SkeletonPose idlePose;
+			MotionPose::ApplyMotionData(idlePose, *idle, 0, *model);
+			if (caughtWait)
+			{
+				MotionPose::MirrorPose(idlePose, commonBase, *model);
+			}
+			else
+			{
+				commonBase = std::move(idlePose);
+			}
+		}
+	}
+
 	for (int index = 0; index < MotionEditorBoneCount; ++index)
 	{
 		Quaternion rotation = Quaternion::Identity;
@@ -949,7 +971,16 @@ void CustomizeMotionEditorController::ConfigurePoseSampling(const CustomizePrevi
 		BonePose base;
 		base.localRotation = rotation;
 
-		if (baseMotion)
+		// キーがない部位の初期値を、現在の編集対象の基準姿勢から取得する。
+		if (model && !commonBase.bonePoses.empty())
+		{
+			const int bone = MotionSkeleton::FindModelBoneIndex(*model, MotionSkeleton::GetBodyPartName(index));
+			if (bone >= 0)
+			{
+				base.localRotation = commonBase.bonePoses[bone].localRotation;
+			}
+		}
+		else if (baseMotion)
 		{
 			const auto* track = FindMotionTrack(*baseMotion, MotionSkeleton::GetBodyPartName(index));
 			if (track)

@@ -9,6 +9,7 @@ public:
 	static void Update(World& world);
 	static void UpdateAfterRoundEnd(World& world);
 	static const char* GetMotionId(const World& world, GameObjectId playerId);
+	static bool PredictAttackerExitSwap(const World& world);
 
 	static constexpr char WaitMotion[] = "Common/ThrowWait";
 	static constexpr char CaughtMotion[] = "Common/ThrownWait";

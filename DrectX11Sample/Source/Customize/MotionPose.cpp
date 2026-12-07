@@ -336,12 +336,42 @@ void MotionPose::ApplyMotionData(
 	const MotionData& motion,
 	int frame,
 	const ModelResource& model,
-	const SkeletonPose* basePose, bool returnToBase)
+	const SkeletonPose* basePose, bool returnToBase, const SkeletonPose* endPose)
 {
 	ResetPoseToBindPose(pose, model);
 	if (basePose && basePose->bonePoses.size() == pose.bonePoses.size())
 	{
 		pose.bonePoses = basePose->bonePoses;
+	}
+
+	// 終端専用の姿勢は末尾補間だけに使う。開始時やキー間の基準は変えない。
+	const bool useEndPose = endPose && returnToBase && !motion.looping
+		&& endPose->bonePoses.size() == pose.bonePoses.size();
+	if (useEndPose)
+	{
+		int tailStart = 0;
+		for (const auto& track : motion.boneTracks)
+		{
+			if (!track.keyframes.empty())
+			{
+				tailStart = std::max(tailStart, track.keyframes.back().frame);
+			}
+		}
+
+		// ルートなどキーのない骨も、末尾区間で終了姿勢へ補間する。
+		if (frame > tailStart)
+		{
+			const int span = std::max(1, motion.totalFrames - 1 - tailStart);
+			const float rate = std::clamp(static_cast<float>(frame - tailStart) / span, 0.0f, 1.0f);
+			for (size_t index = 0; index < pose.bonePoses.size(); ++index)
+			{
+				auto& bone = pose.bonePoses[index];
+				const auto& end = endPose->bonePoses[index];
+				bone.localPosition = Vector3::Lerp(bone.localPosition, end.localPosition, rate);
+				bone.localRotation = Quaternion::Slerp(bone.localRotation, end.localRotation, rate);
+				bone.localScale = Vector3::Lerp(bone.localScale, end.localScale, rate);
+			}
+		}
 	}
 
 	for (const MotionBoneTrackData& track : motion.boneTracks)
@@ -352,12 +382,23 @@ void MotionPose::ApplyMotionData(
 			continue;
 		}
 
-		const BonePose bindPose =
+		const bool afterLast = useEndPose && !track.keyframes.empty() && frame > track.keyframes.back().frame;
+		const BonePose& bindPose = useEndPose && basePose ? basePose->bonePoses[boneIndex] : pose.bonePoses[boneIndex];
+		if (afterLast)
 		{
-			pose.bonePoses[boneIndex].localPosition,
-			pose.bonePoses[boneIndex].localRotation,
-			pose.bonePoses[boneIndex].localScale
-		};
+			// 位置キーがない腰も、最後に表示した位置から終了姿勢へ移す。
+			const int lastKey = track.keyframes.back().frame;
+			const int span = std::max(1, motion.totalFrames - 1 - lastKey);
+			const float rate = std::clamp(static_cast<float>(frame - lastKey) / span, 0.0f, 1.0f);
+			const BonePose start = SampleBoneTrack(track, bindPose, lastKey, motion.totalFrames, false);
+			const auto& end = endPose->bonePoses[boneIndex];
+			auto& bone = pose.bonePoses[boneIndex];
+			bone.localPosition = Vector3::Lerp(start.localPosition, end.localPosition, rate);
+			bone.localRotation = Quaternion::Slerp(start.localRotation, end.localRotation, rate);
+			bone.localRotation.Normalize();
+			bone.localScale = Vector3::Lerp(start.localScale, end.localScale, rate);
+			continue;
+		}
 
 		pose.bonePoses[boneIndex] = SampleBoneTrack(track, bindPose, frame, motion.totalFrames, motion.looping, returnToBase);
 	}

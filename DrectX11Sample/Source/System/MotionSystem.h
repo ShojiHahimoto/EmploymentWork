@@ -50,7 +50,8 @@ private:
 	static bool IsAttackMotionDataId(const std::string& motionDataId);
 	static bool IsAttackActionState(PlayerActionState actionState);
 	static bool ApplyMotionPlayer(SkeletonPoseComponent& pose, MotionPlayerComponent& player,
-		const ModelResource& model, std::optional<AttackUsableState> actionBase);
+		const ModelResource& model, std::optional<AttackUsableState> actionBase,
+		bool swapThrowExit = false, bool throwMirrored = false);
 
 	static void BlendBonePoses(
 		SkeletonPoseComponent& targetPose,

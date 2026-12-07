@@ -47,7 +47,7 @@ public:
 		const MotionData& motion,
 		int frame,
 		const ModelResource& model,
-		const SkeletonPose* basePose, bool returnToBase = false);
+		const SkeletonPose* basePose, bool returnToBase = false, const SkeletonPose* endPose = nullptr);
 
 	static const char* GetAttackBaseMotionId(AttackUsableState usableState);
 

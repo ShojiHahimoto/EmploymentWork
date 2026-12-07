@@ -194,20 +194,22 @@ namespace
 		}
 	}
 
-	/// <summary>成立モーションを共通フレームで進め、各役の終端で拘束を解除する。</summary>
+	/// <summary>移動キーと壁際の補正から指定フレームの投げ位置を求める。</summary>
 	/// <param name="world">対象の対戦World。</param>
-	void ApplyThrowFrame(World& world)
+	/// <param name="frame">評価する投げフレーム。</param>
+	/// <param name="positions">現在位置を受け取り、移動後の位置を返す。</param>
+	/// <param name="locked">このフレームに移動を適用する役。</param>
+	/// <param name="release">このフレームに解放する役。</param>
+	void CalculateThrowPositions(const World& world, int frame, Vector3 (&positions)[2],
+		bool (&locked)[2], bool (&release)[2])
 	{
 		auto& pair = world.throwPair;
 		const GameObjectId ids[] = {pair.attackerId, pair.defenderId};
 		const Vector3 origins[] = {pair.attackerStart, pair.defenderStart};
 		const std::string* motions[] = {&pair.attackerMotionId, &pair.defenderMotionId};
 		const auto& slot = world.throwSlots.at(pair.slotId);
-		Vector3 positions[2]{};
 		float minShift[2]{};
 		float maxShift[2]{};
-		bool locked[2]{};
-		bool release[2]{};
 
 		for (int role = 0; role < 2; ++role)
 		{
@@ -218,7 +220,7 @@ namespace
 			}
 
 			const auto* motion = MotionDataManager::GetMotionData(*motions[role]);
-			if (pair.frame >= motion->totalFrames)
+			if (frame >= motion->totalFrames)
 			{
 				release[role] = true;
 				continue;
@@ -228,7 +230,7 @@ namespace
 			Vector3 offset = Vector3::Zero;
 			// 役ごとの実移動キーを共通フレームで読む。
 			const auto& keys = role == 0 ? slot.attackerMovement : slot.defenderMovement;
-			const auto movement = MovementSystem::SampleAttackMovementOffset(keys, pair.frame);
+			const auto movement = MovementSystem::SampleAttackMovementOffset(keys, frame);
 			offset = Vector3(movement.x, movement.y, 0.0f);
 			if (state->facingDirection == FacingDirection::Left)
 			{
@@ -236,8 +238,8 @@ namespace
 			}
 
 			// 拘束開始位置に今の移動キーを足す。
+			const float x = positions[role].x;
 			positions[role] = origins[role] + offset;
-			const float x = TransformSystem::GetLocalPosition(*world.GetTransform(ids[role])).x;
 			// 各役が壁を越えない補正範囲を求める。
 			minShift[role] = x - AvailableSpace(world, ids[role], x, -1.0f) - positions[role].x;
 			maxShift[role] = x + AvailableSpace(world, ids[role], x, 1.0f) - positions[role].x;
@@ -256,13 +258,36 @@ namespace
 
 			positions[role].x += shared ? std::clamp(0.0f, sharedMin, sharedMax)
 				: std::clamp(0.0f, minShift[role], maxShift[role]);
-			TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
+		}
+	}
+
+	/// <summary>成立モーションを共通フレームで進め、各役の終端で拘束を解除する。</summary>
+	/// <param name="world">対象の対戦World。</param>
+	void ApplyThrowFrame(World& world)
+	{
+		auto& pair = world.throwPair;
+		const GameObjectId ids[] = {pair.attackerId, pair.defenderId};
+		const auto& slot = world.throwSlots.at(pair.slotId);
+		const std::string* motions[] = {&pair.attackerMotionId, &pair.defenderMotionId};
+		Vector3 positions[] = {TransformSystem::GetLocalPosition(*world.GetTransform(ids[0])),
+			TransformSystem::GetLocalPosition(*world.GetTransform(ids[1]))};
+		bool locked[2]{};
+		bool release[2]{};
+		CalculateThrowPositions(world, pair.frame, positions, locked, release);
+
+		// 拘束中の役だけに計算結果を反映する。
+		for (int role = 0; role < 2; ++role)
+		{
+			if (locked[role])
+			{
+				TransformSystem::SetLocalPosition(*world.GetTransform(ids[role]), positions[role]);
+			}
 		}
 
 		// 壁補正後の左右順を掴み時と比べ、終了した役だけを解放する。
 		if (release[0] || release[1])
 		{
-			const float startGap = origins[1].x - origins[0].x;
+			const float startGap = pair.defenderStart.x - pair.attackerStart.x;
 			const float gap = TransformSystem::GetLocalPosition(*world.GetTransform(ids[1])).x
 				- TransformSystem::GetLocalPosition(*world.GetTransform(ids[0])).x;
 			const bool swapped = startGap * gap < 0.0f;
@@ -479,6 +504,33 @@ void ThrowSystem::UpdateAfterRoundEnd(World& world)
 	}
 
 	Update(world);
+}
+
+/// <summary>投げ側の解放時点で左右が入れ替わるか、移動キーと壁補正から予測する。</summary>
+/// <param name="world">成立中の投げペアを持つWorld。</param>
+/// <returns>投げ開始時と終了時の左右順が逆ならtrue。</returns>
+bool ThrowSystem::PredictAttackerExitSwap(const World& world)
+{
+	const auto& pair = world.throwPair;
+	const auto* motion = MotionDataManager::GetMotionData(pair.attackerMotionId);
+	const auto* attacker = world.GetTransform(pair.attackerId);
+	const auto* defender = world.GetTransform(pair.defenderId);
+	if (!motion || !attacker || !defender)
+	{
+		return false;
+	}
+
+	// 現在位置より先の移動だけを計算する。投げモーション（もしくは投げられモーション）が終わっている場合は現在位置に残す。
+	Vector3 positions[] = {TransformSystem::GetLocalPosition(*attacker), TransformSystem::GetLocalPosition(*defender)};
+	for (int frame = pair.frame + 1; frame <= motion->totalFrames; ++frame)
+	{
+		bool locked[2]{};
+		bool release[2]{};
+		CalculateThrowPositions(world, frame, positions, locked, release);
+	}
+
+	const float startGap = pair.defenderStart.x - pair.attackerStart.x;
+	return startGap * (positions[1].x - positions[0].x) < 0.0f;
 }
 
 /// <summary>投げのフェーズと担当に合う汎用モーションIDを取得する。</summary>
