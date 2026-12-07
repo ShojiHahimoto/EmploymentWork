@@ -8,16 +8,16 @@
 /// </summary>
 struct SkeletonPoseComponent : public Component, public SkeletonPose
 {
-	/// <summary>前回の表示姿勢を鏡映した場合はtrue。</summary>
+	// 前回の表示姿勢を鏡映した場合はtrue。
 	bool poseMirrored = false;
-	/// <summary>前回の姿勢が成立投げに拘束されていた場合はtrue。</summary>
+	// 前回の姿勢が成立投げに拘束されていた場合はtrue。
 	bool poseWasThrow = false;
-	/// <summary>前回の姿勢が成立中の投げ側だった場合はtrue。</summary>
+	// 前回の姿勢が成立中の投げ側だった場合はtrue。
 	bool poseWasThrowAttacker = false;
 
-	// スキニング確認用の仮ポーズを有効にする。将来の MotionData 再生が入ったら削除または Debug 専用に畳む。
+	// デバッグビルドで再生姿勢がないとき、確認用ポーズを使う場合はtrue。
 	bool enableDebugPose = false;
 
-	// Debug ポーズをフレームベースで動かすためのカウンタ。
+	// 確認用ポーズの時間変化を計算するフレームカウンター。
 	int debugPoseFrame = 0;
 };

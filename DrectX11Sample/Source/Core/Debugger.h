@@ -6,8 +6,16 @@
 class Debugger
 {
 public:
+	/// <summary>
+	/// Debugger の唯一のインスタンスを取得する。
+	/// </summary>
+	/// <returns>Debugger の参照。</returns>
 	static Debugger& GetInstance();
 
+	/// <summary>
+	/// デバッグ用メッセージをコンソールと Visual Studio の出力ウィンドウへ出力する。
+	/// </summary>
+	/// <param name="message">出力するメッセージ。</param>
 	void DebugLog(const std::string& message);
 
 	/// <summary>

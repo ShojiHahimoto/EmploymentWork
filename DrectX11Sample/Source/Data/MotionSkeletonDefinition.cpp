@@ -152,9 +152,6 @@ namespace
 
 namespace MotionSkeleton
 {
-	/// <summary>数値回転・ギズモ・IKで同じ姿勢を許可する共通制限。</summary>
-	/// <param name="part">対象部位。</param>
-	/// <returns>度数設定。Euler角の上限ではない。</returns>
 	MotionPoseRotationLimit GetPoseRotationLimit(MotionBodyPart part)
 	{
 		using Part = MotionBodyPart;
@@ -185,41 +182,27 @@ namespace MotionSkeleton
 		}
 	}
 
-	/// <summary>15部位の共通定義一覧を取得する。</summary>
-	/// <returns>編集用部位の定義一覧。</returns>
 	const std::array<MotionBodyPartDefinition, MotionBodyPartCount>& GetBodyPartDefinitions()
 	{
 		return BodyPartDefinitions;
 	}
 
-	/// <summary>部位番号に対応する共通定義を取得する。</summary>
-	/// <param name="index">0から始まる部位番号。</param>
-	/// <returns>範囲内へ補正した部位定義。</returns>
 	const MotionBodyPartDefinition& GetBodyPartDefinition(int index)
 	{
 		const int clampedIndex = std::clamp(index, 0, MotionBodyPartCount - 1);
 		return BodyPartDefinitions[static_cast<size_t>(clampedIndex)];
 	}
 
-	/// <summary>部位番号から編集画面用の正式名称を取得する。</summary>
-	/// <param name="index">0から始まる部位番号。</param>
-	/// <returns>HeadやRHandなどの正式名称。</returns>
 	const char* GetBodyPartName(int index)
 	{
 		return GetBodyPartDefinition(index).editorName;
 	}
 
-	/// <summary>内部保存値と編集UI表示値を変換するための軸符号を取得する。</summary>
-	/// <param name="index">0から始まる部位番号。</param>
-	/// <returns>各軸に掛ける符号。左側部位は対称編集用に一部軸が -1 になる。</returns>
 	DirectX::SimpleMath::Vector3 GetEditorRotationSign(int index)
 	{
 		return GetBodyPartDefinition(index).editorRotationSign;
 	}
 
-	/// <summary>編集用正式名または旧モデルボーン名から部位番号を取得する。</summary>
-	/// <param name="name">検索する編集用部位名またはモデルボーン名。</param>
-	/// <returns>対応する部位番号。見つからない場合は -1。</returns>
 	int FindBodyPartIndex(std::string_view name)
 	{
 		for (int index = 0; index < MotionBodyPartCount; ++index)
@@ -242,18 +225,16 @@ namespace MotionSkeleton
 		return -1;
 	}
 
-	/// <summary>MotionDataの部位名を、指定モデルの実ボーン番号へ解決する。</summary>
-	/// <param name="model">検索対象のモデルリソース。</param>
-	/// <param name="motionBoneName">編集用部位名または実ボーン名。</param>
-	/// <returns>見つかった実ボーン番号。存在しない場合は -1。</returns>
 	int FindModelBoneIndex(const ModelResource& model, std::string_view motionBoneName)
 	{
+		// 指定名がモデルの実ボーン名と一致する場合は、そのボーンを優先する。
 		const int directBoneIndex = model.FindBoneIndex(std::string(motionBoneName));
 		if (directBoneIndex >= 0)
 		{
 			return directBoneIndex;
 		}
 
+		// 標準部位へ変換できる場合は、モデルに存在する最初の候補を選ぶ。
 		const int bodyPartIndex = FindBodyPartIndex(motionBoneName);
 		if (bodyPartIndex < 0)
 		{

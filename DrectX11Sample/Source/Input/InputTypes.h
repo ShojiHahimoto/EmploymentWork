@@ -35,7 +35,7 @@ namespace Input
 		Submit,
 		Cancel,
 		Throw,
-		/// <summary>トレーニング中の選手と位置をリセットする。</summary>
+		// トレーニング中の選手の状態と位置をリセットする。
 		TrainingReset,
 		Count
 	};
@@ -59,33 +59,52 @@ namespace Input
 
 	struct InputValue
 	{
-		// scalar は Button / Axis1D 用、axis は Axis2D 用。
-		// どちらの型でも IsActive で入力有無を判定できるようにする。
+		// 入力有無の判定に使う値の形式。
 		InputValueType type = InputValueType::Button;
+		// ボタンの0/1、単軸の値、または2軸ベクトルの長さ。
 		float scalar = 0.0f;
+		// 2軸入力の方向と大きさ。ボタン・単軸ではXに値を入れる。
 		DirectX::SimpleMath::Vector2 axis = DirectX::SimpleMath::Vector2::Zero;
 
-		// 各入力型の値を作る補助関数。
+		/// <summary>
+		/// Button 入力を InputValue の 0/1 値に変換する。
+		/// </summary>
+		/// <param name="pressed">ボタンが押されているかどうか。</param>
+		/// <returns>Button 型の InputValue。</returns>
 		static InputValue Button(bool pressed);
+		/// <summary>
+		/// 1 軸入力を InputValue に変換する。
+		/// </summary>
+		/// <param name="value">1 軸の入力値。</param>
+		/// <returns>Axis1D 型の InputValue。</returns>
 		static InputValue Axis1D(float value);
+		/// <summary>
+		/// 2 軸入力を InputValue に変換する。
+		/// </summary>
+		/// <param name="value">2 軸の入力値。</param>
+		/// <returns>Axis2D 型の InputValue。</returns>
 		static InputValue Axis2D(const DirectX::SimpleMath::Vector2& value);
 
-		// Trigger / Press / Release の判定用に、値が入力中とみなせるか返す。
+		/// <summary>
+		/// 入力値がしきい値以上か判定する。
+		/// </summary>
+		/// <param name="threshold">入力中とみなすしきい値。</param>
+		/// <returns>入力が有効なら true。</returns>
 		bool IsActive(float threshold = 0.5f) const;
 	};
 
 	struct InputActionState
 	{
-		// value は今フレーム、previousValue は前フレームの確定値。
-		// フレーム境界でのみ更新し、同一フレーム内では結果を固定する。
+		// 現在のフレームで合成したアクション値。
 		InputValue value;
+		// 前フレームの確定値。押下・解放の判定に使う。
 		InputValue previousValue;
 
-		// Trigger: previous frame is not active, current frame is active.
+		// 前フレームは無効で、今フレームに入力が有効になった場合はtrue。
 		bool trigger = false;
-		// Press: current frame is active.
+		// 今フレームの入力が有効ならtrue。
 		bool press = false;
-		// Release: previous frame is active, current frame is not active.
+		// 前フレームの入力が有効で、今フレームに終了した場合はtrue。
 		bool release = false;
 
 		// この Action の今フレーム値を発生させたデバイス。

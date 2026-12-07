@@ -25,7 +25,9 @@ namespace
 
 	struct BattlePlayerCameraTarget
 	{
+		// 横の中心と縦の追従量を求めるためのプレイヤー座標。
 		Vector3 position = Vector3::Zero;
+		// 上下の追従区分を参照するために借用する行動状態。
 		const StateComponent* state = nullptr;
 	};
 
@@ -82,6 +84,7 @@ namespace
 		float targetCameraX,
 		BattleCameraFollowComponent& follow)
 	{
+		// 目標の近くに着いたら座標を揃え、次回に追従速度を残さない。
 		const float distance = targetCameraX - currentCameraX;
 		if (std::fabs(distance) <= follow.snapDistance)
 		{
@@ -89,6 +92,7 @@ namespace
 			return targetCameraX;
 		}
 
+		// 残り距離から制限内の目標速度を作り、減速と反転には減速量を使う。
 		const float desiredVelocity = std::clamp(
 			distance * follow.followPower,
 			-follow.maxSpeed,
@@ -99,12 +103,14 @@ namespace
 			? follow.deceleration
 			: follow.acceleration;
 
+		// 加減速量の範囲で速度を近づけ、現在速度と目標速度が十分小さければ停止する。
 		follow.velocityX = MoveTowards(follow.velocityX, desiredVelocity, maxVelocityDelta);
 		if (std::fabs(follow.velocityX) <= follow.stopSpeed && std::fabs(desiredVelocity) <= follow.stopSpeed)
 		{
 			follow.velocityX = 0.0f;
 		}
 
+		// 次の座標が目標を越えるなら、行き過ぎる手前で目標位置に止める。
 		const float nextCameraX = currentCameraX + follow.velocityX;
 		const float nextDistance = targetCameraX - nextCameraX;
 		if (distance * nextDistance <= 0.0f)
@@ -140,11 +146,9 @@ namespace
 	}
 }
 
-/// <summary>2 Player の位置から、バトル用メインカメラの Transform を更新する。</summary>
-/// <param name="world">ActiveCamera と BattlePlayerId を保持する World。</param>
-/// <param name="snap">補間せず追従先へ移す場合はtrue。</param>
 void BattleCameraSystem::Update(World& world, bool snap)
 {
+	// アクティブなカメラと両プレイヤーの追従情報が揃うまで現在位置を維持する。
 	if (!world.HasActiveCamera())
 	{
 		return;
@@ -172,6 +176,7 @@ void BattleCameraSystem::Update(World& world, bool snap)
 	// 即時配置では、このフレームの描画に使う奥行きで横幅を求める。
 	const float projectionZ = snap ? BaseCameraZ : cameraPosition.z;
 	const float visibleHalfWidth = CalculateVisibleHalfWidth(camera, projectionZ, targetPlaneZ);
+	// 両者の中央を横の目標にし、追従前後でステージ端を考慮する。
 	const float playerCenterX = (player1.position.x + player2.position.x) * 0.5f;
 	const float targetCameraX = ClampCameraXToStage(playerCenterX, visibleHalfWidth);
 	const float smoothCameraX = snap ? targetCameraX : CalculateSmoothCameraX(cameraPosition.x, targetCameraX, *follow);
@@ -181,22 +186,17 @@ void BattleCameraSystem::Update(World& world, bool snap)
 		follow->velocityX = 0.0f;
 	}
 
+	// 通常ジャンプだけを縦追従の対象にし、基準高さからの持ち上げ量に上限を設ける。
 	const float highestPlayerY = CalculateHighestNaturalJumpY(player1, player2);
 	const float targetCameraY = BaseCameraY + std::clamp(highestPlayerY * JumpLiftRate, 0.0f, MaxJumpLift);
 
+	// 算出したXとYを反映し、奥行きは対戦用の基準値に揃える。
 	cameraPosition.x = clampedCameraX;
 	cameraPosition.y += (targetCameraY - cameraPosition.y) * (snap ? 1.0f : VerticalFollowRate);
 	cameraPosition.z = BaseCameraZ;
 	TransformSystem::SetLocalPosition(*cameraTransform, cameraPosition);
 }
 
-/// <summary>指定 Z 平面上で、現在のカメラに映る X 範囲を計算する。</summary>
-/// <param name="camera">FOV とアスペクト比を持つ CameraComponent。</param>
-/// <param name="cameraTransform">カメラ位置を持つ TransformComponent。</param>
-/// <param name="targetPlaneZ">表示範囲を求めたい対象平面の Z 座標。</param>
-/// <param name="outMinX">表示可能な最小 X の書き込み先。</param>
-/// <param name="outMaxX">表示可能な最大 X の書き込み先。</param>
-/// <returns>有効な表示範囲を計算できた場合は true。</returns>
 bool BattleCameraSystem::CalculateVisibleXRange(
 	const CameraComponent& camera,
 	const TransformComponent& cameraTransform,
@@ -211,37 +211,27 @@ bool BattleCameraSystem::CalculateVisibleXRange(
 		return false;
 	}
 
+	// カメラ中心の左右へ同じ幅を取って、対象平面上の表示端を返す。
 	outMinX = cameraPosition.x - visibleHalfWidth;
 	outMaxX = cameraPosition.x + visibleHalfWidth;
 	return true;
 }
 
-/// <summary>
-/// カメラの FOV、アスペクト比、対象 Z 平面までの距離から、画面半分の横幅を計算する。
-/// </summary>
-/// <param name="camera">FOV とアスペクト比を持つ CameraComponent。</param>
-/// <param name="cameraZ">画角計算に使うカメラのZ座標。</param>
-/// <param name="targetPlaneZ">表示範囲を求めたい対象平面の Z 座標。</param>
-/// <returns>対象平面上で画面半分に相当する X 幅。</returns>
 float BattleCameraSystem::CalculateVisibleHalfWidth(
 	const CameraComponent& camera,
 	float cameraZ,
 	float targetPlaneZ)
 {
+	// 対象までの距離と垂直画角から半分の高さを求め、縦横比で幅に変換する。
 	const float distanceToPlane = std::max(MinProjectionDistance, targetPlaneZ - cameraZ);
 	const float fovRadians = XMConvertToRadians(camera.fovYDegrees);
 	const float visibleHalfHeight = std::tan(fovRadians * 0.5f) * distanceToPlane;
 	return visibleHalfHeight * camera.aspectRatio;
 }
 
-/// <summary>
-/// ステージ外が画面に映らないよう、カメラ X 座標をステージ内に丸める。
-/// </summary>
-/// <param name="targetCameraX">追従計算から求めたカメラ X 座標。</param>
-/// <param name="visibleHalfWidth">対象平面上で画面半分に相当する X 幅。</param>
-/// <returns>ステージ端を越えないカメラ X 座標。</returns>
 float BattleCameraSystem::ClampCameraXToStage(float targetCameraX, float visibleHalfWidth)
 {
+	// 画面端がステージ境界に収まる範囲を作り、画面の方が広ければステージ中央を使う。
 	const float minCameraX = EmbedResolveSystem::StageMinX + visibleHalfWidth;
 	const float maxCameraX = EmbedResolveSystem::StageMaxX - visibleHalfWidth;
 	if (minCameraX > maxCameraX)

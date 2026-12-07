@@ -6,6 +6,7 @@
 
 void PlayerFacingSystem::Update(World& world)
 {
+	// 登録済みの対戦枠だけ、個別の向き更新に渡す。
 	for (int playerIndex = 0; playerIndex < World::BattlePlayerCount; ++playerIndex)
 	{
 		const GameObjectId objectId = world.GetBattlePlayerId(playerIndex);
@@ -18,13 +19,9 @@ void PlayerFacingSystem::Update(World& world)
 	}
 }
 
-/// <summary>
-/// 1体の Player について、向き更新が許可される状態なら相手側を向かせる。
-/// </summary>
-/// <param name="world">相手 Player と Transform を取得する World。</param>
-/// <param name="objectId">向きを更新する Player GameObject ID。</param>
 void PlayerFacingSystem::UpdatePlayerFacing(World& world, GameObjectId objectId)
 {
+	// 状態と座標を取得し、振り向けない行動では現在の向きを維持する。
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);
 	const TransformComponent* transform = world.GetTransform(objectId);
 	if (!state || !transform || !ShouldUpdateFacing(*state))
@@ -35,18 +32,15 @@ void PlayerFacingSystem::UpdatePlayerFacing(World& world, GameObjectId objectId)
 	ApplyFacingFromOpponent(world, objectId, *state, *transform);
 }
 
-/// <summary>
-/// 現在の ActionState が、相手との位置で振り向いてよい状態か判定する。
-/// </summary>
-/// <param name="state">確認する StateComponent。</param>
-/// <returns>接地中かつ振り向き可能な状態なら true。</returns>
 bool PlayerFacingSystem::ShouldUpdateFacing(const StateComponent& state)
 {
+	// 足が地面から離れている間は、行動にかかわらず振り向かない。
 	if (!state.isGrounded)
 	{
 		return false;
 	}
 
+	// 接地中も、待機・移動など下記の行動に限って振り向きを許可する。
 	if (state.currentActionState == PlayerActionState::Idle
 		|| state.currentActionState == PlayerActionState::Crouch
 		|| state.currentActionState == PlayerActionState::StandGuard
@@ -66,19 +60,13 @@ bool PlayerFacingSystem::ShouldUpdateFacing(const StateComponent& state)
 	return false;
 }
 
-/// <summary>
-/// 相手 Player との X 座標関係から、ステートコンポーネント内のプレイヤー向きを更新する。
-/// </summary>
-/// <param name="world">相手 Player の Transform を取得する World。</param>
-/// <param name="objectId">向きを更新する Player GameObject ID。</param>
-/// <param name="state">向き情報を書き込む StateComponent。</param>
-/// <param name="transform">自分の X 座標を確認する TransformComponent。</param>
 void PlayerFacingSystem::ApplyFacingFromOpponent(
 	World& world,
 	GameObjectId objectId,
 	StateComponent& state,
 	const TransformComponent& transform)
 {
+	// 相手の座標がなければ比較できないため、現在の向きを維持する。
 	const GameObjectId opponentId = world.GetOpponentBattlePlayerId(objectId);
 	const TransformComponent* opponentTransform = world.GetTransform(opponentId);
 	if (!opponentTransform)
@@ -86,6 +74,7 @@ void PlayerFacingSystem::ApplyFacingFromOpponent(
 		return;
 	}
 
+	// X座標の大小で向きを決める。同じ位置では向きを上書きしない。
 	const float selfX = TransformSystem::GetLocalPosition(transform).x;
 	const float opponentX = TransformSystem::GetLocalPosition(*opponentTransform).x;
 	if (selfX < opponentX)

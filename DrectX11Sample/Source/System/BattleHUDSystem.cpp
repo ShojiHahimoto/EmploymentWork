@@ -502,15 +502,11 @@ namespace
 	}
 }
 
-/// <summary>UIタグを持つ GameObject を走査し、HUD用 Component ごとの表示状態を更新する。</summary>
-/// <param name="world">HUD GameObject と Player の HealthComponent を保持する World。</param>
-/// <param name="screenWidth">現在の描画幅。</param>
-/// <param name="screenHeight">現在の描画高さ。</param>
-/// <param name="holdDamage">被弾状態に応じてダメージ表示を保持する場合は true。</param>
 void BattleHUDSystem::Update(World& world, int screenWidth, int screenHeight, bool holdDamage)
 {
 	(void)screenHeight;
 
+	// 対戦オブジェクトからUIだけを選び、保持する表示データに応じて更新する。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::UI)
@@ -522,11 +518,11 @@ void BattleHUDSystem::Update(World& world, int screenWidth, int screenHeight, bo
 	}
 }
 
-/// <summary>対戦HUDと入力履歴を描画する。</summary>
 void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWidth, int screenHeight,
 	ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints,
 	bool isBattle, const BattleSetup::BattleSetupData& setup)
 {
+	// 基準解像度から倍率を求め、タイマー用の中央幅を空けて左右のHPバーを配置する。
 	const float width = static_cast<float>(screenWidth);
 	const float scale = std::min(width / 1600.0f, screenHeight / 900.0f);
 	const float center = width * 0.5f;
@@ -539,6 +535,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 	{
 		if (const auto* gauge = world.GetComponent<HealthGaugeComponent>(object.id))
 		{
+			// 枠、被ダメージの範囲、現在HPの順に重ね、減った分だけ黄色を見せる。
 			const bool right = gauge->targetPlayerIndex == 1;
 			const float barX = right ? center + timerHalf : barInset;
 			const RECT bar = MakeRect(barX, 53.0f * scale, barWidth, 47.0f * scale);
@@ -546,6 +543,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 			DrawHealthFill(textures[3], bar, right, gauge->damageRatio);
 			DrawHealthFill(textures[right ? 2 : 1], bar, right, gauge->healthRatio);
 
+			// 各プレイヤーの外側にネームプレートと顔を置き、文字の描画を予約する。
 			const float plateWidth = 270.0f * scale;
 			DrawImage(textures[right ? 13 : 4], MakeRect(right ? width - plateWidth : 0.0f,
 				18.0f * scale, plateWidth, 80.0f * scale));
@@ -562,6 +560,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 			label.horizontalAlignment = GameUI::TextHorizontalAlignment::Center;
 			labels.push_back(label);
 
+			// 通常対戦だけ、獲得数に応じて中央寄りのマークを埋める。
 			for (int mark = 0; isBattle && mark < 2; ++mark)
 			{
 				const float inset = (25.0f + mark * 34.0f) * scale;
@@ -573,6 +572,7 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 
 		if (const auto* timer = world.GetComponent<BattleTimerComponent>(object.id); isBattle && timer)
 		{
+			// 残り秒数を2桁以上にそろえ、数字列全体を中央に置く。
 			const int seconds = CalculateDisplaySeconds(*timer);
 			const std::string digits = seconds < 10 ? "0" + std::to_string(seconds) : std::to_string(seconds);
 			const float digitWidth = 61.0f * scale;
@@ -594,12 +594,6 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 	GameUI::UIRenderer::Draw(renderer, labels);
 }
 
-/// <summary>ポーズの4項目と現在の選択を画面中央に描画する。</summary>
-/// <param name="renderer">描画先のレンダラー。</param>
-/// <param name="width">画面幅。</param>
-/// <param name="height">画面高さ。</param>
-/// <param name="isBattle">通常対戦ならtrue。</param>
-/// <param name="selectedIndex">選択中の項目番号。</param>
 void BattleHUDSystem::DrawPauseMenu(Renderer& renderer, int width, int height, bool isBattle, int selectedIndex)
 {
 	const wchar_t* labels[] = {L"再開", isBattle ? L"バトルをやり直す" : L"位置を交代",
@@ -632,12 +626,6 @@ void BattleHUDSystem::DrawPauseMenu(Renderer& renderer, int width, int height, b
 	GameUI::UIRenderer::Draw(renderer, commands);
 }
 
-/// <summary>人間側のリザルト選択肢とフォーカス、決定済み表示を描画する。</summary>
-/// <param name="renderer">専用UIの合成先。</param>
-/// <param name="width">描画幅。</param>
-/// <param name="height">描画高さ。</param>
-/// <param name="setup">メニューを表示する側を決める対戦設定。</param>
-/// <param name="menu">各側の選択状態。</param>
 void BattleHUDSystem::DrawResultMenu(Renderer& renderer, int width, int height,
 	const BattleSetup::BattleSetupData& setup, const BattleResultMenu& menu)
 {
@@ -692,13 +680,6 @@ void BattleHUDSystem::DrawResultMenu(Renderer& renderer, int width, int height,
 	GameUI::UIRenderer::Draw(renderer, commands);
 }
 
-/// <summary>
-/// UIタグを持つ 1 つの GameObject に対して、保持 Component に応じた更新処理を呼ぶ。
-/// </summary>
-/// <param name="world">Component を取得する World。</param>
-/// <param name="object">更新対象の UI GameObject。</param>
-/// <param name="screenWidth">現在の描画幅。</param>
-/// <param name="holdDamage">ダメージ表示の保持を許可する場合は true。</param>
 void BattleHUDSystem::UpdateUIObject(World& world, GameObject& object, int screenWidth, bool holdDamage)
 {
 	if (HealthGaugeComponent* gauge = world.GetComponent<HealthGaugeComponent>(object.id))
@@ -710,17 +691,10 @@ void BattleHUDSystem::UpdateUIObject(World& world, GameObject& object, int scree
 	// HUD側では描画時に読むだけなので、ここでは更新処理を持たせない。
 }
 
-/// <summary>
-/// HealthGaugeComponent の表示割合と画面上の配置を更新する。
-/// </summary>
-/// <param name="world">Player の HealthComponent と StateComponent を保持する World。</param>
-/// <param name="object">HealthGaugeComponent を持つ UI GameObject。</param>
-/// <param name="gauge">更新する HealthGaugeComponent。</param>
-/// <param name="screenWidth">現在の描画幅。</param>
-/// <param name="holdDamage">false の場合、被弾状態に関係なくダメージ表示を現在HPに揃える。</param>
 void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, HealthGaugeComponent& gauge, int screenWidth,
 	bool holdDamage)
 {
+	// UI自身の座標と、対象プレイヤーの現在HPを取得する。
 	TransformComponent* transform = world.GetTransform(object.id);
 	if (!transform)
 	{
@@ -734,6 +708,7 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 		return;
 	}
 
+	// 初回は両方を現在HPに合わせ、以後は保持条件の間だけ被ダメージ前の長さを残す。
 	const float currentRatio = CalculateHealthRatio(*health);
 	if (!gauge.initialized)
 	{
@@ -756,6 +731,7 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 		}
 	}
 
+	// プレイヤー側の画面端を基準にUIの座標と表示寸法を反映する。
 	const float x = gauge.targetPlayerIndex == 0
 		? gauge.horizontalMargin
 		: static_cast<float>(screenWidth) - gauge.horizontalMargin - gauge.maxWidth;

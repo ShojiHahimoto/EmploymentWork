@@ -41,6 +41,7 @@ namespace
 			object->tag = GameObjectTag::Player;
 		}
 
+		// 準備済みデータを優先し、未準備なら指定フォルダまたは既定枠から読み込む。
 		const std::string characterFolderPath = request.characterFolderPath.empty()
 			? BattleSetup::BuildCharacterFolderPath(0)
 			: request.characterFolderPath;
@@ -53,6 +54,7 @@ namespace
 
 		const CharacterData &characterData = request.preparedCharacter ? *request.preparedCharacter : fallbackCharacter;
 
+		// 出現座標と向き、キャラクターデータに設定されたモデル倍率を反映する。
 		TransformComponent* transform = world.GetTransform(objectId);
 		if (transform)
 		{
@@ -65,6 +67,7 @@ namespace
 			TransformSystem::SetLocalScale(*transform, characterData.parameter.modelScale);
 		}
 
+		// 共有モデルを参照し、骨格とモーションプレイヤーを初期化する。
 		ModelComponent model;
 		model.resourceKey = PlayerModelKey;
 		world.AddComponent<ModelComponent>(objectId, model);
@@ -77,6 +80,7 @@ namespace
 		motionPlayer.playing = false;
 		world.AddComponent<MotionPlayerComponent>(objectId, motionPlayer);
 
+		// 移動・対面方向・基本性能を設定し、体力は最大値で開始する。
 		world.AddComponent<VelocityComponent>(objectId);
 
 		StateComponent state;
@@ -92,6 +96,7 @@ namespace
 		health.currentHp = health.maxHp;
 		world.AddComponent<HealthComponent>(objectId, health);
 
+		// 割り当て技と押し合い・被弾判定を、対戦中に参照するコンポーネントへ移す。
 		CharacterAttackDataComponent characterAttackData;
 		characterAttackData.attacks = characterData.attacks;
 		characterAttackData.throws = characterData.throws;
@@ -104,6 +109,7 @@ namespace
 		hitBox.hurtBox.size = characterData.parameter.hurtBox.size;
 		world.AddComponent<HitBoxComponent>(objectId, hitBox);
 
+		// 新しい個体は空の入力履歴と先行入力バッファから始める。
 		world.AddComponent<InputHistoryComponent>(objectId);
 		world.AddComponent<CommandBufferComponent>(objectId);
 	}
@@ -111,17 +117,15 @@ namespace
 
 void SpawnDestroySystem::Update(World& world)
 {
+	// 既存オブジェクトの削除を済ませてから、本体、エフェクトの順に生成する。
 	ApplyDestroyRequests(world);
 	ApplySpawnRequests(world);
 	ApplyEffectSpawnRequests(world);
 }
 
-/// <summary>
-/// World に蓄積された SpawnRequest を処理し、種類ごとの初期 Component を持つ GameObject を生成する。
-/// </summary>
-/// <param name="world">生成リクエストと GameObject を保持する World。</param>
 void SpawnDestroySystem::ApplySpawnRequests(World& world)
 {
+	// 受け取った要求を種別ごとに処理し、生成したプレイヤーを対応する対戦枠へ登録する。
 	const std::vector<SpawnRequest> spawnRequests = world.GetSpawnRequests();
 
 	for (const SpawnRequest& request : spawnRequests)
@@ -184,15 +188,13 @@ void SpawnDestroySystem::ApplySpawnRequests(World& world)
 		}
 	}
 
+	// 今回の要求を消費済みにし、次の更新で再生成しないようにする。
 	world.ClearSpawnRequests();
 }
 
-/// <summary>
-/// World に蓄積された EffectSpawnRequest を処理し、EffectComponent を持つ GameObject を生成する。
-/// </summary>
-/// <param name="world">エフェクト生成リクエストと GameObject を保持する World。</param>
 void SpawnDestroySystem::ApplyEffectSpawnRequests(World& world)
 {
+	// 定義を取得できた要求だけをエフェクトオブジェクトにする。
 	const std::vector<EffectSpawnRequest> effectSpawnRequests = world.GetEffectSpawnRequests();
 
 	for (const EffectSpawnRequest& request : effectSpawnRequests)
@@ -216,6 +218,7 @@ void SpawnDestroySystem::ApplyEffectSpawnRequests(World& world)
 			TransformSystem::SetLocalScale(*transform, Vector3::One);
 		}
 
+		// 生成座標・左右の符号・追従情報を記録し、各エミッターを未発生に揃える。
 		EffectComponent effect;
 		effect.effectData = *effectData;
 		effect.facingSign = request.facingSign >= 0.0f ? 1.0f : -1.0f;
@@ -229,12 +232,9 @@ void SpawnDestroySystem::ApplyEffectSpawnRequests(World& world)
 	world.ClearEffectSpawnRequests();
 }
 
-/// <summary>
-/// World に蓄積された DestroyRequest を処理し、対象 GameObject を削除する。
-/// </summary>
-/// <param name="world">削除リクエストと GameObject を保持する World。</param>
 void SpawnDestroySystem::ApplyDestroyRequests(World& world)
 {
+	// 削除要求の控えを順に処理し、オブジェクトと子孫の破棄をWorldへ委ねる。
 	const std::vector<DestroyRequest> destroyRequests = world.GetDestroyRequests();
 
 	for (const DestroyRequest& request : destroyRequests)

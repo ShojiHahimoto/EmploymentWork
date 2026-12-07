@@ -9,11 +9,9 @@
 
 namespace GameUI
 {
-/// <summary>文字編集中を除き、共通のキーボード決定を専用UI部品へ渡す。</summary>
-/// <param name="frame">編集画面が使用する入力フレーム。</param>
-/// <param name="editingText">現在のフォーカスが文字を受け取る場合はtrue。</param>
 void UIInputSystem::AddKeyboardSubmit(InputFrame& frame, bool editingText)
 {
+	// 文字入力やクリックが優先されるフレームでは、共通の決定を追加しない。
 	if (editingText || frame.composing || frame.focusLost || frame.pointerPressed ||
 		Input::InputSystem::GetActionMap() != Input::InputActionMapId::UI)
 	{
@@ -49,11 +47,17 @@ int pendingTab = 0;
 int navigationDirection = 0;
 int navigationHeldFrames = 0;
 
+/// <summary>編集キーの押下を次のUI入力更新まで保持する。</summary>
+/// <param name="key">押された編集キー。</param>
 void AddKeyPress(Key key)
 {
 	pendingKeys[static_cast<size_t>(key)] = true;
 }
 
+/// <summary>IMEの未確定文字列を取得する。</summary>
+/// <param name="windowHandle">IME入力を受けているウィンドウ。</param>
+/// <param name="destination">未確定文字列の格納先。</param>
+/// <returns>IMEの入力コンテキストと文字列の長さを取得できた場合はtrue。</returns>
 bool ReadCompositionString(HWND windowHandle, std::wstring &destination)
 {
 	HIMC inputContext = ImmGetContext(windowHandle);
@@ -62,6 +66,7 @@ bool ReadCompositionString(HWND windowHandle, std::wstring &destination)
 		return false;
 	}
 
+	// IMEは長さをバイトで返すため、UTF-16の要素数に変換して格納する。
 	const LONG byteCount = ImmGetCompositionStringW(inputContext, GCS_COMPSTR, nullptr, 0);
 	if (byteCount < 0 || byteCount % static_cast<LONG>(sizeof(wchar_t)) != 0)
 	{
@@ -80,13 +85,9 @@ bool ReadCompositionString(HWND windowHandle, std::wstring &destination)
 }
 } // namespace
 
-/// <summary>WndProcから呼び、マウス・IME・文字入力イベントを次のフレーム用に蓄積する。</summary>
-/// <param name="windowHandle">メッセージを受け取ったウィンドウ。</param>
-/// <param name="message">Win32メッセージ番号。</param>
-/// <param name="wParam">メッセージのWPARAM。</param>
-/// <param name="lParam">メッセージのLPARAM。</param>
 void UIInputSystem::HandleWindowMessage(HWND windowHandle, UINT message, WPARAM wParam, LPARAM lParam)
 {
+	// マウスの押下・解放とホイール量を、次にUIフレームを作るまで蓄積する。
 	switch (message)
 	{
 	case WM_LBUTTONDOWN:
@@ -124,6 +125,7 @@ void UIInputSystem::HandleWindowMessage(HWND windowHandle, UINT message, WPARAM 
 		pendingWheelDelta += GET_WHEEL_DELTA_WPARAM(wParam);
 		break;
 	case WM_KEYDOWN:
+		// IME変換中は編集キーをUIに渡さず、通常時はTabの移動方向と編集キーを記録する。
 		if (composing)
 			break;
 		if (wParam == VK_TAB)
@@ -163,6 +165,7 @@ void UIInputSystem::HandleWindowMessage(HWND windowHandle, UINT message, WPARAM 
 		}
 		break;
 	case WM_CHAR:
+		// 確定文字はWM_CHARだけから受け取り、IMEの確定通知との二重登録を防ぐ。
 		if (wParam >= 0x20 && wParam != 0x7f)
 		{
 			pendingText.push_back(static_cast<wchar_t>(wParam));
@@ -186,6 +189,7 @@ void UIInputSystem::HandleWindowMessage(HWND windowHandle, UINT message, WPARAM 
 		pendingComposition.clear();
 		break;
 	case WM_KILLFOCUS:
+		// フォーカスを失ったら編集途中の入力を破棄し、押下中のボタンを解除する。
 		lostFocus = true;
 		composing = false;
 		pendingText.clear();
@@ -220,10 +224,9 @@ void UIInputSystem::HandleWindowMessage(HWND windowHandle, UINT message, WPARAM 
 	}
 }
 
-/// <summary>蓄積イベントとUI ActionMapを統合し、現在フレーム入力を確定する。</summary>
-/// <param name="windowHandle">クライアント座標を取得するウィンドウ。</param>
 void UIInputSystem::Update(HWND windowHandle)
 {
+	// カーソル位置をクライアント座標に変換し、前回取得した位置からの差を求める。
 	currentFrame = {};
 	if (windowHandle)
 	{
@@ -248,6 +251,8 @@ void UIInputSystem::Update(HWND windowHandle)
 		if (middleDown && !(GetAsyncKeyState(VK_MBUTTON) & 0x8000)) { middleDown = false; middleReleased = true; }
 		if (rightDown && !(GetAsyncKeyState(VK_RBUTTON) & 0x8000)) { rightDown = false; rightReleased = true; }
 	}
+
+	// 蓄積したイベントと押下・IMEの継続状態を、今フレームの入力へ反映する。
 	currentFrame.pointerPressed = leftPressed;
 	currentFrame.pointerDown = leftDown;
 	currentFrame.pointerReleased = leftReleased;
@@ -266,6 +271,7 @@ void UIInputSystem::Update(HWND windowHandle)
 	currentFrame.focusLost = lostFocus;
 	lostFocus = false;
 
+	// 転送済みの一回限りのイベントを次フレームに持ち越さない。
 	leftPressed = false;
 	leftReleased = false;
 	middlePressed = false;
@@ -286,6 +292,7 @@ void UIInputSystem::Update(HWND windowHandle)
 							  : move.value.axis.y > 0.5f						 ? -1
 							  : move.value.axis.y < -0.5f						 ? 1
 																				 : 0;
+		// 方向の変化で即座に移動し、保持中は18フレーム待って以後5フレームごとに繰り返す。
 		if (direction != navigationDirection)
 		{
 			navigationDirection = direction;
@@ -304,17 +311,13 @@ void UIInputSystem::Update(HWND windowHandle)
 		navigationDirection = 0;
 		navigationHeldFrames = 0;
 	}
-	// WM_CHAR is the sole committed-text source. Never append GCS_RESULTSTR as well.
 }
 
-/// <summary>現在のフレームに確定したUI入力を返す。</summary>
-/// <returns>参照先は次のUpdateまで有効な入力状態。</returns>
 const InputFrame &UIInputSystem::GetFrame()
 {
 	return currentFrame;
 }
 
-/// <summary>入力イベントと押下状態を初期化する。</summary>
 void UIInputSystem::Reset()
 {
 	currentFrame = {};

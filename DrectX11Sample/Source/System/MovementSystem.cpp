@@ -17,77 +17,45 @@ using namespace DirectX::SimpleMath;
 
 void MovementSystem::Update(World& world)
 {
+	// 重力で速度を更新し、技の位置を設定してから、現在の速度を座標に加える。
 	ApplyAirGravity(world);
 	ApplyAttackMovement(world);
 	ApplyVelocityToTransform(world);
 }
 
-/// <summary>
-/// VelocityComponent の移動量をまとめて上書きする。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">設定する 1 フレーム分の移動量。</param>
 void MovementSystem::SetVelocity(VelocityComponent& velocity, const Vector3& value)
 {
 	velocity.velocity = value;
 }
 
-/// <summary>
-/// VelocityComponent の X 成分だけを上書きする。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">設定する X 方向の移動量。</param>
 void MovementSystem::SetVelocityX(VelocityComponent& velocity, float value)
 {
 	velocity.velocity.x = value;
 }
 
-/// <summary>
-/// VelocityComponent の Y 成分だけを上書きする。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">設定する Y 方向の移動量。</param>
 void MovementSystem::SetVelocityY(VelocityComponent& velocity, float value)
 {
 	velocity.velocity.y = value;
 }
 
-/// <summary>
-/// VelocityComponent の Z 成分だけを上書きする。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">設定する Z 方向の移動量。</param>
 void MovementSystem::SetVelocityZ(VelocityComponent& velocity, float value)
 {
 	velocity.velocity.z = value;
 }
 
-/// <summary>
-/// VelocityComponent に外力や技移動などの追加移動量を加算する。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">加算する 1 フレーム分の移動量。</param>
 void MovementSystem::AddVelocity(VelocityComponent& velocity, const Vector3& value)
 {
 	velocity.velocity += value;
 }
 
-/// <summary>
-/// VelocityComponent の Y 成分に移動量を加算する。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="value">加算する Y 方向の移動量。</param>
 void MovementSystem::AddVelocityY(VelocityComponent& velocity, float value)
 {
 	velocity.velocity.y += value;
 }
 
-/// <summary>
-/// 空中またはジャンプ・落下中の Player に重力を加算する。
-/// </summary>
-/// <param name="world">重力対象の Component を取得する World。</param>
 void MovementSystem::ApplyAirGravity(World& world)
 {
+	// 座標・性能・状態・速度が揃うオブジェクトを対象にする。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		TransformComponent* transform = world.GetTransform(object.id);
@@ -99,6 +67,7 @@ void MovementSystem::ApplyAirGravity(World& world)
 			continue;
 		}
 
+		// 成立中の投げは投げシステムが座標を設定するため、重力を適用しない。
 		if (state->currentActionState == PlayerActionState::ThrowLocked)
 		{
 			continue;
@@ -123,6 +92,7 @@ void MovementSystem::ApplyAirGravity(World& world)
 			continue;
 		}
 
+		// 上昇中と下降中で重力を切り替え、次に反映する縦速度を更新する。
 		state->isGrounded = false;
 		const float gravity = velocity->velocity.y > 0.0f
 			? characterParameter->parameter.riseGravityPerFrame
@@ -131,10 +101,6 @@ void MovementSystem::ApplyAirGravity(World& world)
 	}
 }
 
-/// <summary>
-/// VelocityComponent の移動量を TransformComponent のローカル座標へ反映する。
-/// </summary>
-/// <param name="world">移動対象の Component を取得する World。</param>
 void MovementSystem::ApplyVelocityToTransform(World& world)
 {
 	for (GameObject& object : world.GetGameObjects())
@@ -153,10 +119,6 @@ void MovementSystem::ApplyVelocityToTransform(World& world)
 	}
 }
 
-/// <summary>
-/// 攻撃中の movementKeys から今フレームの実移動差分を計算し、Transform へ反映する。
-/// </summary>
-/// <param name="world">攻撃中 Player の Component を取得する World。</param>
 void MovementSystem::ApplyAttackMovement(World& world)
 {
 	for (GameObject& object : world.GetGameObjects())
@@ -170,6 +132,7 @@ void MovementSystem::ApplyAttackMovement(World& world)
 			continue;
 		}
 
+		// 打撃・投げの始動以外では技の移動基準を解除する。
 		state->attackMovementAboveGround = false;
 		if (state->currentActionState != PlayerActionState::GroundAttack
 			&& state->currentActionState != PlayerActionState::AirAttack
@@ -242,11 +205,6 @@ void MovementSystem::ApplyAttackMovement(World& world)
 	}
 }
 
-/// <summary>実行中の技データを基準に、地上技と必殺技の重力を停止する。</summary>
-/// <param name="state">攻撃状態を確認する状態。</param>
-/// <param name="hitBox">実行中の技スロット。未取得なら通常の重力判定に任せる。</param>
-/// <param name="attackData">キャラクターへ割り当てた技データ。</param>
-/// <returns>地上技または必殺技を実行中ならtrue。</returns>
 bool MovementSystem::IsAttackGravitySuppressed(const StateComponent& state,
 	const HitBoxComponent* hitBox, const CharacterAttackDataComponent* attackData)
 {
@@ -266,10 +224,6 @@ bool MovementSystem::IsAttackGravitySuppressed(const StateComponent& state,
 		|| assignedAttack->attack.attackKind == AttackKind::Special;
 }
 
-/// <summary>攻撃固有の重力停止を除いた通常の重力適用条件を判定する。</summary>
-/// <param name="transform">既存の位置判定用引数。</param>
-/// <param name="state">接地状態。</param>
-/// <returns>非接地ならtrue。</returns>
 bool MovementSystem::ShouldApplyGravity(const TransformComponent& transform, const StateComponent& state)
 {
 	//if (state.currentActionState == PlayerActionState::VerticalJump
@@ -292,12 +246,6 @@ bool MovementSystem::ShouldApplyGravity(const TransformComponent& transform, con
 	//return TransformSystem::GetLocalPosition(transform).y > 0.0f;
 }
 
-/// <summary>
-/// 攻撃開始位置から見た相対移動量を、movementKeys から線形補間して取得する。
-/// </summary>
-/// <param name="movementKeys">打撃または投げの移動キー。</param>
-/// <param name="actionFrame">攻撃開始を 0 とする現在フレーム。</param>
-/// <returns>攻撃開始地点からの相対移動量。キーがない場合は 0。</returns>
 Vector2 MovementSystem::SampleAttackMovementOffset(
 	const std::vector<AttackMovementKeyData>& movementKeys, int actionFrame)
 {
@@ -306,6 +254,7 @@ Vector2 MovementSystem::SampleAttackMovementOffset(
 		return Vector2::Zero;
 	}
 
+	// 前後のキーを探し、先頭より前は開始位置から最初のキーへ寄せる。
 	auto [previousKey, nextKey] = KeyframeSearch::FindNeighbors(movementKeys, actionFrame);
 
 	if (!previousKey && nextKey)
@@ -321,6 +270,7 @@ Vector2 MovementSystem::SampleAttackMovementOffset(
 			1.0f);
 		return Vector2::Lerp(Vector2::Zero, nextKey->offset, rate);
 	}
+	// 最後のキーを過ぎたらオフセットを保持し、キー間だけ線形補間する。
 	if (previousKey && !nextKey)
 	{
 		return previousKey->offset;
@@ -341,12 +291,6 @@ Vector2 MovementSystem::SampleAttackMovementOffset(
 	return Vector2::Zero;
 }
 
-/// <summary>
-/// CharacterAttackDataComponent から現在攻撃スロットに対応する技データを探す。
-/// </summary>
-/// <param name="attackData">検索対象のキャラクター技データ。</param>
-/// <param name="attackSlotId">現在実行中の攻撃スロット ID。</param>
-/// <returns>見つかった割り当て技。存在しない場合は nullptr。</returns>
 const CharacterAssignedAttackData* MovementSystem::FindAssignedAttack(
 	const CharacterAttackDataComponent* attackData,
 	const std::string& attackSlotId)

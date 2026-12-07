@@ -12,22 +12,17 @@
 
 #include <memory>
 
-/// <summary>
-/// タイトル画面で使う UI 入力マップを有効にする。
-/// </summary>
 void TitleNavigationController::Enter()
 {
+	// UI用の入力へ切り替え、ショートカットの押下履歴を初期化する。
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
 	customizeKeyPressedLastFrame = false;
 	battleShortcutKeyPressedLastFrame = false;
 }
 
-/// <summary>
-/// メニューで確定した選択と開発用ショートカットから遷移先を決める。
-/// </summary>
-/// <param name="menuCommand">メニュー更新側が確定した操作。</param>
 void TitleNavigationController::Update(TitleMenuCommand menuCommand)
 {
+	// カスタマイズの要求を優先し、同じフレームの遷移を一つに絞る。
 	if (WasCustomizeTriggered() || menuCommand == TitleMenuCommand::OpenCustomize)
 	{
 		RequestCustomizeScene();
@@ -35,6 +30,7 @@ void TitleNavigationController::Update(TitleMenuCommand menuCommand)
 	}
 
 #if defined(_DEBUG)
+	// デバッグ時のBキーはセットアップを飛ばしてトレーニングへ進む。
 	if (WasBattleShortcutTriggered())
 	{
 		RequestTrainingScene();
@@ -42,40 +38,31 @@ void TitleNavigationController::Update(TitleMenuCommand menuCommand)
 	}
 #endif
 
+	// 通常のメニュー操作では、選択した対戦種別をセットアップに渡す。
 	if (menuCommand == TitleMenuCommand::StartTrainingSetup || menuCommand == TitleMenuCommand::StartBattleSetup)
 	{
 		RequestBattleSetupScene(menuCommand == TitleMenuCommand::StartBattleSetup);
 	}
 }
 
-/// <summary>
-/// 技調整画面へ入る P キーの押下開始を検出する。
-/// </summary>
-/// <returns>P キーが今フレーム押された場合は true。</returns>
 bool TitleNavigationController::WasCustomizeTriggered()
 {
+	// 前フレームからの押下開始を検出し、現在値を次の判定用に残す。
 	const bool pressed = (GetAsyncKeyState('P') & 0x8000) != 0;
 	const bool triggered = pressed && !customizeKeyPressedLastFrame;
 	customizeKeyPressedLastFrame = pressed;
 	return triggered;
 }
 
-/// <summary>
-/// セットアップを飛ばす開発用 B キーの押下開始を検出する。
-/// </summary>
-/// <returns>B キーが今フレーム押された場合は true。</returns>
 bool TitleNavigationController::WasBattleShortcutTriggered()
 {
+	// Bキーの押下開始だけを取り出し、長押し中の再要求を防ぐ。
 	const bool pressed = (GetAsyncKeyState('B') & 0x8000) != 0;
 	const bool triggered = pressed && !battleShortcutKeyPressedLastFrame;
 	battleShortcutKeyPressedLastFrame = pressed;
 	return triggered;
 }
 
-/// <summary>
-/// トレーニングと通常対戦で共有するセットアップへの切り替えを予約する。
-/// </summary>
-/// <param name="isBattle">通常対戦を選んだ場合はtrue。</param>
 void TitleNavigationController::RequestBattleSetupScene(bool isBattle)
 {
 	SceneManager::GetInstance().RequestChangeScene(
@@ -84,9 +71,6 @@ void TitleNavigationController::RequestBattleSetupScene(bool isBattle)
 			static_cast<int>(Application::GetHeight()), isBattle));
 }
 
-/// <summary>
-/// タイトルからカスタマイズ選択シーンへの切り替えを予約する。
-/// </summary>
 void TitleNavigationController::RequestCustomizeScene()
 {
 	SceneManager::GetInstance().RequestChangeScene(
@@ -95,13 +79,13 @@ void TitleNavigationController::RequestCustomizeScene()
 			static_cast<int>(Application::GetHeight())));
 }
 
-/// <summary>
-/// デバッグ用にセットアップなしでトレーニングを開始する。
-/// </summary>
 void TitleNavigationController::RequestTrainingScene()
 {
+	// 既定の対戦設定を使い、デバッグトレーニングの2PをCPUにする。
 	auto setup = BattleSetup::CreateDefaultBattleSetupData();
 	setup.players[1].cpuControlled = true;
+
+	// セットアップを挟まず、準備した設定でトレーニングを予約する。
 	SceneManager::GetInstance().RequestChangeScene(
 		std::make_unique<BattleScene>(
 			static_cast<int>(Application::GetWidth()),

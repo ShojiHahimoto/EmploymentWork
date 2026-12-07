@@ -44,6 +44,7 @@ namespace
 			return false;
 		}
 
+		// 指定パスを優先し、見つからなければ作業ディレクトリ別の素材パスを順に調べる。
 		const std::filesystem::path requestedPath = WithJsonExtension(std::filesystem::path(effectDataId));
 		const std::filesystem::path rootPath(EffectDataRootPath);
 		const std::vector<std::filesystem::path> candidatePaths =
@@ -256,9 +257,12 @@ namespace
 			return false;
 		}
 
+		// 発生時刻と個数は0以上、粒子の寿命は1フレーム以上にそろえる。
 		outEmitter.startFrame = std::max(0, GetInt(value, "startFrame", outEmitter.startFrame));
 		outEmitter.emitCount = std::max(0, GetInt(value, "emitCount", outEmitter.emitCount));
 		outEmitter.particleLifeFrames = std::max(1, GetInt(value, "particleLifeFrames", outEmitter.particleLifeFrames));
+
+		// 素材と合成方法を読み、不明な合成指定は加算合成にする。
 		outEmitter.texturePath = GetString(value, "texturePath", outEmitter.texturePath);
 		outEmitter.blendMode = ParseEffectBlendMode(GetString(value, "blendMode", "Additive"));
 		if (outEmitter.blendMode == EffectBlendMode::Unknown)
@@ -271,6 +275,7 @@ namespace
 		outEmitter.angularVelocityMin = GetFloat(value, "angularVelocityMin", outEmitter.angularVelocityMin);
 		outEmitter.angularVelocityMax = GetFloat(value, "angularVelocityMax", outEmitter.angularVelocityMax);
 
+		// 発生位置と散らばる範囲を読む。省略された成分は既定値を使う。
 		const JsonValue* baseOffset = value.Find("baseOffset");
 		if (baseOffset && baseOffset->IsObject())
 		{
@@ -283,6 +288,7 @@ namespace
 			outEmitter.spawnRange = GetVector2(*spawnRange, outEmitter.spawnRange);
 		}
 
+		// 粒子ごとに抽選する初速の範囲と、毎フレーム適用する加速度を読む。
 		const JsonValue* velocityMin = value.Find("velocityMin");
 		if (velocityMin && velocityMin->IsObject())
 		{
@@ -301,6 +307,7 @@ namespace
 			outEmitter.acceleration = GetVector2(*acceleration, outEmitter.acceleration);
 		}
 
+		// 粒子の寿命に沿って補間する始点と終点の色を読む。
 		const JsonValue* startColor = value.Find("startColor");
 		if (startColor && startColor->IsObject())
 		{
@@ -317,12 +324,9 @@ namespace
 	}
 }
 
-/// <summary>指定 EffectData ID に対応する JSON を読み込む。</summary>
-/// <param name="effectDataId">assets/EffectData 配下のエフェクト ID。</param>
-/// <param name="outEffectData">読み込んだエフェクトデータの書き込み先。</param>
-/// <returns>読み込みに成功した場合は true。</returns>
 bool EffectDataLoader::LoadEffectData(const std::string& effectDataId, EffectData& outEffectData)
 {
+	// IDからファイルを探し、JSONのルートがオブジェクトの場合だけ出力を初期化する。
 	std::filesystem::path effectPath;
 	if (!ResolveEffectDataPath(effectDataId, effectPath))
 	{
@@ -336,12 +340,14 @@ bool EffectDataLoader::LoadEffectData(const std::string& effectDataId, EffectDat
 		return false;
 	}
 
+	// 全体の再生設定を既定値から組み立て、JSONにある項目を反映する。
 	outEffectData = EffectData();
 	outEffectData.effectDataId = GetString(root, "effectDataId", effectDataId);
 	outEffectData.displayName = GetString(root, "displayName", outEffectData.effectDataId);
 	outEffectData.totalFrames = std::max(1, GetInt(root, "totalFrames", outEffectData.totalFrames));
 	outEffectData.loop = GetBool(root, "loop", outEffectData.loop);
 
+	// エミッター配列のうち、設定オブジェクトとして読めたものだけを登録する。
 	const JsonValue* emitters = root.Find("emitters");
 	if (emitters && emitters->IsArray())
 	{
@@ -364,9 +370,6 @@ bool EffectDataLoader::LoadEffectData(const std::string& effectDataId, EffectDat
 	return true;
 }
 
-/// <summary>現在のシーンが準備したエフェクト定義を取得する。</summary>
-/// <param name="effectDataId">参照するエフェクトID。</param>
-/// <returns>定義が存在しない場合はnullptr。</returns>
 const EffectData *EffectDataManager::GetEffectData(const std::string &effectDataId)
 {
 	const auto *scene = SceneManager::GetInstance().GetCurrentScene();

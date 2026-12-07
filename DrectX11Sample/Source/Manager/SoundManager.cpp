@@ -89,18 +89,12 @@ namespace
 	}
 }
 
-/// <summary>アプリ全体で共有する SoundManager インスタンスを取得する。</summary>
-/// <returns>SoundManager の唯一のインスタンス。</returns>
 SoundManager& SoundManager::GetInstance()
 {
 	static SoundManager instance;
 	return instance;
 }
 
-/// <summary>DirectXTK AudioEngine を初期化する。既に初期化済みなら何もしない。</summary>
-/// <param name="loader">音量設定の読み込みを担当するワーカー。</param>
-/// <param name="writer">音量設定の保存を担当するワーカー。</param>
-/// <returns>初期化済み、または初期化に成功した場合は true。</returns>
 bool SoundManager::Initialize(LoadWorker &loader, SaveWorker &writer)
 {
 	if (audioEngine)
@@ -130,7 +124,6 @@ bool SoundManager::Initialize(LoadWorker &loader, SaveWorker &writer)
 	}
 }
 
-/// <summary>AudioEngine と再生中 SE のフレーム更新を行う。</summary>
 void SoundManager::Update()
 {
 	ApplySettingsResults();
@@ -158,7 +151,6 @@ void SoundManager::Update()
 	}
 }
 
-/// <summary>アプリ終了時に音声リソースを解放する。シーン遷移時には呼ばない。</summary>
 void SoundManager::Shutdown()
 {
 	loadWorker = nullptr;
@@ -185,8 +177,6 @@ void SoundManager::Shutdown()
 	}
 }
 
-/// <summary>準備済みの指定IDのSEを再生する。</summary>
-/// <param name="soundId">再生する SE の音源 ID。</param>
 void SoundManager::PlaySE(const std::string& soundId)
 {
 	if (soundId.empty())
@@ -216,8 +206,6 @@ void SoundManager::PlaySE(const std::string& soundId)
 	}
 }
 
-/// <summary>指定 ID の BGM を再生する。別 BGM が再生中なら停止してから切り替える。</summary>
-/// <param name="soundId">再生する BGM の音源 ID。</param>
 void SoundManager::PlayBGM(const std::string& soundId)
 {
 	if (soundId.empty())
@@ -264,19 +252,15 @@ void SoundManager::PlayBGM(const std::string& soundId)
 	}
 }
 
-/// <summary>指定 ID の再生中 SE を停止する。通常の one-shot SE は停止管理しないため、現状は将来のループSE用の入口。</summary>
-/// <param name="soundId">停止する SE の音源 ID。</param>
 void SoundManager::StopSE(const std::string& soundId)
 {
 	(void)soundId;
 }
 
-/// <summary>再生中の SE をすべて停止する。通常の one-shot SE は DirectXTK 側に寿命管理を任せる。</summary>
 void SoundManager::StopAllSE()
 {
 }
 
-/// <summary>現在再生中の BGM を停止する。</summary>
 void SoundManager::StopBGM()
 {
 	try
@@ -301,59 +285,43 @@ void SoundManager::StopBGM()
 	}
 }
 
-/// <summary>指定した音源 ID が読み込み済みか確認する。</summary>
-/// <param name="soundId">確認する音源 ID。</param>
-/// <returns>読み込み済みなら true。</returns>
 bool SoundManager::IsSoundLoaded(const std::string& soundId) const
 {
 	return soundResources.find(soundId) != soundResources.end();
 }
 
-/// <summary>全音声に掛けるマスター音量を設定する。</summary>
-/// <param name="volume">0.0 ～ 1.0 の音量値。</param>
 void SoundManager::SetMasterVolume(float volume)
 {
 	masterVolume = ClampVolume(volume);
 	ApplyBGMVolume();
 }
 
-/// <summary>BGM に掛ける音量を設定する。再生中 BGM には即時反映する。</summary>
-/// <param name="volume">0.0 ～ 1.0 の音量値。</param>
 void SoundManager::SetBGMVolume(float volume)
 {
 	bgmVolume = ClampVolume(volume);
 	ApplyBGMVolume();
 }
 
-/// <summary>SE に掛ける音量を設定する。one-shot SE のため次回再生分から反映する。</summary>
-/// <param name="volume">0.0 ～ 1.0 の音量値。</param>
 void SoundManager::SetSEVolume(float volume)
 {
 	seVolume = ClampVolume(volume);
 }
 
-/// <summary>現在のマスター音量を取得する。</summary>
-/// <returns>0.0 ～ 1.0 の音量値。</returns>
 float SoundManager::GetMasterVolume() const
 {
 	return masterVolume;
 }
 
-/// <summary>現在の BGM 音量を取得する。</summary>
-/// <returns>0.0 ～ 1.0 の音量値。</returns>
 float SoundManager::GetBGMVolume() const
 {
 	return bgmVolume;
 }
 
-/// <summary>現在の SE 音量を取得する。</summary>
-/// <returns>0.0 ～ 1.0 の音量値。</returns>
 float SoundManager::GetSEVolume() const
 {
 	return seVolume;
 }
 
-/// <summary>音量設定の読み込みを依頼する。</summary>
 void SoundManager::LoadAudioSettings()
 {
 	if (loadWorker && !pendingSettingsLoad.valid() && !pendingSettingsSave.valid())
@@ -365,7 +333,6 @@ void SoundManager::LoadAudioSettings()
 	}
 }
 
-/// <summary>音量設定の保存を依頼する。</summary>
 void SoundManager::SaveAudioSettings()
 {
 	if (saveWorker && !pendingSettingsLoad.valid() && !pendingSettingsSave.valid())
@@ -377,9 +344,6 @@ void SoundManager::SaveAudioSettings()
 	}
 }
 
-/// <summary>音量設定を JSON から読み込む。</summary>
-/// <param name="settings">ファイルに記載がない項目の既定値。</param>
-/// <returns>読み込み結果。失敗時は空。</returns>
 std::optional<SoundManager::AudioSettings> SoundManager::ReadAudioSettings(AudioSettings settings)
 {
 	std::ifstream file(AudioSettingsPath, std::ios::binary);
@@ -414,9 +378,6 @@ std::optional<SoundManager::AudioSettings> SoundManager::ReadAudioSettings(Audio
 	return settings;
 }
 
-/// <summary>音量設定を JSON へ保存する。</summary>
-/// <param name="settings">保存ボタンを押した時の設定。</param>
-/// <returns>保存に成功した場合は true。</returns>
 bool SoundManager::WriteAudioSettings(const AudioSettings &settings)
 {
 	const std::filesystem::path savePath(AudioSettingsPath);
@@ -452,9 +413,9 @@ bool SoundManager::WriteAudioSettings(const AudioSettings &settings)
 	return !file.fail();
 }
 
-/// <summary>ワーカーの結果をメインスレッドで受け取る。</summary>
 void SoundManager::ApplySettingsResults()
 {
+	// フレーム更新を待たせず、完了した依頼だけを取り出す。
 	const auto ready = [](const auto &future)
 	{
 		return future.valid() && future.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
@@ -464,6 +425,7 @@ void SoundManager::ApplySettingsResults()
 	{
 		if (ready(pendingSettingsLoad))
 		{
+			// 設定を置き換え、すでに再生中のBGMにも音量を反映する。
 			if (const auto settings = pendingSettingsLoad.get())
 			{
 				masterVolume = settings->master;
@@ -484,11 +446,9 @@ void SoundManager::ApplySettingsResults()
 	}
 }
 
-/// <summary>RIFF/WAVEのPCMデータをCPUメモリへ読み込む。</summary>
-/// <param name="path">音源へのパス。既存のassets/Sound基準のパス解決も行う。</param>
-/// <returns>読み込み済み音源。欠落または未対応形式の場合は空。</returns>
 SoundManager::PreparedSound SoundManager::PrepareSound(const std::string &path)
 {
+	// 音源パスを解決し、先頭にRIFF/WAVEの識別子があるファイルを対象にする。
 	std::filesystem::path resolved;
 	if (!ResolveSoundPath(path, resolved))
 	{
@@ -510,6 +470,7 @@ SoundManager::PreparedSound SoundManager::PrepareSound(const std::string &path)
 	std::size_t sampleSize = 0;
 	bool hasFormat = false;
 
+	// チャンクの境界と偶数バイト境界のパディングを踏まえ、形式とサンプル位置を取り出す。
 	for (std::size_t offset = 12; bytes.size() - offset >= 8;)
 	{
 		std::uint32_t size = 0;
@@ -538,6 +499,7 @@ SoundManager::PreparedSound SoundManager::PrepareSound(const std::string &path)
 		}
 	}
 
+	// PCM形式とサンプルのブロック境界がそろった音源だけを登録用にまとめる。
 	if (!hasFormat || format.wFormatTag != WAVE_FORMAT_PCM || !format.nBlockAlign ||
 		!sampleSize || sampleSize % format.nBlockAlign != 0)
 	{
@@ -546,6 +508,7 @@ SoundManager::PreparedSound SoundManager::PrepareSound(const std::string &path)
 		return {};
 	}
 
+	// 形式情報を先頭に置き、続けてサンプルをコピーして1つのバッファで渡す。
 	PreparedSound sound;
 	sound.audioOffset = sizeof(format);
 	sound.audioBytes = sampleSize;
@@ -556,14 +519,9 @@ SoundManager::PreparedSound SoundManager::PrepareSound(const std::string &path)
 	return sound;
 }
 
-/// <summary>メインスレッドでデコード済み音源を再生エンジンへ登録する。</summary>
-/// <param name="soundId">再生時に参照するID。</param>
-/// <param name="sound">準備済みPCMデータ。登録時に所有権を移す。</param>
-/// <param name="loop">ループ再生する場合はtrue。</param>
-/// <param name="bgm">BGMとして登録する場合はtrue。</param>
-/// <returns>登録済みまたは登録に成功した場合はtrue。</returns>
 bool SoundManager::RegisterSound(const std::string &soundId, PreparedSound sound, bool loop, bool bgm)
 {
+	// 登録済みIDは既存の音源を使い、新規登録にはエンジンと準備済みのデータが必要。
 	if (soundResources.contains(soundId))
 	{
 		return true;
@@ -576,6 +534,7 @@ bool SoundManager::RegisterSound(const std::string &soundId, PreparedSound sound
 
 	try
 	{
+		// 音源にバッファの所有権を渡し、IDと再生種別を登録する。
 		const auto *format = reinterpret_cast<const WAVEFORMATEX *>(sound.data.get());
 		const auto *samples = sound.data.get() + sound.audioOffset;
 		SoundResource resource;
@@ -595,7 +554,6 @@ bool SoundManager::RegisterSound(const std::string &soundId, PreparedSound sound
 	}
 }
 
-/// <summary>BGM インスタンスに現在のマスター音量と BGM 音量を反映する。</summary>
 void SoundManager::ApplyBGMVolume()
 {
 	if (currentBgmId.empty())
@@ -619,9 +577,6 @@ void SoundManager::ApplyBGMVolume()
 	}
 }
 
-/// <summary>外部から来た音量値を 0.0 ～ 1.0 に丸める。</summary>
-/// <param name="volume">丸める音量値。</param>
-/// <returns>0.0 ～ 1.0 に丸めた値。</returns>
 float SoundManager::ClampVolume(float volume)
 {
 	if (volume < 0.0f)

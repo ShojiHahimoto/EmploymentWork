@@ -97,16 +97,11 @@ std::string CommandArrows(AttackCommandId command)
 }
 }
 
-/// <summary>初期画面サイズと編集対象を保持する。</summary>
-/// <param name="width">初期画面幅。</param>
-/// <param name="height">初期画面高さ。</param>
 CustomizeCharacterFlowController::CustomizeCharacterFlowController(int width, int height)
 	: width(width), height(height)
 {
 }
 
-/// <summary>共通エディター素材とプレビューのモデルおよび汎用モーションを要求する。</summary>
-/// <param name="request">シーン遷移時のロード要求。</param>
 void CustomizeCharacterFlowController::DescribeLoad(SceneLoadRequest &request) const
 {
 	request.uiImageIds = {"header", "header_accent", "panel", "button", "button_primary_clean",
@@ -115,17 +110,12 @@ void CustomizeCharacterFlowController::DescribeLoad(SceneLoadRequest &request) c
 	request.motionIds = {"Common/Idle", "Common/JumpStart", "Common/JumpLoop"};
 }
 
-/// <summary>準備済みの下書きを受け取る。</summary>
-/// <param name="prepared">ロードワーカーが準備した下書きと技一覧。</param>
 void CustomizeCharacterFlowController::ApplyPrepared(CustomizeCharacterEditorController prepared)
 {
 	editor = std::move(prepared);
 	name = editor.GetCharacterNameBuffer().data();
 }
 
-/// <summary>入力と待機プレビューを開始する。</summary>
-/// <param name="world">プレビュー用 World。</param>
-/// <param name="writer">キャラクター保存ワーカー。</param>
 void CustomizeCharacterFlowController::Enter(World &world, SaveWorker *writer)
 {
 	saveWorker = writer;
@@ -133,15 +123,11 @@ void CustomizeCharacterFlowController::Enter(World &world, SaveWorker *writer)
 	ResetPreview(world, nullptr);
 }
 
-/// <summary>プレビュー用の描画リソースを解放する。</summary>
 void CustomizeCharacterFlowController::Exit()
 {
 	Renderer::ReleaseRenderTexture(preview);
 }
 
-/// <summary>更新先の画面サイズを設定する。</summary>
-/// <param name="width">新しい画面幅。</param>
-/// <param name="height">新しい画面高さ。</param>
 void CustomizeCharacterFlowController::Resize(int width, int height)
 {
 	if (width > 0 && height > 0)
@@ -151,8 +137,6 @@ void CustomizeCharacterFlowController::Resize(int width, int height)
 	}
 }
 
-/// <summary>入力を処理し、プレビューを一フレーム進める。</summary>
-/// <param name="world">プレビュー用 World。</param>
 void CustomizeCharacterFlowController::Update(World &world)
 {
 	PollSave();
@@ -176,9 +160,6 @@ void CustomizeCharacterFlowController::Update(World &world)
 	UpdatePreview(world);
 }
 
-/// <summary>プレビューと操作パネルを順に描画する。</summary>
-/// <param name="world">プレビュー用 World。</param>
-/// <param name="renderer">専用UIの描画先。</param>
 void CustomizeCharacterFlowController::Draw(World &world, Renderer &renderer) const
 {
 	Renderer::DrawScreenRect({0, 0, width, height}, Color(.94f, .95f, .97f, 1));
@@ -186,8 +167,6 @@ void CustomizeCharacterFlowController::Draw(World &world, Renderer &renderer) co
 	DrawPreview(world);
 }
 
-/// <summary>名前と全割り当てを履歴用に取得する。</summary>
-/// <returns>現在の編集状態。</returns>
 CustomizeCharacterFlowController::Snapshot CustomizeCharacterFlowController::Capture() const
 {
 	Snapshot result;
@@ -201,8 +180,6 @@ CustomizeCharacterFlowController::Snapshot CustomizeCharacterFlowController::Cap
 	return result;
 }
 
-/// <summary>履歴の名前と割り当てを下書きへ戻す。</summary>
-/// <param name="snapshot">適用する編集状態。</param>
 void CustomizeCharacterFlowController::Restore(const Snapshot &snapshot)
 {
 	name = snapshot.name;
@@ -214,7 +191,6 @@ void CustomizeCharacterFlowController::Restore(const Snapshot &snapshot)
 	}
 }
 
-/// <summary>名前欄の連続入力を一操作として確定する。</summary>
 void CustomizeCharacterFlowController::CommitName()
 {
 	if (!nameEdit)
@@ -230,8 +206,6 @@ void CustomizeCharacterFlowController::CommitName()
 	nameEdit.reset();
 }
 
-/// <summary>変更前の状態を履歴に積み、古い分岐を破棄する。</summary>
-/// <param name="before">変更前の編集状態。</param>
 void CustomizeCharacterFlowController::Record(Snapshot before)
 {
 	if (undo.size() >= HistoryLimit)
@@ -243,7 +217,6 @@ void CustomizeCharacterFlowController::Record(Snapshot before)
 	redo.clear();
 }
 
-/// <summary>最後に確定した編集を取り消す。</summary>
 void CustomizeCharacterFlowController::Undo()
 {
 	CommitName();
@@ -255,7 +228,6 @@ void CustomizeCharacterFlowController::Undo()
 	}
 }
 
-/// <summary>取り消した編集をやり直す。</summary>
 void CustomizeCharacterFlowController::Redo()
 {
 	CommitName();
@@ -267,7 +239,6 @@ void CustomizeCharacterFlowController::Redo()
 	}
 }
 
-/// <summary>共通ヘッダーと二つのリストを登録して入力を処理する。</summary>
 void CustomizeCharacterFlowController::BuildUI()
 {
 	auto frame = GameUI::UIInputSystem::GetFrame();
@@ -309,8 +280,6 @@ void CustomizeCharacterFlowController::BuildUI()
 	root.EndFrame();
 }
 
-/// <summary>編集対象の技スロットをカテゴリ別のスクロール領域に並べる。</summary>
-/// <param name="bounds">割り当てパネル内の表示領域。</param>
 void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 {
 	const int listWidth = bounds.right - bounds.left - 8;
@@ -385,8 +354,6 @@ void CustomizeCharacterFlowController::BuildSlots(const GameUI::Rect &bounds)
 	root.EndScrollArea();
 }
 
-/// <summary>選択中の割り当て枠に対応する作成済み技だけを右に表示する。</summary>
-/// <param name="bounds">右パネルの内側矩形。</param>
 void CustomizeCharacterFlowController::BuildPicker(const GameUI::Rect &bounds)
 {
 	if (pickingBackThrow)
@@ -443,11 +410,6 @@ void CustomizeCharacterFlowController::BuildPicker(const GameUI::Rect &bounds)
 	root.EndScrollArea();
 }
 
-/// <summary>技のフレーム情報と必要な場合だけコマンドを描画する。</summary>
-/// <param name="id">行の入力ID。</param>
-/// <param name="attack">値を表示する技。</param>
-/// <param name="bounds">フレーム情報とコマンドの領域。</param>
-/// <param name="command">必殺技の方向列も表示するか。</param>
 void CustomizeCharacterFlowController::AddAttackFields(std::string_view id, const AttackData &attack,
 	const GameUI::Rect &bounds, bool command)
 {
@@ -467,9 +429,6 @@ void CustomizeCharacterFlowController::AddAttackFields(std::string_view id, cons
 	}
 }
 
-/// <summary>ボタンとキャンセル入力を編集・保存・プレビューへ振り分ける。</summary>
-/// <param name="world">プレビュー用 World。</param>
-/// <param name="wasEditingText">入力処理の前に名前欄を編集中だったか。</param>
 void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText)
 {
 	const auto &input = GameUI::UIInputSystem::GetFrame();
@@ -627,7 +586,6 @@ void CustomizeCharacterFlowController::ApplyUI(World &world, bool wasEditingText
 	}
 }
 
-/// <summary>保存中でなければキャラクタースロット一覧に戻る。</summary>
 void CustomizeCharacterFlowController::NavigateBack()
 {
 	if (!pendingSave.valid())
@@ -637,7 +595,6 @@ void CustomizeCharacterFlowController::NavigateBack()
 	}
 }
 
-/// <summary>クリック時点の下書きを共通保存ワーカーに渡す。</summary>
 void CustomizeCharacterFlowController::Save()
 {
 	if (!saveWorker || pendingSave.valid())
@@ -655,7 +612,6 @@ void CustomizeCharacterFlowController::Save()
 	});
 }
 
-/// <summary>保存完了を待機せずに取得し、結果を表示する。</summary>
 void CustomizeCharacterFlowController::PollSave()
 {
 	if (!pendingSave.valid() || pendingSave.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -690,9 +646,6 @@ void CustomizeCharacterFlowController::PollSave()
 	}
 }
 
-/// <summary>位置・速度・状態・モーションを初期化し、指定の技を最初から再生する。</summary>
-/// <param name="world">プレビュー専用 World。</param>
-/// <param name="attack">再生する技。nullptr の場合は待機から開始。</param>
 void CustomizeCharacterFlowController::ResetPreview(World &world, const AttackData *attack)
 {
 	world.Clear();
@@ -743,8 +696,6 @@ void CustomizeCharacterFlowController::ResetPreview(World &world, const AttackDa
 	}
 }
 
-/// <summary>対戦と同じ順で一体分の状態、重力、実移動、着地と姿勢を更新する。</summary>
-/// <param name="world">プレビュー専用 World。</param>
 void CustomizeCharacterFlowController::UpdatePreview(World &world)
 {
 	if (world.GetGameObjects().empty())
@@ -782,7 +733,6 @@ void CustomizeCharacterFlowController::UpdatePreview(World &world)
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 }
 
-/// <summary>表示領域以上の解像度でプレビューの描画先を確保する。</summary>
 void CustomizeCharacterFlowController::ResizePreviewTexture()
 {
 	if (previewRegion.IsEmpty())
@@ -809,8 +759,6 @@ void CustomizeCharacterFlowController::ResizePreviewTexture()
 	preview = replacement;
 }
 
-/// <summary>キャラを追うカメラでプレビューを描画する。</summary>
-/// <param name="world">プレビュー用 World。</param>
 void CustomizeCharacterFlowController::DrawPreview(World &world) const
 {
 	if (!preview.renderTargetView || previewRegion.IsEmpty() || world.GetGameObjects().empty())

@@ -20,17 +20,25 @@ namespace
 
 	struct Aabb2D
 	{
+		// 矩形の左端X。
 		float minX = 0.0f;
+		// 矩形の右端X。
 		float maxX = 0.0f;
+		// 矩形の下端Y。
 		float minY = 0.0f;
+		// 矩形の上端Y。
 		float maxY = 0.0f;
 	};
 
 	struct PlayerPushBoxRuntime
 	{
+		// 押し合い補正の対象プレイヤーID。
 		GameObjectId objectId = INVALID_GAME_OBJECT_ID;
+		// 補正後の座標を反映する変換コンポーネント。
 		TransformComponent* transform = nullptr;
+		// 向きや行動を参照する状態コンポーネント。
 		StateComponent* state = nullptr;
+		// 押し合い矩形を取得する判定コンポーネント。
 		HitBoxComponent* hitBox = nullptr;
 	};
 
@@ -316,10 +324,6 @@ namespace
 	}
 }
 
-/// <summary>左右の並びを保ち、プッシュボックスを壁際に並べる。</summary>
-/// <param name="world">選手を生成済みの対戦World。</param>
-/// <param name="rightWall">右壁に寄せる場合はtrue。</param>
-/// <param name="leftSide">左側に置くプレイヤー番号。</param>
 void EmbedResolveSystem::PlacePlayersAtWall(World& world, bool rightWall, int leftSide)
 {
 	TransformComponent* transforms[2]{};
@@ -354,27 +358,23 @@ void EmbedResolveSystem::PlacePlayersAtWall(World& world, bool rightWall, int le
 	}
 }
 
-/// <summary>壁、押し合い、必要に応じて従来の原点基準の床制約を解決する。</summary>
-/// <param name="world">対象World。</param>
-/// <param name="resolveLegacyGround">従来の原点基準の床制約も適用する場合はtrue。</param>
 void EmbedResolveSystem::Update(World& world, bool resolveLegacyGround)
 {
+	// 壁の範囲に収めた後で押し合いと画角を調整し、その補正で生じた重なりやはみ出しを再調整する。
 	ResolveWallBounds(world);
 	ResolvePlayerPushBoxes(world);
 	ResolveCameraViewBounds(world);
 	ResolvePlayerPushBoxes(world);
 	ResolveCameraViewBounds(world);
 	ResolveWallBounds(world);
+
+	// 原点基準の接地を使う呼び出し元だけ、水平補正の後で床も処理する。
 	if (resolveLegacyGround)
 	{
 		ResolveTemporaryGround(world);
 	}
 }
 
-/// <summary>
-/// Player の PushBox がステージ左右端を越えないよう補正する。
-/// </summary>
-/// <param name="world">補正対象の Component を取得する World。</param>
 void EmbedResolveSystem::ResolveWallBounds(World& world)
 {
 	for (GameObject& object : world.GetGameObjects())
@@ -385,6 +385,7 @@ void EmbedResolveSystem::ResolveWallBounds(World& world)
 			continue;
 		}
 
+		// 原点ではなく、押し合い矩形の外端が壁を越えた分を補正する。
 		const Aabb2D aabb = BuildAabb(*player.transform, *player.state, player.hitBox->pushBox);
 		if (aabb.minX < EmbedResolveSystem::StageMinX)
 		{
@@ -397,12 +398,9 @@ void EmbedResolveSystem::ResolveWallBounds(World& world)
 	}
 }
 
-/// <summary>
-/// Player の PushBox がメインカメラの画角外へ出ないよう補正する。
-/// </summary>
-/// <param name="world">補正対象の Component と ActiveCamera を保持する World。</param>
 void EmbedResolveSystem::ResolveCameraViewBounds(World& world)
 {
+	// 表示範囲の計算に使うカメラと座標を取得する。
 	if (!world.HasActiveCamera())
 	{
 		return;
@@ -423,6 +421,7 @@ void EmbedResolveSystem::ResolveCameraViewBounds(World& world)
 			continue;
 		}
 
+		// プレイヤーの奥行きに合わせて表示できる横範囲を求める。
 		const Vector3 playerPosition = TransformSystem::GetLocalPosition(*player.transform);
 		float visibleMinX = 0.0f;
 		float visibleMaxX = 0.0f;
@@ -448,12 +447,9 @@ void EmbedResolveSystem::ResolveCameraViewBounds(World& world)
 	}
 }
 
-/// <summary>
-/// Player 同士の PushBox めり込みを横方向に解消する。
-/// </summary>
-/// <param name="world">補正対象の Component を取得する World。</param>
 void EmbedResolveSystem::ResolvePlayerPushBoxes(World& world)
 {
+	// プレイヤーを集め、同じ組を二度処理しない順序で押し合いを解く。
 	std::vector<GameObjectId> playerIds;
 	for (const GameObject& object : world.GetGameObjects())
 	{
@@ -480,12 +476,9 @@ void EmbedResolveSystem::ResolvePlayerPushBoxes(World& world)
 	}
 }
 
-/// <summary>
-/// 仮の地面判定として y <= 0 を接地扱いに補正する。
-/// </summary>
-/// <param name="world">接地補正対象の Component を取得する World。</param>
 void EmbedResolveSystem::ResolveTemporaryGround(World& world)
 {
+	// 旧方式では原点Yを基準に接地扱いを決める。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		TransformComponent* transform = world.GetTransform(object.id);
@@ -497,6 +490,7 @@ void EmbedResolveSystem::ResolveTemporaryGround(World& world)
 		}
 
 		Vector3 position = TransformSystem::GetLocalPosition(*transform);
+		// 床に達したら原点をY=0へ戻し、縦速度を止める。
 		if (position.y <= 0.0f)
 		{
 			position.y = 0.0f;
@@ -510,9 +504,6 @@ void EmbedResolveSystem::ResolveTemporaryGround(World& world)
 	}
 }
 
-/// <summary>全姿勢に床の下限を適用し、実移動と見た目の接地を分けて解決する。</summary>
-/// <param name="world">床接触を評価済みの対戦World。</param>
-/// <param name="applyVisual">描画直前の補正も更新する場合はtrue。</param>
 void EmbedResolveSystem::ResolvePoseGround(World& world, bool applyVisual)
 {
 	constexpr float contactTolerance = 0.025f;

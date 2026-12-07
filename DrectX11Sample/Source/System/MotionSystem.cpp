@@ -99,34 +99,16 @@ namespace
 
 }
 
-/// <summary>モデル付き GameObject の姿勢 Component を初期化し、毎フレーム描画用スキニング行列へ更新する。</summary>
-/// <param name="world">ModelComponent と SkeletonPoseComponent を検索する World。
-/// 対象World。</param>
-/// <param name="syncState">対戦状態に再生対象を同期する場合true。タイトルの演出再生ではfalse。
-/// 対戦状態から再生対象を同期する場合true。</param>
-/// <param name="presentationAttack">状態同期をしない演出の攻撃データ。待機中はnullptr。
-/// 演出再生中の攻撃データ。通常再生はnullptr。</param>
-/// <remarks>姿勢と再生時計を更新する。タイトル用の演出では状態同期を無効にできる。</remarks>
 void MotionSystem::Update(World& world, bool syncState, const AttackData* presentationAttack)
 {
 	UpdatePose(world, syncState, presentationAttack, false, false);
 }
 
-/// <summary>対戦プレイヤーの姿勢から床へ接触する高さを計算する。</summary>
-/// <param name="world">対戦World。</param>
-/// <param name="predict">trueなら再生状態を変更せず、接触判定前の床位置を測る。</param>
-/// <param name="syncState">対戦ステートとモーションを同期する場合はtrue。</param>
 void MotionSystem::EvaluateBattleFloor(World& world, bool predict, bool syncState)
 {
 	UpdatePose(world, syncState, nullptr, true, predict);
 }
 
-/// <summary>モーション姿勢を評価し、必要に応じて床接触の高さを測る。</summary>
-/// <param name="world">対象World。</param>
-/// <param name="syncState">対戦ステートに再生を同期する場合はtrue。</param>
-/// <param name="presentationAttack">演出用の攻撃データ。対戦ではnullptr。</param>
-/// <param name="measureFloor">対戦プレイヤーの床接触を測る場合はtrue。</param>
-/// <param name="predict">評価を一時コピー上で行う場合はtrue。</param>
 void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* presentationAttack,
 	bool measureFloor, bool predict)
 {
@@ -303,12 +285,6 @@ void MotionSystem::UpdatePose(World& world, bool syncState, const AttackData* pr
 }
 
 
-/// <summary>
-/// 現在の PlayerActionState と実行中攻撃スロットから MotionPlayerComponent の再生対象を更新する。
-/// </summary>
-/// <param name="world">State / HitBox / CharacterAttackData を取得する World。</param>
-/// <param name="objectId">同期対象の GameObject ID。</param>
-/// <param name="player">更新する MotionPlayerComponent。</param>
 void MotionSystem::SyncMotionPlayerFromState(
 	World& world,
 	GameObjectId objectId,
@@ -355,6 +331,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 			return;
 		}
 
+		// 再生対象や行動が切り替わったときは、直前姿勢を遷移元として扱う。
 		const bool restarted = !player.stateDriven
 			|| player.motionDataId != commonMotionDataId
 			|| player.boundActionState != state->currentActionState;
@@ -439,6 +416,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 		return;
 	}
 
+	// 同じモーションを使う技でも、スロットや行動の開始が変われば再生し直す。
 	const bool restarted = !player.stateDriven
 		|| player.motionDataId != assignedAttack->attack.motionDataId
 		|| player.boundActionState != state->currentActionState
@@ -469,12 +447,6 @@ void MotionSystem::SyncMotionPlayerFromState(
 	}
 }
 
-/// <summary>
-/// CharacterAttackDataComponent から指定 slotId の技データを探す。
-/// </summary>
-/// <param name="attackData">検索対象の CharacterAttackDataComponent。</param>
-/// <param name="attackSlotId">検索する攻撃スロット ID。</param>
-/// <returns>見つかった割り当て技。存在しない場合は nullptr。</returns>
 const CharacterAssignedAttackData* MotionSystem::FindAssignedAttack(
 	const CharacterAttackDataComponent* attackData,
 	const std::string& attackSlotId)
@@ -495,11 +467,6 @@ const CharacterAssignedAttackData* MotionSystem::FindAssignedAttack(
 	return nullptr;
 }
 
-/// <summary>
-/// PlayerActionState に対応する汎用 MotionData ID を取得する。
-/// </summary>
-/// <param name="state">確認する PlayerActionState と補助状態。</param>
-/// <returns>Common Motion の ID。未対応の場合は空文字。</returns>
 const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 {
 	switch (state.currentActionState)
@@ -547,12 +514,6 @@ const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 	}
 }
 
-/// <summary>
-/// モーション遷移時のブレンドフレーム数を取得する。全体設定が無効なら即時に切り替える。
-/// </summary>
-/// <param name="previousActionState">遷移前の PlayerActionState。</param>
-/// <param name="nextActionState">遷移後の PlayerActionState。</param>
-/// <returns>ブレンドするフレーム数。0 の場合は即時切り替え。</returns>
 int MotionSystem::GetMotionBlendFrames(PlayerActionState previousActionState, PlayerActionState nextActionState)
 {
 	if (!EnableMotionTransitionBlend || previousActionState == nextActionState)
@@ -563,19 +524,13 @@ int MotionSystem::GetMotionBlendFrames(PlayerActionState previousActionState, Pl
 	return ShouldBlendIntoActionState(nextActionState) ? DefaultCommonBlendFrames : NoMotionBlendFrames;
 }
 
-/// <summary>
-/// モーション切り替え直前に表示されていた姿勢を保存し、必要ならブレンドを開始する。
-/// </summary>
-/// <param name="player">ブレンド情報を書き込む MotionPlayerComponent。</param>
-/// <param name="currentPose">遷移直前に SkeletonPoseComponent が保持していた表示中姿勢。</param>
-/// <param name="previousActionState">遷移前の PlayerActionState。</param>
-/// <param name="nextActionState">遷移後の PlayerActionState。</param>
 void MotionSystem::StartMotionBlend(
 	MotionPlayerComponent& player,
 	const SkeletonPoseComponent& currentPose,
 	PlayerActionState previousActionState,
 	PlayerActionState nextActionState)
 {
+	// 遷移先の行動と現在姿勢から、補間を設定できるか判定する。
 	const int blendFrames = player.stateDriven
 		? GetMotionBlendFrames(previousActionState, nextActionState)
 		: NoMotionBlendFrames;
@@ -590,6 +545,7 @@ void MotionSystem::StartMotionBlend(
 		return;
 	}
 
+	// 補間の開始位置と、同じ割合で動かす描画オフセットを保存する。
 	player.blending = true;
 	player.blendFrame = 0;
 	player.blendDurationFrames = blendFrames;
@@ -597,21 +553,11 @@ void MotionSystem::StartMotionBlend(
 	player.blendFromRootOffset = player.visualRootOffset;
 }
 
-/// <summary>
-/// MotionData ID が攻撃モーション用の保存領域を指しているかを判定する。
-/// </summary>
-/// <param name="motionDataId">確認する MotionData ID。</param>
-/// <returns>Attack/ から始まる攻撃モーションの場合は true。</returns>
 bool MotionSystem::IsAttackMotionDataId(const std::string& motionDataId)
 {
 	return motionDataId.rfind("Attack/", 0) == 0;
 }
 
-/// <summary>
-/// 指定 ActionState が攻撃中か確認する。
-/// </summary>
-/// <param name="actionState">判定する PlayerActionState。</param>
-/// <returns>地上攻撃または空中攻撃なら true。</returns>
 bool MotionSystem::IsAttackActionState(PlayerActionState actionState)
 {
 	return actionState == PlayerActionState::GroundAttack
@@ -621,19 +567,6 @@ bool MotionSystem::IsAttackActionState(PlayerActionState actionState)
 
 
 
-/// <summary>MotionPlayerComponent が指定する MotionData を読み込み、現在フレームの姿勢を反映する。</summary>
-/// <param name="pose">変更する姿勢 Component。
-/// 反映先の姿勢。</param>
-/// <param name="player">再生中モーション ID と現在フレームを持つ Component。
-/// 再生対象と現在フレーム。</param>
-/// <param name="model">ボーン名検索と bind pose 取得に使う ModelResource。
-/// 対象モデル。</param>
-/// <param name="actionBase">行動用の基準姿勢。通常モーションでは指定しない。</param>
-/// <returns>MotionData を姿勢へ反映できた場合は true。
-/// モーションを取得して姿勢へ反映できた場合true。</returns>
-/// <remarks>現在フレームの姿勢を反映し、攻撃では地上・空中別の基準姿勢へ前後を補間する。</remarks>
-/// <param name="swapThrowExit">投げ側の解除時に向きが反転する場合はtrue。</param>
-/// <param name="throwMirrored">成立中の投げ姿勢を鏡映する場合はtrue。</param>
 bool MotionSystem::ApplyMotionPlayer(
 	SkeletonPoseComponent& pose,
 	MotionPlayerComponent& player,
@@ -672,6 +605,7 @@ bool MotionSystem::ApplyMotionPlayer(
 
 	// 解除後の表示姿勢を、投げ中の本体回転と鏡映の下で同じ向きに見える姿勢へ戻す。
 	SkeletonPose throwEndPose;
+	// 作者が終端を指定している投げには、入れ替え後の自動補間先を追加しない。
 	const bool hasFinalKey = swapThrowExit && std::any_of(motion->boneTracks.begin(), motion->boneTracks.end(),
 		[motion](const MotionBoneTrackData& track)
 		{
@@ -708,6 +642,7 @@ bool MotionSystem::ApplyMotionPlayer(
 		}
 	}
 
+	// 開始基準と末尾専用の補間先を分けて、現在フレームを評価する。
 	MotionPose::ApplyMotionData(pose, *motion, player.currentFrame, model, basePose, actionBase.has_value(),
 		throwEndPose.bonePoses.empty() ? nullptr : &throwEndPose);
 	// 汎用モーションの描画用オフセットを読み取る。
@@ -745,12 +680,6 @@ bool MotionSystem::ApplyMotionPlayer(
 
 
 
-/// <summary>
-/// MotionData の全身見た目オフセットキーから、指定フレームの描画用オフセットを補間する。
-/// </summary>
-/// <param name="motion">参照する MotionData。</param>
-/// <param name="frame">取得する 0 始まりフレーム。</param>
-/// <returns>Transform には反映しない、モデル描画だけに使うオフセット。</returns>
 Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 {
 	if (motion.rootOffsetKeys.empty())
@@ -833,11 +762,6 @@ Vector3 MotionSystem::SampleRootOffset(const MotionData& motion, int frame)
 	return Vector3::Zero;
 }
 
-/// <summary>投げの描画用Zを補間し、拘束の最終フレームでゼロに戻す。</summary>
-/// <param name="motion">役別のモーション。</param>
-/// <param name="frame">内部フレーム。</param>
-/// <param name="totalFrames">この役の再生尺。</param>
-/// <returns>モデルと影に加えるZ。</returns>
 float MotionSystem::SampleThrowDepth(const MotionData& motion, int frame, int totalFrames)
 {
 	const int end = totalFrames - 1;
@@ -862,13 +786,6 @@ float MotionSystem::SampleThrowDepth(const MotionData& motion, int frame, int to
 	return std::lerp(from, to, rate);
 }
 
-/// <summary>
-/// 遷移先として計算済みの姿勢を、遷移直前姿勢から指定フレーム数で補間する。
-/// </summary>
-/// <param name="targetPose">遷移先姿勢が入っている SkeletonPoseComponent。ここへブレンド後姿勢を書き戻す。</param>
-/// <param name="blendFromBonePoses">遷移直前に画面へ出ていたボーン姿勢配列。</param>
-/// <param name="blendFrame">ブレンド開始からの経過フレーム。</param>
-/// <param name="blendDurationFrames">ブレンドに使う総フレーム数。</param>
 void MotionSystem::BlendBonePoses(
 	SkeletonPoseComponent& targetPose,
 	const std::vector<BonePose>& blendFromBonePoses,
@@ -880,19 +797,16 @@ void MotionSystem::BlendBonePoses(
 		return;
 	}
 
-	// ブレンドの進行率を0～1でクランプ
+	// このフレームで使う補間率を、開始と完了の間に収める。
 	const float blendRate = std::clamp(
 		static_cast<float>(blendFrame + 1) / static_cast<float>(blendDurationFrames), 0.0f, 1.0f);
 
-	// 全てのボーン分計算
+	// 各ボーンの位置と拡縮は線形補間し、回転はクォータニオンで補間する。
 	for (size_t boneIndex = 0; boneIndex < targetPose.bonePoses.size(); ++boneIndex)
 	{
-		// 遷移先の姿勢
 		BonePose& target = targetPose.bonePoses[boneIndex];
-		// 遷移前の姿勢
 		const BonePose& from = blendFromBonePoses[boneIndex];
 
-		// 位置は線形、回転はスラープで補完
 		target.localPosition = Vector3::Lerp(from.localPosition, target.localPosition, blendRate);
 		target.localRotation = Quaternion::Slerp(from.localRotation, target.localRotation, blendRate);
 		target.localRotation.Normalize();
@@ -900,11 +814,6 @@ void MotionSystem::BlendBonePoses(
 	}
 }
 
-/// <summary>
-/// MotionData の総フレームとループ設定を見て、次フレームの再生位置へ進める。
-/// </summary>
-/// <param name="player">再生フレームを更新する MotionPlayerComponent。</param>
-/// <param name="motion">総フレームとループ設定を持つ MotionData。</param>
 void MotionSystem::AdvanceMotionFrame(MotionPlayerComponent& player, const MotionData& motion)
 {
 	const int totalFrames = std::max(1, motion.totalFrames);
@@ -915,6 +824,7 @@ void MotionSystem::AdvanceMotionFrame(MotionPlayerComponent& player, const Motio
 		return;
 	}
 
+	// ループが有効なら先頭に戻し、単発または終端固定なら最終姿勢で止める。
 	if (!player.holdFinalFrame && (player.looping || motion.looping))
 	{
 		player.currentFrame = 0;
@@ -926,11 +836,6 @@ void MotionSystem::AdvanceMotionFrame(MotionPlayerComponent& player, const Motio
 	}
 }
 
-/// <summary>
-/// GPU スキニング確認用に、右腕系ボーンへ小さなフレームベース回転を与える。
-/// </summary>
-/// <param name="pose">変更する姿勢 Component。</param>
-/// <param name="model">右腕ボーン名を検索する ModelResource。</param>
 void MotionSystem::ApplyDebugPose(SkeletonPoseComponent& pose, const ModelResource& model)
 {
 	MotionPose::ResetPoseToBindPose(pose, model);

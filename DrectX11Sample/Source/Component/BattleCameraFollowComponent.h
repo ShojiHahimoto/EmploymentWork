@@ -4,24 +4,24 @@
 
 struct BattleCameraFollowComponent : public Component
 {
-	// X 方向の現在速度。BattleCameraSystem が毎フレーム加速/減速させる。
+	// 更新1回あたりの現在のX移動量。
 	float velocityX = 0.0f;
 
-	// 目標位置との差から、追従したい速度を作る倍率。
+	// X方向の残り距離から目標速度を求める倍率。
 	float followPower = 0.12f;
 
-	// 1 フレームあたりの最大追従速度。
+	// 更新1回で追従できるX移動量の上限。
 	float maxSpeed = 0.55f;
 
-	// 目標速度へ近づく時の 1 フレームあたりの加速度。
+	// 加速時に更新1回で速度を変える量。
 	float acceleration = 0.045f;
 
-	// 目標へ近づいて止まる時や、向きが反転する時の 1 フレームあたりの減速度。
+	// 停止・方向転換に向け、更新1回で速度を落とす量。
 	float deceleration = 0.075f;
 
-	// この距離以下まで近づいたら目標位置へ丸める。
+	// カメラを目標位置に揃える際の距離のしきい値。
 	float snapDistance = 0.01f;
 
-	// この速度以下まで落ちたら停止扱いにする。
+	// 停止判定に使う速度のしきい値。
 	float stopSpeed = 0.005f;
 };

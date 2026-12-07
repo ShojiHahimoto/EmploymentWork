@@ -11,9 +11,12 @@ enum class PlayerActionState
 	CrouchGuard,				//しゃがみガード姿勢
 	FrontWalk,					//前歩き
 	BackWalk,					//後ろ歩き
-	VerticalJumpStartup,		//垂直ジャンプ以降中
-	FrontJumpStartup,			//前ジャンプ中
-	BackJumpStartup,			//後ろジャンプ中
+	// 垂直ジャンプで離陸するまでの準備状態。
+	VerticalJumpStartup,
+	// 前ジャンプで離陸するまでの準備状態。
+	FrontJumpStartup,
+	// 後ろジャンプで離陸するまでの準備状態。
+	BackJumpStartup,
 	VerticalJump,				//垂直ジャンプ
 	FrontJump,					//前ジャンプ
 	BackJump,					//後ろジャンプ
@@ -26,8 +29,10 @@ enum class PlayerActionState
 	CrouchGuardstun,			//しゃがみガード硬直
 	AirHitstun,					//空中ヒット硬直
 	Down,						//ダウン
-	ThrowLocked,                // 投げ抜け受付中または抜け演出中。
-	ThrowStartup,               // 投げの発生・持続・空振り硬直。
+	// 掴み後の投げ抜け受付・成立演出・投げ抜け演出による拘束状態。
+	ThrowLocked,
+	// 通常の投げ判定を出す動作。接触しなければ空振り硬直まで含む。
+	ThrowStartup,
 	WakeUp,						//起き上がり
 };
 
@@ -57,61 +62,55 @@ enum class DownMotionType
 
 struct StateComponent : public Component
 {
-	/// <summary>投げ始動時に選んだ成立スロットID。</summary>
+	// 投げ始動時に選んだ成立スロットID。
 	std::string throwSlotId;
-	// StateUpdateSystem が確定した、今フレームの最終行動。
+	// 今フレームに各システムが参照する確定行動。
 	PlayerActionState currentActionState = PlayerActionState::Idle;
 
-	// プレイヤーの対面方向。
+	// 論理上の対面方向。左右の相対入力や描画方向の基準。
 	FacingDirection facingDirection = FacingDirection::Right;
 
-	// 現在の ActionState に入った瞬間の対面方向。
-	// ジャンプなど、途中で向きが変わると困る行動の基準方向として使う。
+	// 行動開始時の対面方向。途中の振り向きに影響されない移動の基準。
 	FacingDirection actionStartFacingDirection = FacingDirection::Right;
 
-	// バトルカメラの Y 追従対象かどうか。
-	// 通常ジャンプ由来の空中移動は追い、バーストなどの被弾吹き飛びは追わない。
+	// 通常ジャンプなどの上下移動をカメラ追従に含めるかを示す区分。
 	CameraYFollowMode cameraYFollowMode = CameraYFollowMode::None;
 
-	// Down 状態の再生モーション種別。
-	// ゲームロジック上は同じ Down のまま、空中被弾着地などの見た目だけを切り替える。
+	// 同じダウン状態でも、倒れた経路に応じて姿勢と継続時間を選ぶ区分。
 	DownMotionType downMotionType = DownMotionType::Default;
 
-	// currentActionState に入ってからの経過フレーム。
-	// StateUpdateSystem が State 遷移と合わせて更新する。
+	// 現在の行動に入ってからの経過フレーム。
 	int actionFrame = 0;
 
-	// 現在の ActionState を何フレーム維持するか。
-	// 攻撃開始時は StateUpdateSystem が AttackData から計算して保存する。
+	// 現在の行動の遷移判定に使う継続フレーム数。
 	int actionDurationFrames = 0;
 
-	// 接地、被弾、キャンセルなどの判定材料。
-	// 今後 GroundSystem / HitResolveSystem / AttackSystem が更新する想定。
+	// 対戦ロジック上の接地状態。trueなら地上扱い。
 	bool isGrounded = true;
-	/// <summary>床接触に使う、今フレームの姿勢の最低Y。モデル原点からの相対値。</summary>
+	// 床接触に使う、今フレームの姿勢の最低Y。モデル原点からの相対値。
 	float poseFloorOffsetY = 0.0f;
-	/// <summary>技の開始基準に対して、実移動キーが地上より上を指定している場合はtrue。</summary>
+	// 技の開始基準に対して、実移動キーが地上より上を指定している場合はtrue。
 	bool attackMovementAboveGround = false;
-	/// <summary>空中技の速度積分を含む、床補正を含まない移動キーの基準Y。</summary>
+	// 空中技の速度積分を含む、床補正を含まない移動キーの基準Y。
 	float attackMovementBaseY = 0.0f;
-	/// <summary>縦の移動キーが現在の技の座標を制御している場合はtrue。</summary>
+	// 縦の移動キーが現在の技の座標を制御している場合はtrue。
 	bool hasAttackMovementBase = false;
-	/// <summary>今フレームの縦キー。空中技の着地時に基準Yを再設定するために使う。</summary>
+	// 今フレームの縦キー。空中技の着地時に基準Yを再設定するために使う。
 	float attackMovementOffsetY = 0.0f;
-	/// <summary>実座標を動かさず、接地する姿勢の描画だけを上下に補正する量。</summary>
+	// 実座標を動かさず、接地する姿勢の描画だけを上下に補正する量。
 	float visualFloorOffsetY = 0.0f;
-	/// <summary>待機の基準姿勢からラウンド開始時に一度だけ求める描画補正。</summary>
+	// 待機の基準姿勢からラウンド開始時に一度だけ求める描画補正。
 	float neutralFloorOffsetY = 0.0f;
-	/// <summary>地上攻撃の縦移動を始める前の対戦上のY座標。</summary>
+	// 地上攻撃の縦移動を始める前の対戦上のY座標。
 	float groundAttackOriginY = 0.0f;
-	/// <summary>地上攻撃終了時に復帰させる基準Yを保持している場合はtrue。</summary>
+	// 地上攻撃終了時に復帰させる基準Yを保持している場合はtrue。
 	bool hasGroundAttackOrigin = false;
-	// 今フレーム攻撃を受けない状態なら true。
-	// ダウン/起き上がりなどの状態由来と、今後追加する技フレーム由来の無敵をここに集約する。
+	// 今フレームの攻撃接触を無効にする無敵状態ならtrue。
 	bool isInvincible = false;
+	// 被弾によるのけぞりへの遷移要求がある場合はtrue。
 	bool hitstunRequested = false;
-	// 現在の Hitstun を何フレーム維持するか。HitResolveSystem が AttackData から設定する。
+	// 被弾結果から設定されるのけぞりの継続フレーム数。
 	int hitstunDurationFrames = 30;
-	// 現在の立ち/しゃがみガード硬直を何フレーム維持するか。HitResolveSystem が AttackData から設定する。
+	// ガード結果から設定される立ち・しゃがみガード硬直の継続フレーム数。
 	int guardstunDurationFrames = 30;
 };

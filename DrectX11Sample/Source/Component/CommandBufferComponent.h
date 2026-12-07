@@ -11,28 +11,30 @@
 /// </summary>
 struct BufferedCommandInput
 {
-	// 実行する CharacterAttackDataComponent の slotId。空文字なら未使用。
+	// 実行候補の技スロットID。空文字は未使用枠。
 	std::string attackSlotId;
 
-	// コマンド成立フレーム。新しい入力を優先するための比較に使う。
+	// コマンド成立時のフレーム番号。候補の新旧を比較する基準。
 	int commandAcceptedFrame = 0;
 
-	// このフレーム番号を過ぎると先行入力として無効になる。
+	// 先行入力として受け付ける最後のフレーム番号。
 	int bufferExpireFrame = 0;
 
-	// 同一フレーム内で複数候補がある場合の優先度。必殺技を通常攻撃より高くする。
+	// 同時に成立した候補の優先度。必殺技を通常攻撃より優先する。
 	int priority = 0;
 
-	// 候補技が実行可能な状態。先行入力消費時にも地上/空中条件を確認する。
+	// 候補の実行時に照合する地上・空中の条件。
 	AttackUsableState usableState = AttackUsableState::Ground;
 
+	// この枠に有効な攻撃候補が入っている場合はtrue。
 	bool valid = false;
 };
 
 struct CommandBufferComponent : public Component
 {
-	// 同一フレームに通常攻撃とコマンド技が複数成立しても、優先度で選べるよう少し余裕を持たせる。
+	// 優先度比較のために同時に保持できる候補数。
 	static constexpr int MaxBufferedCommands = 8;
 
+	// 先行入力として保持している攻撃候補の格納枠。
 	std::array<BufferedCommandInput, MaxBufferedCommands> commands = {};
 };

@@ -99,8 +99,6 @@ namespace
 	}
 }
 
-/// <summary>全機器の入力を独立して反映し、決定済みの側は他の機器に取らせない。</summary>
-/// <param name="controls">キーボード、続いて各パッドの押下エッジ。</param>
 void BattleSetupDeviceAssignmentController::Update(const std::vector<BattleSetupControls>& controls)
 {
 	titleRequested = false;
@@ -189,8 +187,6 @@ bool BattleSetupDeviceAssignmentController::IsComplete() const
 	return session.cpuSide >= 0 || (lockedDevices[0] >= 0 && lockedDevices[1] >= 0);
 }
 
-/// <summary>未決定の機器からタイトルへ戻る要求があったか返す。</summary>
-/// <returns>今フレームに戻る要求があればtrue。</returns>
 bool BattleSetupDeviceAssignmentController::WantsTitle() const
 {
 	return titleRequested;
@@ -203,7 +199,6 @@ void BattleSetupDeviceAssignmentController::Reset()
 	titleRequested = false;
 }
 
-/// <summary>機器の決定状態に応じて中央または左上からアイコンを配置する。</summary>
 void BattleSetupDeviceAssignmentController::BuildUI(GameUI::Root& root) const
 {
 	const int panelWidth = session.width * 34 / 100;
@@ -503,29 +498,17 @@ namespace
 
 }
 
-/// <summary>
-/// 共有するセットアップ状態への参照を各コントローラーに結び付ける。
-/// </summary>
-/// <param name="sharedSession">各担当Controllerが共有するセットアップ状態。</param>
 BattleSetupControllerContext::BattleSetupControllerContext(BattleSetupSession& sharedSession)
 	: session(sharedSession)
 {
 }
 
-/// <summary>
-/// デバイス割り当てを編集する共有セットアップ状態を受け取る。
-/// </summary>
-/// <param name="sharedSession">デバイス設定を保持する共有状態。</param>
 BattleSetupDeviceAssignmentController::BattleSetupDeviceAssignmentController(BattleSetupSession& sharedSession)
 	: BattleSetupControllerContext(sharedSession)
 	, setupData(sharedSession.setupData)
 {
 }
 
-/// <summary>
-/// キャラクター選択を編集する共有セットアップ状態を受け取る。
-/// </summary>
-/// <param name="sharedSession">キャラクタースロット選択を保持する共有状態。</param>
 BattleSetupCharacterSelectionController::BattleSetupCharacterSelectionController(BattleSetupSession& sharedSession)
 	: BattleSetupControllerContext(sharedSession)
 	, setupData(sharedSession.setupData)
@@ -533,10 +516,6 @@ BattleSetupCharacterSelectionController::BattleSetupCharacterSelectionController
 {
 }
 
-/// <summary>
-/// キーコン編集と入力キャプチャに使う共有セットアップ状態を受け取る。
-/// </summary>
-/// <param name="sharedSession">キーコン設定と編集状態を保持する共有状態。</param>
 BattleSetupInputConfigController::BattleSetupInputConfigController(BattleSetupSession& sharedSession)
 	: BattleSetupControllerContext(sharedSession)
 	, setupData(sharedSession.setupData)
@@ -555,12 +534,6 @@ BattleSetupInputConfigController::BattleSetupInputConfigController(BattleSetupSe
 {
 }
 
-/// <summary>
-/// 各セットアップ担当Controllerと画面配置の初期サイズを設定する。
-/// </summary>
-/// <param name="sharedSession">セットアップ全体で共有するデータ。</param>
-/// <param name="initialWidth">初期ウィンドウ幅。</param>
-/// <param name="initialHeight">初期ウィンドウ高さ。</param>
 BattleSetupFlowController::BattleSetupFlowController(
 	BattleSetupSession& sharedSession,
 	int initialWidth,
@@ -580,22 +553,20 @@ BattleSetupFlowController::BattleSetupFlowController(
 	height = initialHeight;
 }
 
-/// <summary>
-/// UI 入力マップへ切り替え、準備済み一覧を使う。
-/// </summary>
-/// <param name="writer">入力設定の保存先ワーカー。</param>
-/// <param name="resumeCharacterSelection">対戦後にキャラ選択から再開する場合はtrue。</param>
 void BattleSetupFlowController::Enter(SaveWorker *writer, bool resumeCharacterSelection)
 {
+	// セットアップ用の入力を有効にし、キーコン保存の依頼先を渡す。
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
 	inputConfigController.SetSaveWorker(writer);
 	statusMessage.clear();
 
 	if (resumeCharacterSelection)
 	{
+		// 前回の対戦設定からCPU枠を復元し、最初の操作対象を人間側に戻す。
 		selectingCharacters = true;
 		session.cpuSide = setupData.players[0].cpuControlled ? 0 : (setupData.players[1].cpuControlled ? 1 : -1);
 		session.activeSide = session.cpuSide == 0 ? 1 : 0;
+		// 遷移前から押されたままの入力を、新しい押下として扱わないようにする。
 		previousControls.resize(Input::InputSystem::GetMaxGamepadCount() + 1);
 		for (int device = 0; device < static_cast<int>(previousControls.size()); ++device)
 		{
@@ -604,26 +575,16 @@ void BattleSetupFlowController::Enter(SaveWorker *writer, bool resumeCharacterSe
 	}
 }
 
-/// <summary>
-/// セットアップ専用の終了時処理を行う。World の解放は Scene が担当する。
-/// </summary>
 void BattleSetupFlowController::Exit()
 {
 }
 
-/// <summary>
-/// キーコンフィグの入力待ちがあれば、次に押されたキーまたはボタンを取り込む。
-/// </summary>
 void BattleSetupFlowController::Update()
 {
 	inputConfigController.ApplyInputConfigSave();
 	UpdateSetupUI();
 }
 
-/// <summary>
-/// セットアップ画面の各担当コントローラーへ描画を委譲する。
-/// </summary>
-/// <param name="renderer">描画に使用する Renderer。</param>
 void BattleSetupFlowController::Draw(Renderer& renderer)
 {
 	GameUI::DrawCommand background;
@@ -632,11 +593,6 @@ void BattleSetupFlowController::Draw(Renderer& renderer)
 	root.Draw(renderer, &background, inputConfigController.Owner() >= 0);
 }
 
-/// <summary>
-/// ウィンドウサイズ変更後の保持サイズを更新する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void BattleSetupFlowController::OnResize(int newWidth, int newHeight)
 {
 	if (newWidth <= 0 || newHeight <= 0)
@@ -648,9 +604,6 @@ void BattleSetupFlowController::OnResize(int newWidth, int newHeight)
 	height = newHeight;
 }
 
-/// <summary>
-/// CharacterData 配下の固定スロットを確認し、選択 UI に表示する名前を更新する。
-/// </summary>
 void BattleSetupCharacterSelectionController::RefreshCharacterSlotSummaries()
 {
 	for (int slotIndex = 0; slotIndex < BattleSetup::CharacterSlotCount; ++slotIndex)
@@ -689,20 +642,12 @@ void BattleSetupCharacterSelectionController::RefreshCharacterSlotSummaries()
 	}
 }
 
-/// <summary>
-/// 保存済みキーコンフィグ一覧を Keyboard / Gamepad ごとに読み直す。
-/// </summary>
 void BattleSetupInputConfigController::RefreshInputConfigSummaries()
 {
 	keyboardInputConfigs = Input::InputConfigLoader::LoadNamedInputConfigs(BattleSetup::InputDeviceKind::Keyboard);
 	gamepadInputConfigs = Input::InputConfigLoader::LoadNamedInputConfigs(BattleSetup::InputDeviceKind::Gamepad);
 }
 
-/// <summary>
-/// 選択対象スロットに読み込み可能なキャラクターデータがあるか確認する。
-/// </summary>
-/// <param name="slotIndex">確認するキャラクタースロット番号。</param>
-/// <returns>保存済みデータが揃っていれば true。</returns>
 bool BattleSetupCharacterSelectionController::HasSavedCharacterSlot(int slotIndex) const
 {
 	if (slotIndex < 0 || slotIndex >= BattleSetup::CharacterSlotCount)
@@ -713,10 +658,6 @@ bool BattleSetupCharacterSelectionController::HasSavedCharacterSlot(int slotInde
 	return characterSlotSummaries[static_cast<size_t>(slotIndex)].hasSavedData;
 }
 
-/// <summary>
-/// 現在選択中のカスタム枠を編集用コピーへ取り込む。
-/// </summary>
-/// <param name="playerIndex">作成対象の Player 番号。</param>
 void BattleSetupInputConfigController::BeginPresetEdit(int playerIndex)
 {
 	if (playerIndex < 0 || playerIndex >= Input::MaxPlayers)
@@ -736,9 +677,6 @@ void BattleSetupInputConfigController::BeginPresetEdit(int playerIndex)
 	statusMessage.clear();
 }
 
-/// <summary>
-/// 編集用コピーを破棄し、選択中のプリセットは維持する。
-/// </summary>
 void BattleSetupInputConfigController::CancelPresetEdit()
 {
 	creatingInputConfig = false;
@@ -748,16 +686,15 @@ void BattleSetupInputConfigController::CancelPresetEdit()
 	statusMessage.clear();
 }
 
-/// <summary>
-/// 編集中のキーコンフィグで、同じ機器種別の固定枠を上書きする。
-/// </summary>
 void BattleSetupInputConfigController::SaveDraftInputConfig()
 {
+	// 保存先と編集対象が確定していて、別の保存が進行していない場合だけ受け付ける。
 	if (!saveWorker || IsSaving() || !creatingInputConfig || editingInputConfigPlayerIndex < 0)
 	{
 		return;
 	}
 
+	// 選択中の固定枠を保存先にし、現在の下書きのコピーをワーカーへ渡す。
 	Input::NamedInputConfig config = FixedPreset(editingInputConfigDeviceKind, PresetIndex(editingInputConfigPlayerIndex));
 	config.keyboardConfig = draftKeyboardConfig;
 	config.gamepadConfig = draftGamepadConfig;
@@ -776,23 +713,19 @@ void BattleSetupInputConfigController::SaveDraftInputConfig()
 	});
 }
 
-/// <summary>キーコンフィグの保存に使うワーカーを借りる。</summary>
-/// <param name="writer">ゲームが所有する保存ワーカー。</param>
 void BattleSetupInputConfigController::SetSaveWorker(SaveWorker *writer)
 {
 	saveWorker = writer;
 }
 
-/// <summary>キーコンフィグの保存結果を受け取っていないか確認する。</summary>
-/// <returns>未受け取りならtrue。</returns>
 bool BattleSetupInputConfigController::IsSaving() const
 {
 	return pendingSave.valid();
 }
 
-/// <summary>保存済み設定を、ファイルを読み直さず一覧と対象プレイヤーに反映する。</summary>
 void BattleSetupInputConfigController::ApplyInputConfigSave()
 {
+	// メイン側を待たせず、完了した保存結果だけを受け取る。
 	if (!pendingSave.valid() || pendingSave.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
 	{
 		return;
@@ -817,6 +750,7 @@ void BattleSetupInputConfigController::ApplyInputConfigSave()
 		return;
 	}
 
+	// 保存に成功したら、同じ機器の一覧に固定枠を登録または上書きする。
 	auto &configs = config->deviceKind == BattleSetup::InputDeviceKind::Keyboard ? keyboardInputConfigs : gamepadInputConfigs;
 	const auto existing = std::find_if(configs.begin(), configs.end(),
 		[&config](const auto& entry) { return entry.configId == config->configId; });
@@ -828,6 +762,7 @@ void BattleSetupInputConfigController::ApplyInputConfigSave()
 	{
 		*existing = *config;
 	}
+	// 保存した本人と、同じ機器・プリセットを選んでいる人間側にだけ反映する。
 	for (int side = 0; side < Input::MaxPlayers; ++side)
 	{
 		const auto& player = setupData.players[side];
@@ -839,6 +774,7 @@ void BattleSetupInputConfigController::ApplyInputConfigSave()
 			ApplyNamedInputConfig(side, *config);
 		}
 	}
+	// 反映を終えてから編集と入力待ちを閉じ、完了を通知する。
 	owner = -1;
 	creatingInputConfig = false;
 	editingInputConfigPlayerIndex = -1;
@@ -847,11 +783,6 @@ void BattleSetupInputConfigController::ApplyInputConfigSave()
 	statusMessage = "保存しました: " + config->configName;
 }
 
-/// <summary>
-/// 保存済みキーコンフィグを指定プレイヤーの現在設定へ反映する。
-/// </summary>
-/// <param name="playerIndex">適用先 Player 番号。</param>
-/// <param name="config">適用する保存済みキーコンフィグ。</param>
 void BattleSetupInputConfigController::ApplyNamedInputConfig(int playerIndex, const Input::NamedInputConfig& config)
 {
 	if (playerIndex < 0 || playerIndex >= Input::MaxPlayers)
@@ -874,12 +805,6 @@ void BattleSetupInputConfigController::ApplyNamedInputConfig(int playerIndex, co
 	}
 }
 
-/// <summary>
-/// 指定項目のキーコンフィグ入力待ちを開始する。
-/// </summary>
-/// <param name="playerIndex">設定する Player 番号。</param>
-/// <param name="device">入力を待つデバイス種別。</param>
-/// <param name="target">変更対象の入力項目。</param>
 void BattleSetupInputConfigController::BeginBindingCapture(int playerIndex, BattleSetupCaptureDevice device, BattleSetupCaptureTarget target)
 {
 	capturingPlayerIndex = playerIndex;
@@ -889,11 +814,9 @@ void BattleSetupInputConfigController::BeginBindingCapture(int playerIndex, Batt
 	statusMessage.clear();
 }
 
-/// <summary>
-/// キーコンフィグ入力待ち中なら、押されたキーまたはボタンを対象項目へ反映する。
-/// </summary>
 void BattleSetupInputConfigController::UpdateBindingCapture()
 {
+	// 割り当て待ち中のみ処理し、Escapeまたは対象パッドのBackで待ちを解除する。
 	if (capturingTarget == BattleSetupCaptureTarget::None || capturingPlayerIndex < 0)
 	{
 		return;
@@ -911,6 +834,7 @@ void BattleSetupInputConfigController::UpdateBindingCapture()
 
 	if (capturingDevice == BattleSetupCaptureDevice::Keyboard)
 	{
+		// 候補キーがすべて離れたことを確認してから、次に押された候補を採用する。
 		for (Input::KeyboardKey key : ConfigurableKeyboardKeys)
 		{
 			if (Input::InputSystem::IsKeyboardKeyDown(key))
@@ -933,6 +857,7 @@ void BattleSetupInputConfigController::UpdateBindingCapture()
 		return;
 	}
 
+	// 割り当てられたパッドだけを調べ、キーボードと同様に全候補の解放後に取得する。
 	for (Input::GamepadButton button : ConfigurableGamepadButtons)
 	{
 		if (Input::InputSystem::IsGamepadButtonDown(player.device.gamepadIndex, button))
@@ -974,27 +899,18 @@ namespace
 	}
 }
 
-/// <summary>キーを割り当て、使用済みなら元の項目と交換する。</summary>
-/// <param name="key">取得したキー。</param>
 void BattleSetupInputConfigController::ApplyCapturedKeyboardKey(Input::KeyboardKey key)
 {
 	ExchangeBinding(draftKeyboardConfig, capturingTarget, key);
 	capturingTarget = BattleSetupCaptureTarget::None;
 }
 
-/// <summary>パッドのボタンを割り当て、使用済みなら元の項目と交換する。</summary>
-/// <param name="button">取得したボタン。</param>
 void BattleSetupInputConfigController::ApplyCapturedGamepadButton(Input::GamepadButton button)
 {
 	ExchangeBinding(draftGamepadConfig, capturingTarget, button);
 	capturingTarget = BattleSetupCaptureTarget::None;
 }
 
-/// <summary>
-/// 現在のバトル開始設定が実行可能か検証する。
-/// </summary>
-/// <param name="outMessage">検証結果の表示メッセージ。</param>
-/// <returns>バトル開始可能なら true。</returns>
 bool BattleSetupFlowController::ValidateSetup(std::string& outMessage) const
 {
 	if (!BattleSetup::AreDevicesUnique(setupData))
@@ -1028,9 +944,6 @@ bool BattleSetupFlowController::ValidateSetup(std::string& outMessage) const
 	return true;
 }
 
-/// <summary>
-/// 現在の設定を BattleScene へ渡して、バトル開始を予約する。
-/// </summary>
 void BattleSetupFlowController::StartBattle()
 {
 	if (inputConfigController.IsSaving())
@@ -1068,7 +981,6 @@ std::string BattleSetupInputConfigController::PresetLabel(int playerIndex) const
 	return FixedPreset(setupData.players[playerIndex].device.kind, PresetIndex(playerIndex)).configName;
 }
 
-/// <summary>選択した機器種別の固定プリセットを循環し、その設定を適用する。</summary>
 void BattleSetupInputConfigController::CyclePreset(int playerIndex, int direction)
 {
 	const int slot = (PresetIndex(playerIndex) + direction + 4) % 4;
@@ -1125,9 +1037,6 @@ namespace
 	constexpr int CancelButton = SaveButton + 1;
 }
 
-/// <summary>縦の割り当て欄と横並びの保存・キャンセルを画面配置どおりに移動する。</summary>
-/// <param name="horizontal">左右の移動方向。</param>
-/// <param name="vertical">上下の移動方向。下が正。</param>
 void BattleSetupInputConfigController::MoveEditorFocus(int horizontal, int vertical)
 {
 	if (editorFocus <= LastBindingRow)
@@ -1176,7 +1085,6 @@ void BattleSetupInputConfigController::BuildConfigEditor(GameUI::Root& root, con
 	}
 }
 
-/// <summary>割り当て設定のボタン操作を処理し、ポインターで選んだ位置も保持する。</summary>
 void BattleSetupInputConfigController::HandleUI(const GameUI::Root& root)
 {
 	const auto focused = std::find(EditorButtonIds.begin(), EditorButtonIds.end(), root.GetFocusedId());
@@ -1206,9 +1114,9 @@ void BattleSetupInputConfigController::HandleUI(const GameUI::Root& root)
 	}
 }
 
-/// <summary>キーコン操作とは分離して、機器ごとの押下エッジを処理する。</summary>
 void BattleSetupFlowController::UpdateSetupUI()
 {
+	// 機器ごとに現在値と前回値を比較し、ウィンドウが操作可能な間だけ新しい押下を取り出す。
 	const bool capturing = session.capturingTarget != Target::None;
 	const int deviceCount = Input::InputSystem::GetMaxGamepadCount() + 1;
 	previousControls.resize(deviceCount);
@@ -1229,6 +1137,7 @@ void BattleSetupFlowController::UpdateSetupUI()
 		edges[0][static_cast<size_t>(Control::Cancel)] = true;
 	}
 
+	// 共通UIの決定・取消を外し、ここからは操作権のある機器だけを使う。
 	frame.focusMove = 0;
 	frame.activatePressed = false;
 	frame.cancelPressed = false;
@@ -1237,6 +1146,7 @@ void BattleSetupFlowController::UpdateSetupUI()
 	frame.keysPressed[static_cast<size_t>(GameUI::Key::Escape)] = false;
 	if (configOwner >= 0)
 	{
+		// キーコン編集を優先し、入力待ち中は割り当ての取得、通常時は項目移動と決定に使う。
 		const auto& access = edges[DeviceIndex(setupData.players[configOwner].device)];
 		if (capturing)
 		{
@@ -1275,6 +1185,7 @@ void BattleSetupFlowController::UpdateSetupUI()
 	}
 	else
 	{
+		// デバイスの割り当てが揃ったら、最初の保存済みキャラクターを選択する。
 		deviceAssignmentController.Update(edges);
 		if (deviceAssignmentController.WantsTitle())
 		{
@@ -1288,6 +1199,7 @@ void BattleSetupFlowController::UpdateSetupUI()
 		}
 	}
 
+	// 画面を組み立て、割り当て取得中でないときだけキーコン編集のUI操作を反映する。
 	BuildUI(frame);
 	if (!capturing && configOwner >= 0 && inputConfigController.Owner() == configOwner)
 	{
@@ -1299,6 +1211,7 @@ void BattleSetupFlowController::UpdateCharacters(const std::vector<BattleSetupCo
 {
 	if (session.cpuSide >= 0)
 	{
+		// 人間が準備を終えた後だけ、同じ機器からCPU枠を操作する。
 		const int humanSide = 1 - session.cpuSide;
 		const int side = session.ready[humanSide] ? session.cpuSide : humanSide;
 		HandleCharacterInput(side, controls[DeviceIndex(setupData.players[humanSide].device)]);
@@ -1315,7 +1228,6 @@ void BattleSetupFlowController::UpdateCharacters(const std::vector<BattleSetupCo
 	}
 }
 
-/// <summary>キャラクターの選択、決定、準備完了を進め、準備完了後は取消だけを受ける。</summary>
 void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetupControls& controls)
 {
 	const bool cancel = Pressed(controls, Control::Cancel);
@@ -1327,6 +1239,7 @@ void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetup
 		return;
 	}
 
+	// 入力があった側を表示に反映し、準備完了済みなら取消だけを処理する。
 	session.activeSide = side;
 	if (session.ready[side])
 	{
@@ -1339,6 +1252,7 @@ void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetup
 
 	if (cancel)
 	{
+		// 確定解除、CPUから人間への操作返却、機器選択へ戻る条件を順に判定する。
 		if (session.characterConfirmed[side])
 		{
 			session.characterConfirmed[side] = false;
@@ -1359,6 +1273,7 @@ void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetup
 
 	if (!session.characterConfirmed[side])
 	{
+		// 一覧内を移動し、保存済みスロットに限って決定できる。
 		if (horizontal || vertical)
 		{
 			characterSelectionController.MoveSelection(side, horizontal, vertical);
@@ -1373,6 +1288,7 @@ void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetup
 
 	if (side != session.cpuSide)
 	{
+		// 人間側だけキーコンと準備完了の間を移動し、プリセットを切り替える。
 		if (vertical != 0)
 		{
 			readyFocused[side] = vertical > 0;
@@ -1397,6 +1313,7 @@ void BattleSetupFlowController::HandleCharacterInput(int side, const BattleSetup
 
 void BattleSetupFlowController::MarkReady(int playerIndex)
 {
+	// 人間側が準備を完了したら、CPU枠がある場合はそちらへ操作を移す。
 	session.ready[playerIndex] = true;
 	if (session.cpuSide >= 0 && playerIndex != session.cpuSide)
 	{
@@ -1404,6 +1321,7 @@ void BattleSetupFlowController::MarkReady(int playerIndex)
 	}
 	if (session.ready[0] && session.ready[1])
 	{
+		// 割り当てを検証し、失敗時は最後に準備を完了した側だけを解除する。
 		if (ValidateSetup(statusMessage))
 		{
 			StartBattle();
@@ -1415,7 +1333,6 @@ void BattleSetupFlowController::MarkReady(int playerIndex)
 	}
 }
 
-/// <summary>現在の画面を共通UIへ登録し、マウス操作を担当処理へ渡す。</summary>
 void BattleSetupFlowController::BuildUI(GameUI::InputFrame frame)
 {
 	const int owner = inputConfigController.Owner();
@@ -1555,7 +1472,6 @@ void BattleSetupFlowController::BuildUI(GameUI::InputFrame frame)
 	}
 }
 
-/// <summary>キャラ選択から入力機器選択へ戻し、機器選択からはタイトルへ戻す。</summary>
 void BattleSetupFlowController::GoBack()
 {
 	if (!selectingCharacters)
@@ -1574,9 +1490,6 @@ void BattleSetupFlowController::GoBack()
 	statusMessage.clear();
 }
 
-/// <summary>
-/// TitleScene への切り替えを予約する。
-/// </summary>
 void BattleSetupFlowController::RequestTitleScene()
 {
 	if (inputConfigController.IsSaving())

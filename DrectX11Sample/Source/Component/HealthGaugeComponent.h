@@ -7,21 +7,24 @@
 /// </summary>
 struct HealthGaugeComponent : public Component
 {
-	// World が保持する BattlePlayerId の index。0 が Player1、1 が Player2。
+	// 表示対象の対戦枠。0は1P、1は2P。
 	int targetPlayerIndex = 0;
 
-	// 現在 HP に即時追従するバーの割合。
+	// 現在HPを最大HPで割った割合。実HPの変化を即時反映する。
 	float healthRatio = 1.0f;
 
-	// ヒットスタン中だけ古い HP 量を維持する演出用バーの割合。
+	// 被弾演出で残すHPバーの割合。実HPとの差分が被ダメージ分を示す。
 	float damageRatio = 1.0f;
 
-	// 初回更新時に現在 HP から両バーを初期化するためのフラグ。
+	// 現在HPを使った両バーの初期化が済んでいればtrue。
 	bool initialized = false;
 
-	// Transform の localPosition.xy を左上座標、localScale.xy をピクセルサイズとして扱う。
+	// 満タン時のバーの幅。単位はピクセル。
 	float maxWidth = 360.0f;
+	// バーの高さ。単位はピクセル。
 	float height = 24.0f;
+	// 画面上端からバー上端までの距離。単位はピクセル。
 	float top = 32.0f;
+	// 画面の左右端を基準とした横の余白。単位はピクセル。
 	float horizontalMargin = 40.0f;
 };

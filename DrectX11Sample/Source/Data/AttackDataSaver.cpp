@@ -176,6 +176,7 @@ namespace
 	void WriteActionGeometry(std::ostringstream& json, const std::vector<AttackHitboxData>& hitboxes,
 		const std::vector<AttackMovementKeyData>& movementKeys)
 	{
+		// 当たり判定を中心オフセットと寸法の組として出力する。
 		json << "  \"hitboxes\": [";
 		for (size_t index = 0; index < hitboxes.size(); ++index)
 		{
@@ -191,6 +192,7 @@ namespace
 			json << "    }";
 		}
 		json << (hitboxes.empty() ? "],\n" : "\n  ],\n");
+		// 実移動をフレーム番号と相対オフセットの組として出力する。
 		json << "  \"movementKeys\": [";
 		for (size_t index = 0; index < movementKeys.size(); ++index)
 		{
@@ -213,6 +215,7 @@ namespace
 	/// <returns>書き込みに成功した場合はtrue。</returns>
 	bool WriteActionJson(const std::filesystem::path& savePath, const std::string& text)
 	{
+		// バイナリで開き、UTF-8 BOMとJSONを明示的なバイト列として書く。
 		std::ofstream file(savePath, std::ios::binary);
 		if (!file)
 		{
@@ -228,15 +231,9 @@ namespace
 	}
 }
 
-/// <summary>AttackData を Loader 互換の JSON として assets/AttackData 配下へ保存する。</summary>
-/// <param name="attackDataId">保存先 ID。例: Ground/slot_00。
-/// assets/AttackData から見た拡張子なしの保存 ID。</param>
-/// <param name="attackData">保存する技データ。</param>
-/// <returns>保存に成功した場合は true。
-/// 保存できた場合は true。</returns>
-/// <remarks>AttackData を assets/AttackData 配下の JSON として保存する。</remarks>
 bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const AttackData& attackData)
 {
+	// 保存対象のIDを確認し、保存先の親ディレクトリを用意する。
 	if (attackDataId.empty())
 	{
 		DebugLog("[AttackDataSaver] Save failed. Empty attackDataId.");
@@ -252,6 +249,7 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 		return false;
 	}
 
+	// 技の識別子、属性、再生素材、ダメージと硬直を出力する。
 	std::ostringstream json;
 	json << std::fixed << std::setprecision(3);
 	json << "{\n";
@@ -267,6 +265,7 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	json << "  \"hitstunFrames\": " << attackData.hitstunFrames << ",\n";
 	json << "  \"guardstunFrames\": " << attackData.guardstunFrames << ",\n";
 
+	// 空中技の被弾反応は通常に統一し、発生・持続・硬直を記録する。
 	const HitReactionType savedHitReactionType = attackData.usableState == AttackUsableState::Air
 		? HitReactionType::Normal
 		: attackData.hitReactionType;
@@ -276,6 +275,7 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	json << "    \"active\": " << attackData.frame.active << ",\n";
 	json << "    \"recovery\": " << attackData.frame.recovery << "\n";
 	json << "  },\n";
+	// キャンセルの有効フラグと、編集した区間・許可種別を保存する。
 	json << "  \"canAttackCancel\": " << (attackData.canAttackCancel ? "true" : "false") << ",\n";
 	json << "  \"cancelSetting\": {\n";
 	json << "    \"startFrame\": " << attackData.cancelSetting.startFrame << ",\n";
@@ -302,11 +302,9 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	return WriteActionJson(savePath, json.str());
 }
 
-/// <summary>共通投げを既存の保存先へ投げ専用の項目だけで書き出す。</summary>
-/// <param name="data">保存する共通投げ設定。</param>
-/// <returns>書き込みに成功した場合はtrue。</returns>
 bool SaveCommonThrowData(const ThrowData& data)
 {
+	// 共通投げの固定IDから保存先を決める。
 	const auto savePath = std::filesystem::path(AttackDataRootPath) / (std::string(ThrowData::CommonId) + ".json");
 	std::error_code errorCode;
 	std::filesystem::create_directories(savePath.parent_path(), errorCode);
@@ -328,6 +326,7 @@ bool SaveCommonThrowData(const ThrowData& data)
 	json << "    \"active\": " << data.frame.active << ",\n";
 	json << "    \"recovery\": " << data.frame.recovery << "\n";
 	json << "  },\n";
+	// 成立の移動が設定済みなら両役分を保存し、始動側の判定と移動は別に書く。
 	if (data.hasExecutionMovement)
 	{
 		json << "  \"attackerExecution\": {\n";
@@ -340,12 +339,9 @@ bool SaveCommonThrowData(const ThrowData& data)
 	return WriteActionJson(savePath, json.str());
 }
 
-/// <summary>成立後の投げデータをスロット別に保存する。</summary>
-/// <param name="slotId">投げの保存先ID。</param>
-/// <param name="data">保存する成立データ。</param>
-/// <returns>保存できた場合はtrue。</returns>
 bool SaveThrowSlot(const std::string& slotId, const ThrowSlotData& data)
 {
+	// スロットの保存先を用意し、一覧に表示する名前があることを確認する。
 	const auto path = std::filesystem::path(AttackDataRootPath) / (slotId + ".json");
 	std::error_code error;
 	std::filesystem::create_directories(path.parent_path(), error);
@@ -354,6 +350,7 @@ bool SaveThrowSlot(const std::string& slotId, const ThrowSlotData& data)
 		return false;
 	}
 
+	// 名前とダメージ発生フレーム、投げ側・被投げ側それぞれの移動キーを出力する。
 	std::ostringstream json;
 	json << "{\n  \"displayName\": \"" << EscapeJsonString(data.displayName) << "\",\n";
 	json << "  \"damageFrame\": " << data.damageFrame << ",\n";

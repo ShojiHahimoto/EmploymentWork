@@ -9,8 +9,11 @@
 /// </summary>
 struct BonePose
 {
+	// 実親ボーンに対する位置。
 	DirectX::SimpleMath::Vector3 localPosition = DirectX::SimpleMath::Vector3::Zero;
+	// 実親ボーンに対する回転。
 	DirectX::SimpleMath::Quaternion localRotation = DirectX::SimpleMath::Quaternion::Identity;
+	// 実親ボーンに対する各軸の拡縮倍率。
 	DirectX::SimpleMath::Vector3 localScale = DirectX::SimpleMath::Vector3::One;
 };
 
@@ -19,19 +22,19 @@ struct BonePose
 /// </summary>
 struct SkeletonPose
 {
-	// どの ModelResource から初期姿勢を作ったかを保持し、モデル差し替え時に初期化し直す。
+	// 現在の骨格を初期化したモデルのリソースキー。
 	std::string sourceModelKey;
 
-	// 実親ボーン基準のローカル姿勢。MotionPose がモデルの bind pose から初期化する。
+	// 実ボーン番号順のローカル姿勢。
 	std::vector<BonePose> bonePoses;
 
-	// 階層反映済みのモデル空間行列。
+	// 親子階層を反映した、実ボーン番号順のモデル空間行列。
 	std::vector<DirectX::SimpleMath::Matrix> boneModelMatrices;
 
-	// Renderer に渡す最終スキニング行列。頂点の boneIndices / boneWeights から参照される。
+	// 頂点のボーン番号とウェイトから参照する描画用の変形行列。
 	std::vector<DirectX::SimpleMath::Matrix> skinningMatrices;
 
-	// 初期化済みなら true。ModelComponent の resourceKey が変わった場合は false に戻す。
+	// 現在のモデルに対する骨格の初期化が済んでいればtrue。
 	bool initialized = false;
 
 };

@@ -84,20 +84,12 @@ void RemoveSlotFiles(const std::filesystem::path &first, const std::filesystem::
 }
 } // namespace
 
-/// <summary>指定した階層とカテゴリで選択画面を準備する。</summary>
-/// <param name="initialWidth">初期画面幅。</param>
-/// <param name="initialHeight">初期画面高さ。</param>
-/// <param name="initialMode">選択画面の開始階層。</param>
-/// <param name="category">選択中の技カテゴリ。</param>
 CustomizeFlowController::CustomizeFlowController(int initialWidth, int initialHeight, CustomizeMode initialMode,
 	CustomizeAttackCategory category)
 	: mode(initialMode), selectedCategory(category), width(initialWidth), height(initialHeight)
 {
 }
 
-/// <summary>選択画面の入力とスロット一覧を準備する。</summary>
-/// <param name="worker">一覧取得に使う共通ロードワーカー。</param>
-/// <param name="writer">削除に使う共通保存ワーカー。</param>
 void CustomizeFlowController::Enter(LoadWorker *worker, SaveWorker *writer)
 {
 	loadWorker = worker;
@@ -209,11 +201,6 @@ void CustomizeFlowController::DrawInterface(Renderer &renderer)
 	}
 }
 
-/// <summary>
-/// ウィンドウサイズ変更後の ImGui 配置用サイズを更新する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void CustomizeFlowController::OnResize(int newWidth, int newHeight)
 {
 	if (newWidth <= 0 || newHeight <= 0)
@@ -225,10 +212,6 @@ void CustomizeFlowController::OnResize(int newWidth, int newHeight)
 	height = newHeight;
 }
 
-/// <summary>
-/// UI Cancel が押されたか確認する。
-/// </summary>
-/// <returns>Cancel が今フレーム押された場合は true。</returns>
 bool CustomizeFlowController::WasCancelTriggered()
 {
 	const auto& frame = GameUI::UIInputSystem::GetFrame();
@@ -250,17 +233,11 @@ bool CustomizeFlowController::WasCancelTriggered()
 	return false;
 }
 
-/// <summary>
-/// タイトルシーンへの切り替えを予約する。
-/// </summary>
 void CustomizeFlowController::RequestTitleScene()
 {
 	SceneManager::GetInstance().RequestChangeScene(std::make_unique<TitleScene>(width, height));
 }
 
-/// <summary>
-/// 現在のカスタマイズ階層から一段戻る。
-/// </summary>
 void CustomizeFlowController::NavigateBack()
 {
 	switch (mode)
@@ -331,15 +308,12 @@ void CustomizeFlowController::DrawDebugMenu()
 
 #endif
 
-/// <summary>表示方式によらず、メニュー選択を次の更新へ予約する。</summary>
-/// <param name="character">trueはキャラクター作成、falseは技作成。</param>
 void CustomizeFlowController::RequestCreationMenu(bool character)
 {
 	creationMenuSelection = character ? 1 : 0;
 	pendingMenuRequest = creationMenuSelection;
 }
 
-/// <summary>共通UIアクションと表示側の要求を消費する。遷移処理をImGuiから切り離す。</summary>
 void CustomizeFlowController::UpdateCreationMenu()
 {
 	UpdateMenuPointer(creationMenuInput, GameUI::UIInputSystem::GetFrame(), creationMenuSelection, false);
@@ -429,9 +403,6 @@ void CustomizeFlowController::UpdateCreationMenu()
 	}
 }
 
-/// <summary>
-/// 専用UIと共通アクションの操作からカテゴリを確定する。描画時には遷移しない。
-/// </summary>
 void CustomizeFlowController::UpdateAttackCategorySelect()
 {
 #if defined(_DEBUG)
@@ -547,9 +518,6 @@ void CustomizeFlowController::DrawCommonMotionSelect()
 #endif
 
 
-/// <summary>技の編集シーンへの遷移を予約する。</summary>
-/// <param name="category">技のカテゴリ。</param>
-/// <param name="slotIndex">カテゴリ内のスロット番号。</param>
 void CustomizeFlowController::SelectAttackSlot(CustomizeAttackCategory category, int slotIndex)
 {
 	SceneManager::GetInstance().RequestChangeScene(
@@ -567,10 +535,6 @@ void CustomizeFlowController::SelectCommonMotionSlot(int slotIndex)
 #endif
 
 
-/// <summary>
-/// 選択カテゴリのスロット JSON を確認し、一覧表示用の保存済み名を更新する。
-/// </summary>
-/// <param name="category">更新する技カテゴリ。</param>
 void CustomizeFlowController::RefreshAttackSlotSummaries(CustomizeAttackCategory category)
 {
 	if (loadWorker)
@@ -585,7 +549,6 @@ void CustomizeFlowController::RefreshAttackSlotSummaries(CustomizeAttackCategory
 	}
 }
 
-/// <summary>キャラクター一覧の読み込みを共通ワーカーへ依頼する。</summary>
 void CustomizeFlowController::RefreshCharacterSlotSummaries()
 {
 	if (loadWorker)
@@ -600,7 +563,6 @@ void CustomizeFlowController::RefreshCharacterSlotSummaries()
 	}
 }
 
-/// <summary>一覧が表示中の場合だけ完了結果を反映する。</summary>
 void CustomizeFlowController::ApplyPreparedSummaries()
 {
 	const auto ready = [](const auto &future)
@@ -637,30 +599,22 @@ void CustomizeFlowController::ApplyPreparedSummaries()
 
 
 
-/// <summary>キャラクターの一覧を表示中か確認する。</summary>
-/// <returns>キャラクター一覧なら true。</returns>
 bool CustomizeFlowController::IsCharacterList() const
 {
 	return mode == CustomizeMode::CharacterSlotSelect;
 }
 
-/// <summary>一覧の読み込みまたは削除が完了していないか確認する。</summary>
-/// <returns>スロット操作を待機させる間は true。</returns>
 bool CustomizeFlowController::SlotsLoading() const
 {
 	return pendingAttackSummaries.valid() || pendingCharacterSummaries.valid() || pendingDelete.valid();
 }
 
-/// <summary>指定スロットに保存データがあるか確認する。</summary>
-/// <param name="slot">ページをまたいだスロット番号。</param>
-/// <returns>保存済みなら true。</returns>
 bool CustomizeFlowController::SlotOccupied(int slot) const
 {
 	return IsCharacterList() ? characterEditor.GetSlotSummary(slot).hasSavedData :
 		attackEditor.GetSlotSummary(selectedCategory, slot).hasSavedData;
 }
 
-/// <summary>一覧に入る際にページと操作欄の状態を初期化する。</summary>
 void CustomizeFlowController::ResetSlots()
 {
 	slotPage = 0;
@@ -673,9 +627,6 @@ void CustomizeFlowController::ResetSlots()
 	slotInput = {};
 }
 
-/// <summary>ページ内のスロットの基準座標を取得する。</summary>
-/// <param name="index">ページ内の番号。</param>
-/// <returns>描画と入力に共通する矩形。</returns>
 GameUI::Rect CustomizeFlowController::SlotRect(int index) const
 {
 	const bool character = IsCharacterList();
@@ -686,9 +637,6 @@ GameUI::Rect CustomizeFlowController::SlotRect(int index) const
 	return {x, y, x + (character ? 746 : 295), y + (character ? 296 : 138)};
 }
 
-/// <summary>展開中の操作ボタンの基準座標を取得する。</summary>
-/// <param name="index">操作欄内の番号。</param>
-/// <returns>操作ボタンの矩形。</returns>
 GameUI::Rect CustomizeFlowController::SlotActionRect(int index) const
 {
 	const auto card = SlotRect(slotFocus);
@@ -701,7 +649,6 @@ GameUI::Rect CustomizeFlowController::SlotActionRect(int index) const
 	return {x, top, x + buttonWidth, top + 64};
 }
 
-/// <summary>スロット一覧のポインターと共通アクションを処理する。</summary>
 void CustomizeFlowController::UpdateSlots()
 {
 	if (pendingDelete.valid() && pendingDelete.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
@@ -942,7 +889,6 @@ void CustomizeFlowController::UpdateSlots()
 	}
 }
 
-/// <summary>確認済みスロットの保存ファイルを削除するよう依頼する。</summary>
 void CustomizeFlowController::DeleteSlot()
 {
 	if (!saveWorker)
@@ -993,8 +939,6 @@ void CustomizeFlowController::DeleteSlot()
 }
 
 
-/// <summary>技とキャラクターで共通のスロット一覧を描画する。</summary>
-/// <param name="renderer">専用UIの描画先。</param>
 void CustomizeFlowController::DrawSlots(Renderer &renderer) const
 {
 	using namespace GameUI;
@@ -1265,9 +1209,6 @@ GameUI::Rect CustomizeFlowController::MenuButtonRect(int index, bool categories)
 	return {91, top, 617, top + 136};
 }
 
-/// <summary>画像比率を維持して基準1672x941画面を中央配置する。</summary>
-/// <param name="r">基準矩形。</param>
-/// <returns>画面上の矩形。</returns>
 GameUI::Rect CustomizeFlowController::MapMenuRect(const GameUI::Rect &r) const
 {
 	const float s = std::min(width / 1672.0f, height / 941.0f);

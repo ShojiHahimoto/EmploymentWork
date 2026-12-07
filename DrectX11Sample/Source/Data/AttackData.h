@@ -178,8 +178,11 @@ inline bool IsAttackFrameActive(const AttackFrameData& frame, int actionFrame)
 /// </summary>
 struct AttackCancelSettingData
 {
+	// キャンセルを許可する区間の開始フレーム。
 	int startFrame = 0;
+	// キャンセルを許可する区間の終了フレーム。
 	int endFrame = 0;
+	// 区間内で許可する遷移先の分類。
 	std::vector<AttackCancelType> cancelTypes;
 };
 
@@ -189,7 +192,9 @@ struct AttackCancelSettingData
 /// </summary>
 struct AttackHitboxData
 {
+	// 技を出したオブジェクトを基準とした矩形中心。Xは前方向を正とする。
 	DirectX::SimpleMath::Vector2 offset = DirectX::SimpleMath::Vector2::Zero;
+	// 矩形の全幅と全高。両方が正のとき接触判定に使う。
 	DirectX::SimpleMath::Vector2 size = DirectX::SimpleMath::Vector2::Zero;
 };
 
@@ -230,14 +235,17 @@ struct AttackData
 	AttackHeight attackHeight = AttackHeight::High;
 	// ヒット時にどの被弾反応を起こすか。細かい距離や速度は HitReactionSystem 側の共通設定で扱う。
 	HitReactionType hitReactionType = HitReactionType::Normal;
-	// 技に対応する MotionData ID。空文字なら現段階ではモーションを再生しない。
+	// 技に対応するモーションID。空文字の場合は技専用モーションなし。
 	std::string motionDataId;
 	// ヒット時に鳴らす SoundManager の音源 ID。空なら技種別に応じた既定SEを使う。
 	std::string hitSoundId;
+	// 発生・持続・硬直を管理する技フレーム設定。
 	AttackFrameData frame;
-	// false の場合、cancelSetting の中身は保持するが対戦中のキャンセル判定には使わない。
+	// trueならキャンセル設定を対戦中に適用し、falseなら編集値としてだけ保持する。
 	bool canAttackCancel = false;
+	// キャンセルを許可する区間と遷移先。
 	AttackCancelSettingData cancelSetting;
+	// 持続区間中に相手の被弾判定と比較する攻撃矩形。
 	std::vector<AttackHitboxData> hitboxes;
 	// 技中に Transform を実際に動かす移動キー。姿勢用 MotionData とは分けて管理する。
 	std::vector<AttackMovementKeyData> movementKeys;
@@ -248,9 +256,13 @@ struct AttackData
 /// </summary>
 struct CharacterAttackSlotData
 {
+	// キャラクター内で割り当て先を識別するスロットID。
 	std::string slotId;
+	// 参照する技データの保存ID。
 	std::string attackDataId;
+	// 通常攻撃枠か必殺技枠かを示す区分。
 	AttackSlotType slotType = AttackSlotType::Normal;
+	// この技候補の登録に使う攻撃ボタン。
 	AttackButtonId button = AttackButtonId::None;
 	// groundAttackSlots / airAttackSlots など、スロット側が要求する発動可能状態。
 	AttackUsableState slotUsableState = AttackUsableState::Ground;
@@ -261,10 +273,14 @@ struct CharacterAttackSlotData
 /// </summary>
 struct CharacterAssignedAttackData
 {
+	// 対戦中の攻撃候補や実行情報が参照するスロットID。
 	std::string slotId;
+	// 読み込み元の割り当て枠の分類。
 	AttackSlotType slotType = AttackSlotType::Normal;
+	// 技の入力を照合する攻撃ボタン。
 	AttackButtonId button = AttackButtonId::None;
 	// キャラクター側スロットが要求した地上/空中種別。読み込み検証後もデバッグ確認用に保持する。
 	AttackUsableState slotUsableState = AttackUsableState::Ground;
+	// スロットに割り当てられた読み込み済みの技データ。
 	AttackData attack;
 };

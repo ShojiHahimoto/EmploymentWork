@@ -60,11 +60,10 @@ namespace
 	}
 }
 
-/// <summary>演出時間をJSONから読み、未指定や不正な値には既定時間を使う。</summary>
-/// <returns>固定フレーム単位の演出時間。</returns>
 BattleRoundTiming BattleResultSystem::LoadTiming()
 {
 	BattleRoundTiming timing;
+	// 既定の演出時間を用意して、上書き用のJSONを読み込む。
 	std::ifstream file("assets/BattleConfig/RoundTiming.json", std::ios::binary);
 	std::string content{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 	if (content.starts_with("\xEF\xBB\xBF"))
@@ -79,6 +78,7 @@ BattleRoundTiming BattleResultSystem::LoadTiming()
 		return timing;
 	}
 
+	// 許容範囲内のフレーム数だけ採用し、キーがない項目は既定値を使う。
 	const auto read = [&root](const char* key, int fallback)
 	{
 		const auto* value = root.Find(key);
@@ -103,11 +103,9 @@ BattleRoundTiming BattleResultSystem::LoadTiming()
 	return timing;
 }
 
-/// <summary>人間側の独立したUI入力を処理し、必要な決定が揃ったら優先度が高い選択を記録する。</summary>
-/// <param name="setup">対戦に使ったデバイスとCPUの割り当て。</param>
-/// <param name="menu">リザルトのカーソル、決定状態、遷移先。</param>
 void BattleResultSystem::UpdateMenu(const BattleSetup::BattleSetupData& setup, BattleResultMenu& menu)
 {
+	// 人間の対戦枠だけを調べ、各枠の決定状態と遷移先を集約する。
 	bool allConfirmed = true;
 	BattleResultChoice choice = BattleResultChoice::None;
 	const bool foreground = GetForegroundWindow() == Application::GetWindow();
@@ -119,6 +117,7 @@ void BattleResultSystem::UpdateMenu(const BattleSetup::BattleSetupData& setup, B
 			continue;
 		}
 
+		// 対戦で割り当てたデバイスから、上下・決定・キャンセルの現在値を取得する。
 		auto& selection = menu.players[side];
 		const int gamepad = player.device.kind == BattleSetup::InputDeviceKind::Keyboard
 			? -1 : player.device.gamepadIndex;
@@ -129,6 +128,7 @@ void BattleResultSystem::UpdateMenu(const BattleSetup::BattleSetupData& setup, B
 			input.actions[static_cast<size_t>(Input::InputActionId::Submit)].value.IsActive(threshold),
 			input.actions[static_cast<size_t>(Input::InputActionId::Cancel)].value.IsActive(threshold)};
 
+		// 前面復帰直後は現在値の記録だけ行い、比較できる状態で押下開始を処理する。
 		if (menu.inputPrimed && foreground)
 		{
 			if (current[3] && !selection.previous[3])
@@ -144,6 +144,7 @@ void BattleResultSystem::UpdateMenu(const BattleSetup::BattleSetupData& setup, B
 			}
 		}
 
+		// 次回用に押下状態を保存し、決定済みの中から優先度が最も高い遷移先を選ぶ。
 		selection.previous = current;
 		allConfirmed &= selection.confirmed;
 		if (selection.confirmed)
@@ -153,28 +154,24 @@ void BattleResultSystem::UpdateMenu(const BattleSetup::BattleSetupData& setup, B
 	}
 
 	menu.inputPrimed = foreground;
+	// 人間側すべての決定が揃ったフレームに限り、集約した選択を遷移先として記録する。
 	if (allConfirmed)
 	{
 		menu.choice = choice;
 	}
 }
 
-/// <summary>前ラウンドの決着理由を消し、タイマーを停止した状態で開始待ちに入る。</summary>
-/// <param name="world">ラウンドタイマーを保持する World。</param>
-/// <param name="round">得点を保持したまま開始待ちに切り替えるラウンド状態。</param>
-/// <param name="introFrames">操作解禁までのフレーム数。</param>
 void BattleResultSystem::BeginRound(World& world, BattleRoundState& round, int introFrames)
 {
+	// 前の決着理由を消し、開始待ちがなければタイマーを即時に動かす。
 	round.endReason = RoundEndReason::None;
 	round.waitFrames = introFrames;
 	FindBattleTimer(world)->isRunning = introFrames == 0;
 }
 
-/// <summary>ラウンドの待ち時間を1フレーム進め、開始待ちが終わったときだけタイマーを動かす。</summary>
-/// <param name="world">ラウンドタイマーを保持する World。</param>
-/// <param name="round">残り待ち時間と決着理由を保持するラウンド状態。</param>
 void BattleResultSystem::AdvanceWait(World& world, BattleRoundState& round)
 {
+	// 開始待ちの終了時にカウントを許可する。決着後の待機では停止を維持する。
 	if (round.waitFrames > 0)
 	{
 		--round.waitFrames;
@@ -186,11 +183,9 @@ void BattleResultSystem::AdvanceWait(World& world, BattleRoundState& round)
 	}
 }
 
-/// <summary>両者の取得ポイントから、2ポイント先取制の試合結果を判定する。</summary>
-/// <param name="round">両者の取得ポイントを保持するラウンド状態。</param>
-/// <returns>試合結果。両者とも2ポイント未満なら None。</returns>
 BattleResult BattleResultSystem::GetMatchResult(const BattleRoundState& round)
 {
+	// 同時に規定点へ到達した場合を先に調べ、片側だけならその勝利とする。
 	if (round.points[0] >= 2 && round.points[1] >= 2)
 	{
 		return BattleResult::Draw;
@@ -207,9 +202,6 @@ BattleResult BattleResultSystem::GetMatchResult(const BattleRoundState& round)
 	return BattleResult::None;
 }
 
-/// <summary>ラウンドを判定し、決着フレームで一度だけ得点を反映する。</summary>
-/// <param name="world">BattlePlayerId、HealthComponent、BattleTimerComponent を保持する World。</param>
-/// <param name="round">取得ポイントと現在のラウンド状態。</param>
 void BattleResultSystem::Update(World& world, BattleRoundState& round)
 {
 	if (world.HasBattleResult())
@@ -232,6 +224,7 @@ void BattleResultSystem::Update(World& world, BattleRoundState& round)
 		return;
 	}
 
+	// 決着したフレームだけ得点を加え、引き分けなら両枠に付与する。
 	const auto result = world.GetBattleResult();
 	if (result == BattleResult::Draw || result == BattleResult::Player1Win)
 	{
@@ -242,14 +235,10 @@ void BattleResultSystem::Update(World& world, BattleRoundState& round)
 		++round.points[1];
 	}
 
+	// 決着した時点の残り時間を固定する。
 	FindBattleTimer(world)->isRunning = false;
 }
 
-/// <summary>
-/// どちらかの HP が 0 になっていれば KO として勝敗を確定する。
-/// </summary>
-/// <param name="world">BattlePlayerId と HealthComponent を保持する World。</param>
-/// <returns>勝敗を確定した場合は true。</returns>
 bool BattleResultSystem::ResolveKnockOut(World& world)
 {
 	const GameObjectId player1Id = world.GetBattlePlayerId(0);
@@ -261,6 +250,7 @@ bool BattleResultSystem::ResolveKnockOut(World& world)
 		return false;
 	}
 
+	// HPが尽きた枠を調べ、両者なら引き分け、片側なら相手の勝利として確定する。
 	const bool player1Defeated = player1Health->currentHp <= 0;
 	const bool player2Defeated = player2Health->currentHp <= 0;
 	if (!player1Defeated && !player2Defeated)
@@ -284,11 +274,6 @@ bool BattleResultSystem::ResolveKnockOut(World& world)
 	return true;
 }
 
-/// <summary>
-/// ラウンドタイマーを 1 フレーム進め、0 になったら残り HP で勝敗を確定する。
-/// </summary>
-/// <param name="world">BattleTimerComponent と HealthComponent を保持する World。</param>
-/// <returns>タイムアップで勝敗を確定した場合は true。</returns>
 bool BattleResultSystem::UpdateTimerAndResolveTimeUp(World& world)
 {
 	BattleTimerComponent* timer = FindBattleTimer(world);
@@ -297,6 +282,7 @@ bool BattleResultSystem::UpdateTimerAndResolveTimeUp(World& world)
 		return false;
 	}
 
+	// 稼働中のタイマーを1フレーム進め、0に達した時点のHPで結果を出す。
 	timer->remainingFrames = std::max(0, timer->remainingFrames - 1);
 	if (timer->remainingFrames > 0)
 	{

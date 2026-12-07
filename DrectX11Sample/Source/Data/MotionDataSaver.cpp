@@ -20,6 +20,7 @@ namespace
 	/// <returns>JSON 文字列内に書けるエスケープ済み文字列。</returns>
 	std::string EscapeJsonString(const std::string& text)
 	{
+		// JSON文字列の構文と衝突する文字をエスケープし、それ以外は元のバイトを保持する。
 		std::ostringstream escaped;
 		for (char character : text)
 		{
@@ -77,12 +78,9 @@ namespace
 	}
 }
 
-/// <summary>MotionData を assets/MotionData 配下の JSON として保存する。</summary>
-/// <param name="motionDataId">assets/MotionData から見た拡張子なしの保存 ID。</param>
-/// <param name="motionData">保存するモーションデータ。</param>
-/// <returns>保存に成功した場合は true。</returns>
 bool MotionDataSaver::SaveMotionData(const std::string& motionDataId, const MotionData& motionData)
 {
+	// 保存IDからパスを作り、必要な親ディレクトリを確保する。
 	if (motionDataId.empty())
 	{
 		DebugLog("[MotionDataSaver] Save failed. Empty motionDataId.");
@@ -98,6 +96,7 @@ bool MotionDataSaver::SaveMotionData(const std::string& motionDataId, const Moti
 		return false;
 	}
 
+	// 再生の基本設定と、描画に使う全身オフセットのキーを出力する。
 	std::ostringstream json;
 	json << std::fixed << std::setprecision(3);
 	json << "{\n";
@@ -118,6 +117,7 @@ bool MotionDataSaver::SaveMotionData(const std::string& motionDataId, const Moti
 		json << "    }";
 	}
 	json << (motionData.rootOffsetKeys.empty() ? "],\n" : "\n  ],\n");
+	// ボーン別にトラックを書き、位置・回転・拡縮は存在フラグが立った項目だけを保存する。
 	json << "  \"boneTracks\": [";
 	for (size_t trackIndex = 0; trackIndex < motionData.boneTracks.size(); ++trackIndex)
 	{
@@ -155,6 +155,7 @@ bool MotionDataSaver::SaveMotionData(const std::string& motionDataId, const Moti
 	json << (motionData.boneTracks.empty() ? "]\n" : "\n  ]\n");
 	json << "}\n";
 
+	// UTF-8 BOMとJSON本体を書き込み、ファイルを閉じた時点の状態で成功を判定する。
 	std::ofstream file(savePath, std::ios::binary);
 	if (!file)
 	{

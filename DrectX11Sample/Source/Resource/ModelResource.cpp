@@ -544,19 +544,12 @@ namespace
 	}
 }
 
-/// <summary>
-/// ModelMesh が保持する DirectX11 Buffer を解放する。
-/// </summary>
 ModelMesh::~ModelMesh()
 {
 	ReleaseBuffer(indexBuffer);
 	ReleaseBuffer(vertexBuffer);
 }
 
-/// <summary>
-/// ModelMesh の所有する Buffer と配列をムーブする。
-/// </summary>
-/// <param name="other">ムーブ元の ModelMesh。</param>
 ModelMesh::ModelMesh(ModelMesh&& other) noexcept
 	: vertices(std::move(other.vertices))
 	, indices(std::move(other.indices))
@@ -564,15 +557,11 @@ ModelMesh::ModelMesh(ModelMesh&& other) noexcept
 	, vertexBuffer(other.vertexBuffer)
 	, indexBuffer(other.indexBuffer)
 {
+	// 生ポインターの所有権を移したため、移動元の解放対象から外す。
 	other.vertexBuffer = nullptr;
 	other.indexBuffer = nullptr;
 }
 
-/// <summary>
-/// 既存 Buffer を解放し、別の ModelMesh から描画リソースをムーブ代入する。
-/// </summary>
-/// <param name="other">ムーブ元の ModelMesh。</param>
-/// <returns>ムーブ後の自分自身。</returns>
 ModelMesh& ModelMesh::operator=(ModelMesh&& other) noexcept
 {
 	if (this == &other)
@@ -580,6 +569,7 @@ ModelMesh& ModelMesh::operator=(ModelMesh&& other) noexcept
 		return *this;
 	}
 
+	// 既存バッファを解放してから、移動元の配列とバッファを引き継ぐ。
 	ReleaseBuffer(indexBuffer);
 	ReleaseBuffer(vertexBuffer);
 
@@ -595,32 +585,21 @@ ModelMesh& ModelMesh::operator=(ModelMesh&& other) noexcept
 	return *this;
 }
 
-/// <summary>
-/// ModelMaterial が保持するテクスチャ View を解放する。
-/// </summary>
 ModelMaterial::~ModelMaterial()
 {
 	ReleaseTexture(diffuseTextureView);
 }
 
-/// <summary>
-/// ModelMaterial のテクスチャ参照をムーブする。
-/// </summary>
-/// <param name="other">ムーブ元の ModelMaterial。</param>
 ModelMaterial::ModelMaterial(ModelMaterial&& other) noexcept
 	: satinMetal(other.satinMetal)
 	, diffuseTexturePath(std::move(other.diffuseTexturePath))
 	, diffuseTextureView(other.diffuseTextureView)
 	, normalTextureView(std::move(other.normalTextureView))
 {
+	// 拡散色ビューは生ポインターなので、移動元を空にして所有先を一つにする。
 	other.diffuseTextureView = nullptr;
 }
 
-/// <summary>
-/// 既存テクスチャ参照を解放し、別の ModelMaterial からテクスチャ参照をムーブ代入する。
-/// </summary>
-/// <param name="other">ムーブ元の ModelMaterial。</param>
-/// <returns>ムーブ後の自分自身。</returns>
 ModelMaterial& ModelMaterial::operator=(ModelMaterial&& other) noexcept
 {
 	if (this == &other)
@@ -628,6 +607,7 @@ ModelMaterial& ModelMaterial::operator=(ModelMaterial&& other) noexcept
 		return *this;
 	}
 
+	// 既存の拡散色ビューを解放し、移動元の拡散色・法線ビューを引き継ぐ。
 	ReleaseTexture(diffuseTextureView);
 
 	diffuseTexturePath = std::move(other.diffuseTexturePath);
@@ -639,12 +619,6 @@ ModelMaterial& ModelMaterial::operator=(ModelMaterial&& other) noexcept
 	return *this;
 }
 
-/// <summary>
-/// FBX などのモデルファイルを Assimp で読み込み、メッシュ、Material、ボーン、アニメーション情報を作成する。
-/// </summary>
-/// <param name="device">描画 Buffer とテクスチャ作成に使う DirectX11 Device。</param>
-/// <param name="path">読み込むモデルファイルのパス。</param>
-/// <returns>描画可能なメッシュを 1 つ以上読み込めた場合は true。</returns>
 bool ModelResource::LoadFromFile(ID3D11Device* device, const std::string& path)
 {
 	if (!device)
@@ -652,6 +626,7 @@ bool ModelResource::LoadFromFile(ID3D11Device* device, const std::string& path)
 		return false;
 	}
 
+	// CPU準備が成功したときだけGPUへ転送し、両工程の所要時間を分けて記録する。
 	PreparedModelData prepared;
 	const auto start = std::chrono::steady_clock::now();
 	const bool parsed = PrepareFromFile(path, prepared);
@@ -666,12 +641,9 @@ bool ModelResource::LoadFromFile(ID3D11Device* device, const std::string& path)
 	return loaded;
 }
 
-/// <summary>モデルと画像をGPUに触れずに読み込む。呼び出しスレッドはCOM初期化済みとする。</summary>
-/// <param name="path">モデルのファイルパス。</param>
-/// <param name="output">読み込み結果の受け取り先。</param>
-/// <returns>有効なメッシュを読み込めた場合はtrue。</returns>
 bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &output)
 {
+	// 入力モデルを描画側に合わせた左手座標系と三角形メッシュで取り込む。
 	Assimp::Importer importer;
 	const aiScene* scene = importer.ReadFile(
 		path,
@@ -695,6 +667,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 		" Animations=",
 		scene->mNumAnimations);
 
+	// 材質と骨格を先に用意し、各メッシュから共通の番号で参照できるようにする。
 	PreparedModelData prepared;
 	PrepareMaterials(*scene, std::filesystem::path(path), prepared.materials);
 	auto &bones = prepared.bones;
@@ -714,6 +687,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 		mesh.materialIndex = sourceMesh->mMaterialIndex;
 		mesh.vertices.resize(sourceMesh->mNumVertices);
 
+		// 頂点位置をコピーし、モデルが持つ法線とUVを反映する。
 		for (unsigned int vertexIndex = 0; vertexIndex < sourceMesh->mNumVertices; ++vertexIndex)
 		{
 			ModelVertex& vertex = mesh.vertices[vertexIndex];
@@ -738,6 +712,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 			}
 		}
 
+		// メッシュ内のボーン名を共有骨格へ対応付け、各頂点へウェイトを加える。
 		for (unsigned int boneIndex = 0; boneIndex < sourceMesh->mNumBones; ++boneIndex)
 		{
 			const aiBone* sourceBone = sourceMesh->mBones[boneIndex];
@@ -760,6 +735,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 			}
 		}
 
+		// 頂点に残したウェイトを正規化し、三角形の面だけを描画インデックスに変換する。
 		for (ModelVertex& vertex : mesh.vertices)
 		{
 			NormalizeBoneWeights(vertex);
@@ -786,6 +762,7 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 		prepared.meshes.push_back(std::move(mesh));
 	}
 
+	// 取り込んだ骨格を参照するアニメーションクリップを組み立てる。
 	for (unsigned int animationIndex = 0; animationIndex < scene->mNumAnimations; ++animationIndex)
 	{
 		const aiAnimation* sourceAnimation = scene->mAnimations[animationIndex];
@@ -802,16 +779,13 @@ bool ModelResource::PrepareFromFile(const std::string &path, PreparedModelData &
 		return false;
 	}
 
+	// 描画できるメッシュが揃ったら、床計測用の代表点も作って結果を返す。
 	BuildFloorSamples(prepared);
 	output = std::move(prepared);
 
 	return true;
 }
 
-/// <summary>CPU準備済みのモデルをGPUに登録する。</summary>
-/// <param name="device">登録先のDirect3Dデバイス。</param>
-/// <param name="prepared">準備済みデータ。成功時にメッシュと骨格を移譲する。</param>
-/// <returns>描画に必要なバッファを作成できた場合はtrue。</returns>
 bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 {
 	if (!device || prepared.meshes.empty())
@@ -819,6 +793,7 @@ bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 		return false;
 	}
 
+	// 描画に必須の頂点・インデックスバッファをメッシュごとに作成する。
 	for (auto &mesh : prepared.meshes)
 	{
 		if (FAILED(CreateBuffer(device, mesh.vertices.data(),
@@ -834,6 +809,7 @@ bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 		}
 	}
 
+	// 材質の画像を登録し、同じ拡散画像を参照する材質ではGPUビューを共有する。
 	std::vector<ModelMaterial> uploadedMaterials;
 	std::unordered_map<const TexturePreparation::Image *, ID3D11ShaderResourceView *> uploaded;
 	for (const auto &source : prepared.materials)
@@ -866,8 +842,8 @@ bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 		}
 	}
 
+	// 描画用のリソースと床計測・姿勢更新用のデータをモデルへ引き渡す。
 	meshes = std::move(prepared.meshes);
-	// 読み込み時に選んだ床計測用の頂点を保持する。
 	floorSamples = std::move(prepared.floorSamples);
 	materials = std::move(uploadedMaterials);
 	bones = std::move(prepared.bones);
@@ -876,10 +852,6 @@ bool ModelResource::Upload(ID3D11Device *device, PreparedModelData &&prepared)
 	return true;
 }
 
-/// <summary>現在のスキン姿勢で身体表面の最低Y座標を求める。</summary>
-/// <param name="world">縮尺・向き・位置を適用する行列。</param>
-/// <param name="skinning">描画と同じスキン行列。静的モデルではnullptr。</param>
-/// <returns>代表点の最低Y座標。代表点がない場合は原点のY座標。</returns>
 float ModelResource::GetLowestPointY(const Matrix& world, const std::vector<Matrix>* skinning) const
 {
 	float lowest = std::numeric_limits<float>::infinity();
@@ -905,52 +877,32 @@ float ModelResource::GetLowestPointY(const Matrix& world, const std::vector<Matr
 			}
 		}
 
+		// 姿勢を反映した点をワールド空間へ変換し、最低点を更新する。
 		lowest = std::min(lowest, Vector3::Transform(point, world).y);
 	}
 	return floorSamples.empty() ? world.Translation().y : lowest;
 }
 
-/// <summary>
-/// ModelResource が保持する描画用 Mesh 配列を取得する。
-/// </summary>
-/// <returns>読み取り専用の Mesh 配列。</returns>
 const std::vector<ModelMesh>& ModelResource::GetMeshes() const
 {
 	return meshes;
 }
 
-/// <summary>
-/// ModelResource が保持する Material 配列を取得する。
-/// </summary>
-/// <returns>読み取り専用の Material 配列。</returns>
 const std::vector<ModelMaterial>& ModelResource::GetMaterials() const
 {
 	return materials;
 }
 
-/// <summary>
-/// ModelResource が保持するボーン配列を取得する。
-/// </summary>
-/// <returns>読み取り専用のボーン配列。</returns>
 const std::vector<ModelBone>& ModelResource::GetBones() const
 {
 	return bones;
 }
 
-/// <summary>
-/// ModelResource が保持するアニメーションクリップ配列を取得する。
-/// </summary>
-/// <returns>読み取り専用のアニメーションクリップ配列。</returns>
 const std::vector<ModelAnimationClip>& ModelResource::GetAnimationClips() const
 {
 	return animationClips;
 }
 
-/// <summary>
-/// ボーン名から ModelResource 内のボーン番号を検索する。
-/// </summary>
-/// <param name="boneName">検索するボーン名。</param>
-/// <returns>見つかったボーン番号。存在しない場合は -1。</returns>
 int ModelResource::FindBoneIndex(const std::string& boneName) const
 {
 	for (size_t index = 0; index < bones.size(); ++index)
@@ -964,13 +916,6 @@ int ModelResource::FindBoneIndex(const std::string& boneName) const
 	return -1;
 }
 
-/// <summary>
-/// 指定キーでモデルリソースを読み込み、既に読み込み済みなら再利用する。
-/// </summary>
-/// <param name="key">ResourceManager に登録するモデルキー。</param>
-/// <param name="path">読み込むモデルファイルのパス。</param>
-/// <param name="device">描画 Buffer とテクスチャ作成に使う DirectX11 Device。</param>
-/// <returns>読み込みまたは再利用に成功した場合は true。</returns>
 bool ModelResourceManager::LoadModel(const std::string& key, const std::string& path, ID3D11Device* device)
 {
 	if (resources.find(key) != resources.end())
@@ -996,11 +941,6 @@ bool ModelResourceManager::LoadModel(const std::string& key, const std::string& 
 	return true;
 }
 
-/// <summary>
-/// 登録済みモデルリソースをキーで取得する。
-/// </summary>
-/// <param name="key">取得するモデルキー。</param>
-/// <returns>見つかった ModelResource。存在しない場合は nullptr。</returns>
 const ModelResource* ModelResourceManager::GetModel(const std::string& key)
 {
 	const auto *scene = SceneManager::GetInstance().GetCurrentScene();
@@ -1021,19 +961,11 @@ const ModelResource* ModelResourceManager::GetModel(const std::string& key)
 	return found->second.get();
 }
 
-/// <summary>
-/// 共通プレイヤーモデルをメインスレッドから登録する。
-/// </summary>
-/// <param name="key">モデルの共有キー。</param>
-/// <param name="model">GPU登録済みのモデル。</param>
 void ModelResourceManager::RegisterPreparedPlayer(const std::string &key, std::unique_ptr<ModelResource> model)
 {
 	resources.try_emplace(key, std::move(model));
 }
 
-/// <summary>
-/// 読み込み済みのモデルリソースをすべて破棄する。
-/// </summary>
 void ModelResourceManager::UnloadAll()
 {
 	resources.clear();

@@ -17,11 +17,10 @@
 
 using namespace DirectX::SimpleMath;
 
-/// <summary>待機秒数と攻撃データを、GPUや現在のシーンに触れずに読み込む。</summary>
-/// <returns>タイトル演出の設定。不正な設定や技は読み飛ばす。</returns>
 PreparedTitlePresentation TitlePresentationController::Prepare()
 {
 	PreparedTitlePresentation result;
+	// 実行時と開発時の両方の素材ディレクトリから設定を探す。
 	std::ifstream stream("assets/TitlePresentation.json", std::ios::binary);
 	if (!stream)
 	{
@@ -34,6 +33,7 @@ PreparedTitlePresentation TitlePresentationController::Prepare()
 		text.erase(0, 3);
 	}
 
+	// 読み込んだ設定を解析し、形式が違う場合は既定設定を返す。
 	JsonValue settings;
 	std::string error;
 	if (!JsonParser::Parse(text, settings, error) || !settings.IsObject())
@@ -43,12 +43,14 @@ PreparedTitlePresentation TitlePresentationController::Prepare()
 		return result;
 	}
 
+	// 有効な待機秒数を固定60fpsのフレーム数に換算する。
 	const auto *interval = settings.Find("waitSeconds");
 	if (interval && interval->IsNumber() && std::isfinite(interval->AsNumber()))
 	{
 		result.waitFrames = static_cast<int>(std::round(std::clamp(interval->AsNumber(), 0.0, 3600.0) * 60));
 	}
 
+	// 設定順に技を読み、読み込みに成功した技だけを展示リストへ追加する。
 	const auto *attacks = settings.Find("attackDataIds");
 	if (attacks && attacks->IsArray())
 	{
@@ -68,13 +70,10 @@ PreparedTitlePresentation TitlePresentationController::Prepare()
 	return result;
 }
 
-/// <summary>展示モデルと設定を初期化し、待機モーションの再生を開始する。</summary>
-/// <param name="world">展示用World。</param>
-/// <param name="prepared">ワーカーが準備した演出設定。</param>
-/// <param name="character">展示キャラクターの準備済みデータ。</param>
 void TitlePresentationController::Enter(World &world, const PreparedTitlePresentation &prepared,
 										std::shared_ptr<const CharacterData> character)
 {
+	// 周回角度と再生順をリセットし、ロード済みの設定を採用する。
 	angle = 0.0f;
 	elapsedWaitFrames = 0;
 	nextAttackIndex = 0;
@@ -82,6 +81,7 @@ void TitlePresentationController::Enter(World &world, const PreparedTitlePresent
 	waitFrames = prepared.waitFrames;
 	attacks = prepared.attacks;
 
+	// 展示位置にモデルを生成し、待機の先頭姿勢を確定する。
 	world.RequestSpawn(SpawnType::DebugPlayer, "TitleCharacter", Vector3(0, 0, 8), Vector3::Zero, "",
 					   std::move(character));
 	SpawnDestroySystem::Update(world);
@@ -112,13 +112,6 @@ void TitlePresentationController::Enter(World &world, const PreparedTitlePresent
 	}
 }
 
-/// <summary>指定モーションを0Fから開始する。保存されたループ設定を使用する。</summary>
-/// <param name="world">展示用World。</param>
-/// <param name="motionId">開始するモーションID。
-/// 再生するモーションID。</param>
-/// <returns>モーションを読み込み、再生対象へ設定できた場合true。
-/// モーションを取得できた場合true。</returns>
-/// <remarks>モーションを0Fから開始する。攻撃は単発、待機は保存されたループ設定に従う。</remarks>
 bool TitlePresentationController::StartMotion(World &world, const std::string &motionId)
 {
 	const auto *motion = MotionDataManager::GetMotionData(motionId);
@@ -128,6 +121,7 @@ bool TitlePresentationController::StartMotion(World &world, const std::string &m
 		return false;
 	}
 
+	// 再生できる展示オブジェクトを見つけ、前のフレームとブレンド状態を引き継がずに開始する。
 	for (auto &object : world.GetGameObjects())
 	{
 		auto *player = world.GetComponent<MotionPlayerComponent>(object.id);
@@ -151,11 +145,9 @@ bool TitlePresentationController::StartMotion(World &world, const std::string &m
 	return false;
 }
 
-/// <summary>待機間隔と攻撃の順次再生を進める。攻撃の移動キーと物理は適用しない。</summary>
-/// <param name="world">展示用World。</param>
-/// <remarks>固定60fpsで演出を更新する。対戦入力・物理・攻撃移動は実行しない。</remarks>
 void TitlePresentationController::Update(World &world)
 {
+	// カメラを周回させ、攻撃の残り時間が尽きたら待機へ戻す。
 	angle = std::fmod(angle + OrbitRadiansPerFrame, DirectX::XM_2PI);
 	if (attackPlaying)
 	{
@@ -185,6 +177,7 @@ void TitlePresentationController::Update(World &world)
 		}
 	}
 
+	// 確定した再生対象の姿勢を更新し、攻撃中なら残り時間を1フレーム進める。
 	MotionSystem::Update(world, false, attackPlaying ? &currentAttack : nullptr);
 	if (attackPlaying)
 	{
@@ -194,12 +187,6 @@ void TitlePresentationController::Update(World &world)
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 }
 
-/// <summary>見た目オフセットを反映したモデルと、その影が落ちる部屋を描画する。</summary>
-/// <param name="world">展示用World。</param>
-/// <param name="renderer">描画先。</param>
-/// <param name="width">画面幅。</param>
-/// <param name="height">画面高さ。</param>
-/// <remarks>見た目オフセットと床補正を描画行列にだけ加え、モデルと影で共有する。</remarks>
 void TitlePresentationController::Draw(World &world, Renderer &renderer, int width, int height) const
 {
 
@@ -209,6 +196,7 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 	{
 		return;
 	}
+	// 展示位置を注視する周回カメラのビュー・投影行列を設定する。
 	const Vector3 target(0, TargetHeight, 8);
 	const Vector3 eye =
 		target + Vector3(std::sin(angle) * OrbitRadius, CameraHeightAboveTarget, -std::cos(angle) * OrbitRadius);
@@ -217,6 +205,7 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 	XMStoreFloat4x4(&projection, XMMatrixPerspectiveFovLH(XMConvertToRadians(45.0f), static_cast<float>(width) / height,
 														  0.1f, 200.0f));
 	renderer.SetViewProjection(view, projection);
+	// モデル本体と影で共用する描画変換を集める。
 	std::vector<Renderer::ShadowCaster> casters;
 	for (auto &object : world.GetGameObjects())
 	{
@@ -249,8 +238,8 @@ void TitlePresentationController::Draw(World &world, Renderer &renderer, int wid
 		}
 	}
 
+	// 影マップを先に生成し、影を受ける部屋、展示モデルの順に描く。
 	renderer.DrawShadowMap(casters, Vector3(0, 5, 8), 98.0f);
-	// 周回球全体が部屋の内側に収まる。床・天井・前後左右は既存の共通描画を使う。
 	renderer.DrawTrainingRoomBackground(-30, 30, -25, 41, 32, 4, true);
 	for (const auto& caster : casters)
 	{

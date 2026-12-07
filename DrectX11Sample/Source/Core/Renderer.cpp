@@ -334,10 +334,6 @@ ID3D11SamplerState* Renderer::m_pModelSamplerState = nullptr;
 ID3D11ShaderResourceView* Renderer::m_pWhiteTextureView = nullptr;
 std::unique_ptr<SpriteBatch> Renderer::m_pSpriteBatch;
 
-/// <summary>
-/// DirectX11 の Device、SwapChain、描画リソースを初期化する。
-/// </summary>
-/// <returns>初期化結果の HRESULT。</returns>
 HRESULT Renderer::Init()
 {
 	HRESULT comHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -442,9 +438,6 @@ HRESULT Renderer::Init()
 	return S_OK;
 }
 
-/// <summary>
-/// バックバッファ描画を開始し、既定のクリア色と深度で画面を初期化する。
-/// </summary>
 void Renderer::DrawStart()
 {
 	const Color defaultClearColor = GetDefaultClearColor();
@@ -458,47 +451,26 @@ void Renderer::DrawStart()
 	m_pDeviceContext->RSSetState(m_pRasterizerSolid);
 }
 
-/// <summary>
-/// バックバッファの描画内容を SwapChain で表示する。
-/// </summary>
 void Renderer::DrawEnd()
 {
 	m_pSwapChain->Present(1, 0);
 }
 
-/// <summary>
-/// ゲーム本体とプレビューで共通して使う既定背景色を取得する。
-/// </summary>
-/// <returns>既定のクリア色。</returns>
 Color Renderer::GetDefaultClearColor()
 {
 	return Color(0.0f, 0.0f, 0.35f, 1.0f);
 }
 
-/// <summary>
-/// Renderer が保持している DirectX11 Device を取得する。
-/// </summary>
-/// <returns>DirectX11 Device ポインタ。</returns>
 ID3D11Device* Renderer::GetDevice()
 {
 	return m_pDevice;
 }
 
-/// <summary>
-/// Renderer が保持している DirectX11 DeviceContext を取得する。
-/// </summary>
-/// <returns>DirectX11 DeviceContext ポインタ。</returns>
 ID3D11DeviceContext* Renderer::GetDeviceContext()
 {
 	return m_pDeviceContext;
 }
 
-/// <summary>
-/// ウィンドウサイズ変更に合わせて SwapChain と深度リソースを作り直す。
-/// </summary>
-/// <param name="width">新しい幅。</param>
-/// <param name="height">新しい高さ。</param>
-/// <returns>リサイズ結果の HRESULT。</returns>
 HRESULT Renderer::ResizeWindow(int width, int height)
 {
 	if (!m_pSwapChain || width <= 0 || height <= 0)
@@ -516,13 +488,6 @@ HRESULT Renderer::ResizeWindow(int width, int height)
 	return CreateRenderAndDepthResources(width, height);
 }
 
-/// <summary>
-/// SceneView などに使うオフスクリーン描画用 RenderTexture を作成する。
-/// </summary>
-/// <param name="renderTexture">作成結果を書き込む RenderTexture。</param>
-/// <param name="width">RenderTexture の幅。</param>
-/// <param name="height">RenderTexture の高さ。</param>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateRenderTexture(RenderTexture& renderTexture, int width, int height)
 {
 	if (!m_pDevice || width <= 0 || height <= 0)
@@ -589,10 +554,6 @@ HRESULT Renderer::CreateRenderTexture(RenderTexture& renderTexture, int width, i
 	return S_OK;
 }
 
-/// <summary>
-/// RenderTexture が保持する DirectX11 リソースを解放する。
-/// </summary>
-/// <param name="renderTexture">解放対象の RenderTexture。</param>
 void Renderer::ReleaseRenderTexture(RenderTexture& renderTexture)
 {
 	SAFE_RELEASE(renderTexture.shaderResourceView);
@@ -603,11 +564,6 @@ void Renderer::ReleaseRenderTexture(RenderTexture& renderTexture)
 	renderTexture.height = 0;
 }
 
-/// <summary>
-/// 指定 RenderTexture を描画先に設定し、指定色でクリアする。
-/// </summary>
-/// <param name="renderTexture">描画先にする RenderTexture。</param>
-/// <param name="clearColor">RenderTexture のクリア色。</param>
 void Renderer::BeginRenderTexture(RenderTexture& renderTexture, const float clearColor[4])
 {
 	if (!renderTexture.renderTargetView || !renderTexture.depthStencilView)
@@ -626,9 +582,6 @@ void Renderer::BeginRenderTexture(RenderTexture& renderTexture, const float clea
 	SetViewport(renderTexture.width, renderTexture.height);
 }
 
-/// <summary>
-/// 描画先をメインのバックバッファへ戻す。
-/// </summary>
 void Renderer::RestoreBackBuffer()
 {
 	m_pDeviceContext->OMSetRenderTargets(1, &m_pRenderTargetView, m_pDepthStencilView);
@@ -637,11 +590,6 @@ void Renderer::RestoreBackBuffer()
 	SetViewport(Application::GetWidth(), Application::GetHeight());
 }
 
-/// <summary>既存の描画領域と出力状態を退避して、専用 viewport / scissor を設定する。</summary>
-/// <param name="region">バックバッファ上のプレビュー矩形。
-/// クライアント座標での描画領域。</param>
-/// <param name="preserveBackground">trueなら先に描いたUI背景を青色で塗り直さず保持する。</param>
-/// <remarks>指定矩形をプレビュー描画先にする。バックバッファ内の有効矩形を渡す。</remarks>
 Renderer::ScopedRenderRegion::ScopedRenderRegion(const RECT& region, bool preserveBackground)
 	: view(m_ViewMatrix), projection(m_ProjectionMatrix)
 {
@@ -684,12 +632,6 @@ Renderer::ScopedRenderRegion::~ScopedRenderRegion()
 	SAFE_RELEASE(blend);
 }
 
-/// <summary>
-/// バックバッファの RenderTargetView と DepthStencilView を作成する。
-/// </summary>
-/// <param name="width">作成する深度バッファの幅。</param>
-/// <param name="height">作成する深度バッファの高さ。</param>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateRenderAndDepthResources(int width, int height)
 {
 	ID3D11Texture2D* backBuffer = nullptr;
@@ -724,11 +666,6 @@ HRESULT Renderer::CreateRenderAndDepthResources(int width, int height)
 	return S_OK;
 }
 
-/// <summary>
-/// DirectX11 の Viewport を指定サイズに設定する。
-/// </summary>
-/// <param name="width">Viewport の幅。</param>
-/// <param name="height">Viewport の高さ。</param>
 void Renderer::SetViewport(int width, int height)
 {
 	D3D11_VIEWPORT vp = {};
@@ -743,10 +680,6 @@ void Renderer::SetViewport(int width, int height)
 	m_pDeviceContext->RSSetViewports(1, &vp);
 }
 
-/// <summary>
-/// デバッグキューブ描画に必要な Buffer、Shader、InputLayout を作成する。
-/// </summary>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateDebugCubeResources()
 {
 	ID3DBlob* vertexShaderBlob = nullptr;
@@ -856,10 +789,6 @@ HRESULT Renderer::CreateDebugCubeResources()
 	return m_pDevice->CreateBuffer(&constantBufferDesc, nullptr, &m_pDebugCubeConstantBuffer);
 }
 
-/// <summary>
-/// HitBox デバッグ描画に必要な単色 AABB 用 Buffer、Shader、InputLayout を作成する。
-/// </summary>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateDebugBoxResources()
 {
 	ID3DBlob* vertexShaderBlob = nullptr;
@@ -968,10 +897,6 @@ HRESULT Renderer::CreateDebugBoxResources()
 	return m_pDevice->CreateBuffer(&constantBufferDesc, nullptr, &m_pDebugBoxConstantBuffer);
 }
 
-/// <summary>
-/// モデル描画に必要な Shader、InputLayout、ConstantBuffer、Sampler を作成する。
-/// </summary>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateModelRenderResources()
 {
 	ID3DBlob* vertexShaderBlob = nullptr;
@@ -1112,10 +1037,6 @@ HRESULT Renderer::CreateModelRenderResources()
 	return CreateWhiteTextureResource();
 }
 
-/// <summary>
-/// テクスチャ未設定 Material 用の 1x1 白テクスチャを作成する。
-/// </summary>
-/// <returns>作成結果の HRESULT。</returns>
 HRESULT Renderer::CreateWhiteTextureResource()
 {
 	const WhitePixel pixel;
@@ -1144,14 +1065,6 @@ HRESULT Renderer::CreateWhiteTextureResource()
 	return hr;
 }
 
-/// <summary>
-/// 外部 HLSL ファイルをコンパイルする。
-/// </summary>
-/// <param name="path">読み込む HLSL ファイルパス。</param>
-/// <param name="entryPoint">コンパイルするエントリポイント名。</param>
-/// <param name="target">vs_5_0 などのコンパイルターゲット。</param>
-/// <param name="blob">コンパイル結果の受け取り先。</param>
-/// <returns>コンパイル結果の HRESULT。</returns>
 HRESULT Renderer::CompileShaderFromFile(const std::wstring& path, const char* entryPoint, const char* target, ID3DBlob** blob)
 {
 	UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
@@ -1192,14 +1105,6 @@ HRESULT Renderer::CompileShaderFromFile(const std::wstring& path, const char* en
 	return hr;
 }
 
-/// <summary>
-/// 文字列で埋め込まれた HLSL ソースをコンパイルする。
-/// </summary>
-/// <param name="source">HLSL ソース文字列。</param>
-/// <param name="entryPoint">コンパイルするエントリポイント名。</param>
-/// <param name="target">vs_5_0 などのコンパイルターゲット。</param>
-/// <param name="blob">コンパイル結果の受け取り先。</param>
-/// <returns>コンパイル結果の HRESULT。</returns>
 HRESULT Renderer::CompileShader(const char* source, const char* entryPoint, const char* target, ID3DBlob** blob)
 {
 	UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
@@ -1226,21 +1131,12 @@ HRESULT Renderer::CompileShader(const char* source, const char* entryPoint, cons
 	return hr;
 }
 
-/// <summary>
-/// 以降の描画で使う View 行列と Projection 行列を設定する。
-/// </summary>
-/// <param name="view">カメラの View 行列。</param>
-/// <param name="projection">カメラの Projection 行列。</param>
 void Renderer::SetViewProjection(const Matrix& view, const Matrix& projection)
 {
 	m_ViewMatrix = view;
 	m_ProjectionMatrix = projection;
 }
 
-/// <summary>
-/// 指定 World 行列でデバッグキューブを描画する。
-/// </summary>
-/// <param name="world">キューブの World 行列。</param>
 void Renderer::DrawDebugCube(const Matrix& world)
 {
 	if (!m_pDebugCubeVertexBuffer || !m_pDebugCubeIndexBuffer || !m_pDebugCubeConstantBuffer)
@@ -1267,11 +1163,6 @@ void Renderer::DrawDebugCube(const Matrix& world)
 	m_pDeviceContext->DrawIndexed(36, 0, 0);
 }
 
-/// <summary>
-/// 指定 World 行列と色で、HitBox デバッグ用の透明 AABB を描画する。
-/// </summary>
-/// <param name="world">AABB の World 行列。</param>
-/// <param name="color">描画色。alpha で透過度を指定する。</param>
 void Renderer::DrawDebugBox(const Matrix& world, const Color& color)
 {
 	if (!m_pDebugBoxVertexBuffer || !m_pDebugBoxIndexBuffer || !m_pDebugBoxConstantBuffer)
@@ -1306,18 +1197,6 @@ void Renderer::DrawDebugBox(const Matrix& world, const Color& color)
 	m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, 0);
 }
 
-/// <summary>
-/// バトル背景として、白ベースのトレーニングルーム風グリッド空間を描画する。
-/// </summary>
-/// <param name="stageMinX">ロジック上の左画面端 X。</param>
-/// <param name="stageMaxX">ロジック上の右画面端 X。</param>
-/// <param name="nearZ">床の手前端。</param>
-/// <param name="farZ">床の奥端。</param>
-/// <param name="wallHeight">壁の高さ。</param>
-/// <param name="gridStep">グリッドの間隔。</param>
-/// <param name="receiveShadows">現在のシャドウマップを床に適用する場合はtrue。</param>
-/// <summary>共有の部屋素材と面描画用GPUリソースを起動時に作る。</summary>
-/// <returns>リソースの初期化結果。</returns>
 HRESULT Renderer::CreateTrainingRoomResources()
 {
 	const auto compile = [](const wchar_t* name, const char* entry, const char* profile, ID3DBlob** code)
@@ -1429,7 +1308,6 @@ HRESULT Renderer::CreateTrainingRoomResources()
 	return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
 }
 
-/// <summary>共有の部屋素材と面描画用GPUリソースを解放する。</summary>
 void Renderer::ReleaseTrainingRoomResources()
 {
 	roomConcrete.Reset();
@@ -1443,13 +1321,6 @@ void Renderer::ReleaseTrainingRoomResources()
 	roomSurfaceVS.Reset();
 }
 
-/// <summary>部屋の６面を拡散照明で描き、床だけに鏡面反射を加算する。</summary>
-/// <param name="minX">左端。</param>
-/// <param name="maxX">右端。</param>
-/// <param name="nearZ">手前端。</param>
-/// <param name="farZ">奥端。</param>
-/// <param name="height">天井の高さ。</param>
-/// <returns>６面を描画した場合はtrue。</returns>
 bool Renderer::DrawTrainingRoomSurfaces(float minX, float maxX, float nearZ, float farZ, float height)
 {
 	if (!roomConcrete)
@@ -1658,23 +1529,11 @@ void Renderer::DrawTrainingRoomBackground(float stageMinX, float stageMaxX,
 	SAFE_RELEASE(lineVertexBuffer);
 }
 
-/// <summary>
-/// ModelResource の各 Mesh を、Material テクスチャ付きで描画する。
-/// </summary>
-/// <param name="model">描画するモデルリソース。</param>
-/// <param name="world">モデルの World 行列。</param>
-/// <param name="skinningMatrices">GPU スキニングに使うボーン行列配列。nullptr の場合は静的モデルとして描画する。</param>
-/// <returns>1 つ以上の Mesh を描画できた場合は true。</returns>
 bool Renderer::DrawModel(const ModelResource& model, const Matrix& world, const std::vector<Matrix>* skinningMatrices)
 {
 	return DrawModel(model, world, Color(1.0f, 1.0f, 1.0f, 1.0f), false, skinningMatrices);
 }
 
-/// <summary>通常描画と深度描画で同じモデル定数を作る。</summary>
-/// <param name="worldViewProjection">対象視点のモデル変換行列。</param>
-/// <param name="color">モデルに掛ける色。</param>
-/// <param name="skinningMatrices">同じフレームのボーン行列。なしなら静的モデル。</param>
-/// <returns>GPUへ送る定数バッファの内容。</returns>
 Renderer::ModelConstantBuffer Renderer::BuildModelConstants(const Matrix &worldViewProjection,
 	const Color &color, const std::vector<Matrix> *skinningMatrices)
 {
@@ -1705,16 +1564,6 @@ Renderer::ModelConstantBuffer Renderer::BuildModelConstants(const Matrix &worldV
 	return constantBuffer;
 }
 
-/// <summary>
-/// ModelResource の各 Mesh を、指定色を乗算しながら描画する。
-/// </summary>
-/// <param name="model">描画するモデルリソース。</param>
-/// <param name="world">モデルの World 行列。</param>
-/// <param name="color">モデル色。alpha が 1 未満なら半透明合成する。</param>
-/// <param name="disableDepth">true の場合、比較用ゴーストなどとして深度を無効化して描画する。</param>
-/// <param name="skinningMatrices">GPU スキニングに使うボーン行列配列。nullptr の場合は静的モデルとして描画する。</param>
-/// <param name="albedoOverride">現在の描画だけで差し替える拡散テクスチャ。</param>
-/// <returns>1 つ以上の Mesh を描画できた場合は true。</returns>
 bool Renderer::DrawModel(
 	const ModelResource& model,
 	const Matrix& world,
@@ -1728,6 +1577,7 @@ bool Renderer::DrawModel(
 		return false;
 	}
 
+	// 現在のカメラと姿勢の行列をGPUへ送り、三角形のモデル描画に必要な状態を設定する。
 	auto constantBuffer = BuildModelConstants(world * m_ViewMatrix * m_ProjectionMatrix, color, skinningMatrices);
 	constantBuffer.worldView = (world * m_ViewMatrix).Transpose();
 	m_pDeviceContext->UpdateSubresource(m_pModelConstantBuffer, 0, nullptr, &constantBuffer, 0, 0);
@@ -1741,6 +1591,7 @@ bool Renderer::DrawModel(
 	m_pDeviceContext->PSSetConstantBuffers(0, 1, &m_pModelConstantBuffer);
 	m_pDeviceContext->PSSetSamplers(0, 1, &m_pModelSamplerState);
 
+	// 半透明色と深度無効の指定は、このモデルの描画中だけ適用する。
 	const std::vector<ModelMaterial>& materials = model.GetMaterials();
 	const bool needsAlphaBlend = color.w < 0.999f;
 	const float blendFactor[4] = {};
@@ -1766,6 +1617,7 @@ bool Renderer::DrawModel(
 		m_pDeviceContext->IASetVertexBuffers(0, 1, &mesh.vertexBuffer, &stride, &offset);
 		m_pDeviceContext->IASetIndexBuffer(mesh.indexBuffer, DXGI_FORMAT_R32_UINT, 0);
 
+		// 材質に拡散画像がなければ白を使い、差し替え対象のファイル名に一致したときだけ別画像を使う。
 		ID3D11ShaderResourceView* textureView = m_pWhiteTextureView;
 		if (mesh.materialIndex < materials.size())
 		{
@@ -1786,6 +1638,7 @@ bool Renderer::DrawModel(
 			}
 		}
 		m_pDeviceContext->PSSetShaderResources(0, 1, &textureView);
+		// サテン材質では法線画像と専用シェーダーを選び、それ以外は通常の材質で描く。
 		const bool satin = mesh.materialIndex < materials.size() && materials[mesh.materialIndex].satinMetal;
 		ID3D11ShaderResourceView* normalView = satin ? materials[mesh.materialIndex].normalTextureView.Get() : nullptr;
 		m_pDeviceContext->PSSetShaderResources(1, 1, &normalView);
@@ -1795,6 +1648,7 @@ bool Renderer::DrawModel(
 		drewMesh = true;
 	}
 
+	// 法線画像の束縛を外し、一時変更した合成と深度を通常状態に戻す。
 	ID3D11ShaderResourceView* noNormalView = nullptr;
 	m_pDeviceContext->PSSetShaderResources(1, 1, &noNormalView);
 
@@ -1810,12 +1664,6 @@ bool Renderer::DrawModel(
 	return drewMesh;
 }
 
-/// <summary>
-/// WIC 対応画像ファイルを DirectX11 の ShaderResourceView として読み込む。
-/// </summary>
-/// <param name="path">読み込む画像ファイルパス。</param>
-/// <param name="textureView">読み込み結果の ShaderResourceView 受け取り先。</param>
-/// <returns>読み込み結果の HRESULT。</returns>
 HRESULT Renderer::LoadTextureFromFile(const std::string& path, ID3D11ShaderResourceView** textureView)
 {
 	if (!m_pDevice || !textureView)
@@ -1829,6 +1677,7 @@ HRESULT Renderer::LoadTextureFromFile(const std::string& path, ID3D11ShaderResou
 		*textureView = nullptr;
 	}
 
+	// CPUで画像を展開できた場合だけGPUビューを作り、工程ごとの所要時間を記録する。
 	const std::wstring widePath(path.begin(), path.end());
 	TexturePreparation::Image image;
 	const auto start = std::chrono::steady_clock::now();
@@ -1844,22 +1693,11 @@ HRESULT Renderer::LoadTextureFromFile(const std::string& path, ID3D11ShaderResou
 	return result;
 }
 
-/// <summary>
-/// Renderer 経由で読み込んだ ShaderResourceView を解放する。
-/// </summary>
-/// <param name="textureView">解放する ShaderResourceView。</param>
 void Renderer::ReleaseTexture(ID3D11ShaderResourceView*& textureView)
 {
 	SAFE_RELEASE(textureView);
 }
 
-/// <summary>
-/// Texture2D の ShaderResourceView から元画像サイズを取得する。
-/// </summary>
-/// <param name="textureView">サイズを取得する ShaderResourceView。</param>
-/// <param name="width">取得した幅の書き込み先。</param>
-/// <param name="height">取得した高さの書き込み先。</param>
-/// <returns>Texture2D のサイズを取得できた場合は true。</returns>
 bool Renderer::GetTextureSize(ID3D11ShaderResourceView* textureView, int& width, int& height)
 {
 	width = 0;
@@ -1870,6 +1708,7 @@ bool Renderer::GetTextureSize(ID3D11ShaderResourceView* textureView, int& width,
 		return false;
 	}
 
+	// ビューの元リソースを取得し、2Dテクスチャとして参照できる場合だけ寸法を読む。
 	ID3D11Resource* resource = nullptr;
 	textureView->GetResource(&resource);
 	if (!resource)
@@ -1894,11 +1733,6 @@ bool Renderer::GetTextureSize(ID3D11ShaderResourceView* textureView, int& width,
 	return width > 0 && height > 0;
 }
 
-/// <summary>
-/// 画面座標の 2D 矩形を単色で描画する。
-/// </summary>
-/// <param name="destination">描画先の画面座標 RECT。</param>
-/// <param name="color">矩形色。alpha で透過度を指定する。</param>
 void Renderer::DrawScreenRect(const RECT& destination, const Color& color)
 {
 	if (!m_pWhiteTextureView || !m_pSpriteBatch)
@@ -1913,9 +1747,6 @@ void Renderer::DrawScreenRect(const RECT& destination, const Color& color)
 	m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, 0);
 }
 
-/// <summary>UI などの単色矩形を 1 回の SpriteBatch でまとめて描画する。</summary>
-/// <param name="draws">画面座標と色の描画要求。</param>
-/// <remarks>単色矩形の配列を 1 回の SpriteBatch で描画する。</remarks>
 void Renderer::DrawScreenRectBatch(const std::vector<ScreenRectDraw>& draws)
 {
 	if (!m_pWhiteTextureView || !m_pSpriteBatch || draws.empty())
@@ -1937,13 +1768,6 @@ void Renderer::DrawScreenRectBatch(const std::vector<ScreenRectDraw>& draws)
 	m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, 0);
 }
 
-/// <summary>
-/// テクスチャの指定領域を画面座標の 2D 矩形へ描画する。
-/// </summary>
-/// <param name="textureView">描画する ShaderResourceView。</param>
-/// <param name="destination">描画先の画面座標 RECT。</param>
-/// <param name="source">切り出すテクスチャ領域。</param>
-/// <param name="color">乗算する描画色。</param>
 void Renderer::DrawTextureRegion(ID3D11ShaderResourceView* textureView, const RECT& destination, const RECT& source, const Color& color, bool flipX)
 {
 	if (!textureView || !m_pSpriteBatch)
@@ -1959,12 +1783,6 @@ void Renderer::DrawTextureRegion(ID3D11ShaderResourceView* textureView, const RE
 	m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, 0);
 }
 
-/// <summary>
-/// 指定テクスチャをバックバッファ全体に描画する。
-/// </summary>
-/// <param name="textureView">描画する ShaderResourceView。</param>
-/// <param name="width">描画先の幅。</param>
-/// <param name="height">描画先の高さ。</param>
 void Renderer::DrawFullscreenTexture(ID3D11ShaderResourceView* textureView, int width, int height)
 {
 	if (!textureView || !m_pSpriteBatch || width <= 0 || height <= 0)
@@ -1987,10 +1805,6 @@ void Renderer::DrawFullscreenTexture(ID3D11ShaderResourceView* textureView, int 
 	m_pDeviceContext->OMSetDepthStencilState(m_pDepthStateEnable, 0);
 }
 
-/// <summary>
-/// 深度テストの有効・無効を切り替える。
-/// </summary>
-/// <param name="Enable">深度テストを有効にするなら true。</param>
 void Renderer::SetDepthEnable(bool Enable)
 {
 	if (Enable)
@@ -2003,9 +1817,6 @@ void Renderer::SetDepthEnable(bool Enable)
 	}
 }
 
-/// <summary>
-/// デバッグキューブ描画用の DirectX11 リソースを解放する。
-/// </summary>
 void Renderer::ReleaseDebugCubeResources()
 {
 	SAFE_RELEASE(m_pDebugCubeConstantBuffer);
@@ -2016,9 +1827,6 @@ void Renderer::ReleaseDebugCubeResources()
 	SAFE_RELEASE(m_pDebugCubeVertexShader);
 }
 
-/// <summary>
-/// HitBox デバッグ描画用の DirectX11 リソースを解放する。
-/// </summary>
 void Renderer::ReleaseDebugBoxResources()
 {
 	SAFE_RELEASE(m_pDebugBoxConstantBuffer);
@@ -2029,9 +1837,6 @@ void Renderer::ReleaseDebugBoxResources()
 	SAFE_RELEASE(m_pDebugBoxVertexShader);
 }
 
-/// <summary>
-/// モデル描画用の DirectX11 リソースを解放する。
-/// </summary>
 void Renderer::ReleaseModelRenderResources()
 {
 	SAFE_RELEASE(m_pWhiteTextureView);
@@ -2043,9 +1848,6 @@ void Renderer::ReleaseModelRenderResources()
 	SAFE_RELEASE(m_pModelVertexShader);
 }
 
-/// <summary>
-/// Renderer が保持する DirectX11 リソースをすべて解放する。
-/// </summary>
 void Renderer::Uninit()
 {
 	ModelResourceManager::UnloadAll();

@@ -770,15 +770,12 @@ namespace
 	}
 }
 
-/// <summary>キャラクターフォルダから基本パラメータと割り当て技データを読み込む。</summary>
-/// <param name="characterFolderPath">CharacterData 配下の対象キャラクターフォルダ。</param>
-/// <param name="outCharacterData">読み込んだキャラクターデータの書き込み先。</param>
-/// <returns>必要なファイルを読み込めた場合は true。不足時もデフォルト値は保持する。</returns>
 bool CharacterDataLoader::LoadCharacterData(const std::string& characterFolderPath, CharacterData& outCharacterData)
 {
 	bool loaded = true;
 	const std::filesystem::path characterFolder(characterFolderPath);
 
+	// 基本パラメータを読み込み、失敗した場合は全体の結果に記録する。
 	JsonValue parameterRoot;
 	if (ReadJsonFile(characterFolder / "Parameter.json", parameterRoot))
 	{
@@ -789,6 +786,7 @@ bool CharacterDataLoader::LoadCharacterData(const std::string& characterFolderPa
 		loaded = false;
 	}
 
+	// 技と投げの割り当てを同じ一覧から読み、投げは前後のIDとして保持する。
 	JsonValue attackListRoot;
 	std::vector<CharacterAttackSlotData> attackSlots;
 	outCharacterData.throws = {};
@@ -806,6 +804,7 @@ bool CharacterDataLoader::LoadCharacterData(const std::string& characterFolderPa
 		loaded = false;
 	}
 
+	// 技IDを実データに解決し、スロットの種別と使用条件が合う技だけを登録する。
 	outCharacterData.attacks.clear();
 	for (const CharacterAttackSlotData& slot : attackSlots)
 	{
@@ -849,10 +848,6 @@ bool CharacterDataLoader::LoadCharacterData(const std::string& characterFolderPa
 	return loaded;
 }
 
-/// <summary>指定 AttackData ID に対応する技 JSON を読み込む。</summary>
-/// <param name="attackDataId">assets/AttackData 配下の技 ID。例: debug_punch / Ground/slot_00。</param>
-/// <param name="outAttackData">読み込んだ技データの書き込み先。</param>
-/// <returns>読み込みに成功した場合は true。</returns>
 bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, AttackData& outAttackData)
 {
 	std::filesystem::path attackPath;
@@ -868,12 +863,14 @@ bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, Attack
 		return false;
 	}
 
+	// 名前とダメージ、硬直を読み、旧形式のヒット硬直キーも受け付ける。
 	outAttackData.attackDataId = GetString(root, "attackDataId", attackDataId);
 	outAttackData.displayName = GetString(root, "displayName", outAttackData.attackDataId);
 	outAttackData.damage = GetInt(root, "damage", outAttackData.damage);
 	outAttackData.hitstunFrames = GetInt(root, "hitstunFrames", GetInt(root, "hitstanFrames", outAttackData.hitstunFrames));
 	outAttackData.guardstunFrames = GetInt(root, "guardstunFrames", outAttackData.hitstunFrames);
 
+	// 技の分類を読み、不明な攻撃段は上段、不明な使用条件は地上として扱う。
 	outAttackData.attackKind = ParseAttackKind(GetString(root, "attackKind", "Normal"));
 	outAttackData.commandId = ParseAttackCommandId(GetString(root, "commandId", "None"));
 	outAttackData.usableState = ParseAttackUsableState(GetString(root, "usableState", "Ground"));
@@ -893,6 +890,7 @@ bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, Attack
 	{
 		outAttackData.hitReactionType = HitReactionType::Normal;
 	}
+	// 発生・持続・硬直と、キャンセル・判定・移動の各設定を読み込む。
 	LoadAttackFrameFromJson(root, outAttackData.frame);
 	LoadCancelSettingFromJson(root, outAttackData);
 	LoadHitboxesFromJson(root, outAttackData.hitboxes);
@@ -900,9 +898,6 @@ bool CharacterDataLoader::LoadAttackData(const std::string& attackDataId, Attack
 	return true;
 }
 
-/// <summary>既存の共通投げJSONから投げ専用の設定を読み込む。</summary>
-/// <param name="data">読み込んだ設定の出力先。</param>
-/// <returns>読み込みに成功した場合はtrue。</returns>
 bool LoadCommonThrowData(ThrowData& data)
 {
 	std::filesystem::path path;
@@ -936,19 +931,11 @@ bool LoadCommonThrowData(ThrowData& data)
 	return true;
 }
 
-/// <summary>前後の分類と0始まりの番号から投げスロットIDを作る。</summary>
-/// <param name="back">後ろ投げならtrue。</param>
-/// <param name="index">0始まりの枠番号。</param>
-/// <returns>投げの保存先ID。</returns>
 std::string BuildThrowSlotId(bool back, int index)
 {
 	return std::string(back ? "Throw/Back/slot_0" : "Throw/Front/slot_0") + std::to_string(index);
 }
 
-/// <summary>投げ枠と役に対応するモーションIDを作る。</summary>
-/// <param name="slotId">投げの保存先ID。</param>
-/// <param name="defender">被投げ側ならtrue。</param>
-/// <returns>役別のモーションID。</returns>
 std::string BuildThrowMotionId(const std::string& slotId, bool defender)
 {
 	// 標準投げの既存モーションを前投げの先頭枠へ引き継ぐ。
@@ -960,10 +947,6 @@ std::string BuildThrowMotionId(const std::string& slotId, bool defender)
 	return slotId + (defender ? "/Defender" : "/Attacker");
 }
 
-/// <summary>成立後の役別移動と表示名を読み込む。</summary>
-/// <param name="slotId">投げの保存先ID。</param>
-/// <param name="data">読み込んだ設定の格納先。</param>
-/// <returns>保存済み設定を読み込めた場合はtrue。</returns>
 bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data)
 {
 	std::filesystem::path path;
@@ -971,6 +954,7 @@ bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data)
 	if (!ResolveAttackDataPath(slotId, path) || !ReadJsonFile(path, root))
 	{
 		ThrowData legacy;
+		// 前投げの先頭枠だけ、成立後の移動を含む旧共通設定から復元できる。
 		if (slotId != BuildThrowSlotId(false, 0) || !LoadCommonThrowData(legacy) || !legacy.hasExecutionMovement)
 		{
 			return false;
@@ -980,6 +964,7 @@ bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data)
 		return true;
 	}
 
+	// 役ごとの移動を独立して取り込み、表示名があるものを保存済みスロットとして扱う。
 	ThrowSlotData loaded;
 	loaded.displayName = GetString(root, "displayName", "");
 	loaded.damageFrame = std::clamp(GetInt(root, "damageFrame", -1), -1, 99999);
@@ -995,12 +980,9 @@ bool LoadThrowSlot(const std::string& slotId, ThrowSlotData& data)
 	return !data.displayName.empty();
 }
 
-/// <summary>保存済みの割り当てが削除対象の技を参照していないか調べる。</summary>
-/// <param name="characterFolderPath">キャラクターの保存先。</param>
-/// <param name="attackDataId">削除対象の技ID。</param>
-/// <returns>参照があるか、安全に判定できない場合は true。</returns>
 bool CharacterDataLoader::IsAttackReferenced(const std::string &characterFolderPath, const std::string &attackDataId)
 {
+	// 一覧または削除対象を確認できない場合は、参照ありとして削除を防ぐ。
 	JsonValue root;
 	std::filesystem::path target;
 	if (!ReadJsonFile(std::filesystem::path(characterFolderPath) / "AttackList.json", root) ||
@@ -1009,6 +991,7 @@ bool CharacterDataLoader::IsAttackReferenced(const std::string &characterFolderP
 		return true;
 	}
 
+	// IDの一致に加え、別表記のIDが同一ファイルを指す場合も参照として扱う。
 	std::vector<CharacterAttackSlotData> slots;
 	LoadAttackSlotsFromJson(root, slots);
 	for (const auto &slot : slots)

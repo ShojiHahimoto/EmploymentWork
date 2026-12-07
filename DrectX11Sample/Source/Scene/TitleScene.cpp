@@ -4,11 +4,6 @@
 #include "Data/BattleSetupData.h"
 #include "Resource/ModelResource.h"
 
-/// <summary>
-/// World とタイトル画面の担当コントローラーを初期化する。
-/// </summary>
-/// <param name="initialWidth">初期ウィンドウ幅。</param>
-/// <param name="initialHeight">初期ウィンドウ高さ。</param>
 TitleScene::TitleScene(int initialWidth, int initialHeight)
 	: menuController(initialWidth, initialHeight)
 {
@@ -16,18 +11,17 @@ TitleScene::TitleScene(int initialWidth, int initialHeight)
 	height = initialHeight;
 }
 
-/// <summary>
-/// タイトル表示に使う共通プレイヤーモデルを要求する。
-/// </summary>
-/// <param name="request">遷移前に準備する素材一覧。</param>
 void TitleScene::DescribeLoad(SceneLoadRequest &request) const
 {
+	// タイトルで共通に使う音楽、UI、展示キャラクターの素材を登録する。
 	request.bgmId = "BGM/BGM_Title_03_maou";
 	request.uiImageIds = {"title_v2_logo", "title_v2_normal", "title_v2_selected"};
 	request.models.push_back({PlayerModelKey, "assets/model/Player_01/Player_01_SurfaceAtlas.fbx", true});
 	request.motionIds.emplace_back("Common/Idle");
 	request.motionIds.emplace_back("Common/JumpLoop");
 	request.characterFolders.push_back(BattleSetup::BuildCharacterFolderPath(0));
+
+	// 演出設定を先に読み、設定から判明した技モーションを追加のロード対象にする。
 	request.prepareScene = []
 	{
 		PreparedSceneLoad result;
@@ -37,6 +31,7 @@ void TitleScene::DescribeLoad(SceneLoadRequest &request) const
 			result.motionIds.push_back(attack.motionDataId);
 		}
 
+		// 準備済み設定はロード結果の適用時にタイトルへ引き渡す。
 		result.apply = [presentation = std::move(presentation)](Scene &scene) mutable
 		{
 			static_cast<TitleScene &>(scene).preparedPresentation = std::move(presentation);
@@ -46,69 +41,47 @@ void TitleScene::DescribeLoad(SceneLoadRequest &request) const
 	};
 }
 
-/// <summary>
-/// タイトル用の入力マップを有効にする。
-/// </summary>
 void TitleScene::Enter()
 {
+	// タイトル用の操作とメニューを有効にしてから、準備済みデータで展示を開始する。
 	navigationController.Enter();
 	menuController.Enter();
 	presentationController.Enter(world, preparedPresentation,
 								 FindSceneCharacter(BattleSetup::BuildCharacterFolderPath(0)));
 }
 
-/// <summary>
-/// タイトル Scene の World を破棄して終了する。
-/// </summary>
 void TitleScene::Exit()
 {
 	world.Clear();
 }
 
-/// <summary>
-/// 遷移Controllerを更新し、メニューからの要求を渡す。
-/// </summary>
 void TitleScene::Update()
 {
+	// メニュー操作と背景演出を進め、確定した操作を遷移担当へ渡す。
 	menuController.Update();
 	presentationController.Update(world);
 	navigationController.Update(menuController.ConsumeCommand());
 }
 
-/// <summary>
-/// タイトルメニューControllerへ描画を委譲する。
-/// </summary>
-/// <param name="renderer">Scene描画に使う Renderer。</param>
 void TitleScene::Draw(Renderer& renderer)
 {
+	// 展示モデルと部屋を描き、その手前にメニューを重ねる。
 	presentationController.Draw(world, renderer, width, height);
 	menuController.Draw(renderer);
 }
 
-/// <summary>
-/// メニュー配置Controllerへ新しい画面サイズを通知する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void TitleScene::OnResize(int newWidth, int newHeight)
 {
+	// 3D描画には最後の有効な寸法を保持し、メニューへはリサイズ通知を渡す。
 	if (newWidth > 0 && newHeight > 0) { width = newWidth; height = newHeight; }
 	menuController.OnResize(newWidth, newHeight);
 }
 
-/// <summary>
-/// Scene が所有する World を取得する。
-/// </summary>
-/// <returns>変更可能な World。</returns>
 World& TitleScene::GetWorld()
 {
 	return world;
 }
 
-/// <summary>
-/// Scene が所有する World を読み取り専用で取得する。
-/// </summary>
-/// <returns>読み取り専用の World。</returns>
 const World& TitleScene::GetWorld() const
 {
 	return world;

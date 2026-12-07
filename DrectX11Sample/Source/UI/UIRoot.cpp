@@ -30,24 +30,16 @@ const Color Theme::Text(0.12f, 0.16f, 0.18f, 1.0f);
 const Color Theme::PrimaryText(1.0f, 1.0f, 1.0f, 1.0f);
 const Color Theme::DisabledText(0.35f, 0.39f, 0.40f, 0.58f);
 
-/// <summary>幅または高さが0以下の空矩形かを返す。</summary>
-/// <returns>描画可能な面積がなければtrue。</returns>
 bool Rect::IsEmpty() const
 {
 	return right <= left || bottom <= top;
 }
 
-/// <summary>点が左上を含み右下を含まない矩形内にあるかを返す。</summary>
-/// <param name="point">判定するクライアント座標。</param>
-/// <returns>点が矩形内にある場合は true。</returns>
 bool Rect::Contains(POINT point) const
 {
 	return point.x >= left && point.x < right && point.y >= top && point.y < bottom;
 }
 
-/// <summary>他の矩形と重なる領域を返す。重なりがなければ空矩形を返す。</summary>
-/// <param name="other">交差判定する矩形。</param>
-/// <returns>交差部分または空矩形。</returns>
 Rect Rect::Intersect(const Rect &other) const
 {
 	Rect result;
@@ -62,18 +54,11 @@ Rect Rect::Intersect(const Rect &other) const
 	return result;
 }
 
-/// <summary>指定量だけ内側へ縮めた矩形を返す。</summary>
-/// <param name="horizontal">左右それぞれから引く量。</param>
-/// <param name="vertical">上下それぞれから引く量。</param>
-/// <returns>内側へ縮めた矩形。</returns>
 Rect Rect::Inset(int horizontal, int vertical) const
 {
 	return Rect{left + horizontal, top + vertical, right - horizontal, bottom - vertical};
 }
 
-/// <summary>指定矩形を除いた領域を、互いに重ならない最大4矩形として返す。</summary>
-/// <param name="other">除外する範囲。</param>
-/// <returns>描画・入力に利用できる残りの範囲。</returns>
 std::vector<Rect> Rect::Subtract(const Rect& other) const
 {
 	if (IsEmpty()) return {};
@@ -86,21 +71,11 @@ std::vector<Rect> Rect::Subtract(const Rect& other) const
 	return result;
 }
 
-/// <summary>Win32描画APIへ渡す矩形形式に変換する。</summary>
-/// <returns>Win32 RECT 形式の座標。</returns>
 RECT Rect::ToNativeRect() const
 {
 	return RECT{left, top, right, bottom};
 }
 
-/// <summary>指定数の部品を、余白・高さ・間隔を保った縦スタックとして配置する。</summary>
-/// <param name="parent">配置を収める親矩形。</param>
-/// <param name="itemCount">作成する矩形の数。</param>
-/// <param name="itemHeight">各矩形の高さ。</param>
-/// <param name="gap">隣接矩形の間隔。</param>
-/// <param name="horizontalPadding">左右の内側余白。</param>
-/// <param name="verticalPadding">先頭側の内側余白。</param>
-/// <returns>親矩形でクリップした各部品の配置。</returns>
 std::vector<Rect> Layout::VerticalStack(const Rect &parent, int itemCount, int itemHeight, int gap,
 										int horizontalPadding, int verticalPadding)
 {
@@ -171,9 +146,6 @@ bool Pressed(const InputFrame &f, Key k)
 	return f.keysPressed[static_cast<size_t>(k)];
 }
 } // namespace
-/// <summary>描画領域と入力を設定し、当フレームの部品登録を開始する。</summary>
-/// <param name="v">このルートが入力と描画を受け持つ画面領域。</param>
-/// <param name="f">このフレームの入力状態。</param>
 void Root::BeginFrame(const Rect &v, const InputFrame &f)
 {
 	if (f.pointerPressed || f.focusMove || !f.textInput.empty() || f.focusLost
@@ -205,9 +177,6 @@ void Root::RegisterElement(Element e, bool transform)
 	}
 	elements.push_back(std::move(e));
 }
-/// <summary>指定素材を使う背景パネルを登録する。素材がなければ単色面にフォールバックする。</summary>
-/// <param name="b">パネルの画面矩形。</param>
-/// <param name="imageId">9スライスで使う背景素材。</param>
 void Root::AddPanel(const Rect &b, std::string_view imageId)
 {
 	Element e;
@@ -216,9 +185,6 @@ void Root::AddPanel(const Rect &b, std::string_view imageId)
 	e.imageId = imageId;
 	RegisterElement(e);
 }
-/// <summary>入力を受け取らない区切り線または目盛りを登録する。</summary>
-/// <param name="bounds">細い矩形で指定する描画範囲。</param>
-/// <param name="color">指定がなければテーマの境界色。</param>
 void Root::AddRule(const Rect& bounds, std::optional<Color> color)
 {
 	Element e;
@@ -227,11 +193,6 @@ void Root::AddRule(const Rect& bounds, std::optional<Color> color)
 	e.color = color;
 	RegisterElement(e);
 }
-/// <summary>淡色背景と縦アクセントを持つセクション見出しを登録する。</summary>
-/// <param name="id">見出しの安定ID。</param>
-/// <param name="bounds">見出しの矩形。</param>
-/// <param name="text">UTF-8の見出し文字列。</param>
-/// <param name="fontSize">96 DPI基準の文字サイズ。</param>
 void Root::AddSectionHeader(std::string_view id, const Rect& bounds, std::string_view text, float fontSize)
 {
 	AddPanel(bounds, Theme::LabelBackgroundImage);
@@ -241,11 +202,6 @@ void Root::AddSectionHeader(std::string_view id, const Rect& bounds, std::string
 		Theme::SectionAccentImage);
 	AddLabel(id, {bounds.left + 14, bounds.top, bounds.right - 6, bounds.bottom}, text, true, fontSize, false, true);
 }
-/// <summary>透過画像を指定矩形へ表示する部品を登録する。</summary>
-/// <param name="id">描画部品の安定ID。</param>
-/// <param name="bounds">画像の表示矩形。</param>
-/// <param name="imageId">画像一覧JSONに登録された画像名。</param>
-/// <param name="opacity">表示不透明度。</param>
 void Root::AddImage(std::string_view id, const Rect& bounds, std::string_view imageId, float opacity)
 {
 	Element e;
@@ -256,11 +212,6 @@ void Root::AddImage(std::string_view id, const Rect& bounds, std::string_view im
 	e.opacity = std::isfinite(opacity) ? std::clamp(opacity, 0.0f, 1.0f) : 1.0f;
 	RegisterElement(e);
 }
-/// <summary>9スライス設定付きの画像部品を登録する。</summary>
-/// <param name="id">描画部品の安定ID。</param>
-/// <param name="bounds">伸縮後の表示矩形。</param>
-/// <param name="imageId">画像一覧JSONに登録された画像名。</param>
-/// <param name="opacity">表示不透明度。</param>
 void Root::AddNineSliceImage(std::string_view id, const Rect& bounds, std::string_view imageId, float opacity)
 {
 	Element e;
@@ -271,11 +222,6 @@ void Root::AddNineSliceImage(std::string_view id, const Rect& bounds, std::strin
 	e.opacity = std::isfinite(opacity) ? std::clamp(opacity, 0.0f, 1.0f) : 1.0f;
 	RegisterElement(e);
 }
-/// <summary>操作ボタンを登録する。ID は画面内で一意にする。</summary>
-/// <param name="id">フレーム間で安定して維持する一意な識別子。</param>
-/// <param name="b">ボタン矩形。</param>
-/// <param name="enabled">操作可能なら true。</param>
-/// <param name="imageId">ボタンの背景画像。空なら通常のボタン素材。</param>
 void Root::AddButton(std::string_view id, const Rect &b, bool enabled, std::string_view imageId)
 {
 	AddButton(id, b, std::string_view{}, enabled);
@@ -287,31 +233,11 @@ void Root::AddButton(std::string_view id, const Rect &b, bool enabled, std::stri
 		}
 	}
 }
-/// <summary>文字列リテラルを文字付きボタンの登録へ転送する。</summary>
-/// <param name="id">部品ID。
-/// 一意な部品ID。</param>
-/// <param name="bounds">ボタン矩形。</param>
-/// <param name="text">UTF-8の表示文字列。
-/// UTF-8表示文字列。</param>
-/// <param name="enabled">操作可否。</param>
-/// <param name="fontSize">96 DPI基準の文字サイズ。</param>
-/// <remarks>文字列リテラルがbool引数へ誤変換されないよう文字付きボタンへ転送する。</remarks>
 void Root::AddButton(std::string_view id, const Rect& bounds, const char* text, bool enabled, float fontSize)
 {
 	AddButton(id, bounds, std::string_view(text ? text : ""), enabled, fontSize);
 }
 
-/// <summary>文字付きの標準ボタンを登録する。</summary>
-/// <param name="id">部品ID。
-/// フレーム間で安定して維持する一意な識別子。</param>
-/// <param name="b">ボタン矩形。</param>
-/// <param name="text">UTF-8の表示文字列。
-/// UTF-8のボタン表示文字列。</param>
-/// <param name="enabled">操作可否。
-/// 操作可能ならtrue。</param>
-/// <param name="fontSize">96 DPI基準の文字サイズ。</param>
-/// <param name="bold">trueならボタン名を太字にする。</param>
-/// <remarks>文字付きボタンを登録する。押下結果は WasActivated で照会できる。</remarks>
 void Root::AddButton(std::string_view id, const Rect &b, std::string_view text, bool enabled, float fontSize, bool bold)
 {
 	Element e;
@@ -326,11 +252,6 @@ void Root::AddButton(std::string_view id, const Rect &b, std::string_view text, 
 
 	RegisterElement(e);
 }
-/// <summary>強調用の色付きボタンを登録する。</summary>
-/// <param name="id">フレーム間で安定して維持する一意な識別子。</param>
-/// <param name="bounds">ボタン矩形。</param>
-/// <param name="text">UTF-8のボタン表示文字列。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
 void Root::AddPrimaryButton(std::string_view id, const Rect& bounds, std::string_view text, bool enabled)
 {
 	AddButton(id, bounds, text, enabled);
@@ -340,13 +261,6 @@ void Root::AddPrimaryButton(std::string_view id, const Rect& bounds, std::string
 		element->bold = true;
 	}
 }
-/// <summary>素材自体に背景と図柄が含まれる画像ボタンを登録する。</summary>
-/// <param name="id">フレーム間で安定して維持する一意な識別子。</param>
-/// <param name="bounds">ボタン矩形。</param>
-/// <param name="imageId">ボタン全体を描く画像素材。</param>
-/// <param name="fallbackText">画像がない場合に表示する文字列。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
-/// <param name="showFocusOutline">キーボードフォーカス枠を描画するか。</param>
 void Root::AddImageButton(std::string_view id, const Rect& bounds, std::string_view imageId,
 	std::string_view fallbackText, bool enabled, bool showFocusOutline)
 {
@@ -358,15 +272,6 @@ void Root::AddImageButton(std::string_view id, const Rect& bounds, std::string_v
 		element->showFocusOutline = showFocusOutline;
 	}
 }
-/// <summary>標準ボタン背景に透過アイコンと文字を組み合わせたボタンを登録する。</summary>
-/// <param name="id">フレーム間で安定して維持する一意な識別子。</param>
-/// <param name="bounds">ボタン矩形。</param>
-/// <param name="text">UTF-8の表示文字列。</param>
-/// <param name="iconImageId">透過アイコン素材。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
-/// <param name="showFocusOutline">フォーカス枠を表示する場合true。</param>
-/// <param name="primary">選択中のモードなどを強調色で表示する場合true。</param>
-/// <param name="fontSize">表示文字サイズ。省略時は他の標準ボタンと同じ。</param>
 void Root::AddIconButton(std::string_view id, const Rect& bounds, std::string_view text,
 	std::string_view iconImageId, bool enabled, bool showFocusOutline, bool primary, float fontSize)
 {
@@ -384,15 +289,6 @@ void Root::AddIconButton(std::string_view id, const Rect& bounds, std::string_vi
 		}
 	}
 }
-/// <summary>日本語を含むラベルを表示する。</summary>
-/// <param name="id">描画順と状態確認に使う任意の識別子。</param>
-/// <param name="b">文字を描画する矩形。</param>
-/// <param name="text">UTF-8の表示文字列。</param>
-/// <param name="enabled">無効表示にする場合はfalse。</param>
-/// <param name="size">96 DPI基準の文字サイズ。</param>
-/// <param name="centered">trueなら文字を矩形の中央へ揃える。</param>
-/// <param name="bold">trueなら太字で表示する。</param>
-/// <param name="color">指定がなければテーマの文字色。</param>
 void Root::AddLabel(std::string_view id, const Rect &b, std::string_view text, bool enabled,
 	float size, bool centered, bool bold, std::optional<Color> color)
 {
@@ -408,13 +304,6 @@ void Root::AddLabel(std::string_view id, const Rect &b, std::string_view text, b
 	e.color = color;
 	RegisterElement(e);
 }
-/// <summary>IME文字入力、カーソル移動、削除に対応するテキスト欄を登録する。</summary>
-/// <param name="id">編集状態を保持する一意な識別子。</param>
-/// <param name="b">入力欄の画面矩形。</param>
-/// <param name="value">UTF-8文字列。変更はこの参照へ即時反映する。</param>
-/// <param name="limit">保存先へ反映する最大UTF-8バイト数。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
-/// <param name="bold">入力文字を太字で表示する場合はtrue。</param>
 void Root::AddTextInput(std::string_view id, const Rect &b, std::string &value, size_t limit, bool enabled, bool bold)
 {
 	Element e;
@@ -427,14 +316,6 @@ void Root::AddTextInput(std::string_view id, const Rect &b, std::string &value, 
 	e.enabled = enabled;
 	RegisterElement(e);
 }
-/// <summary>整数を直接入力し、上下キーやホイールでも調整できる欄を登録する。</summary>
-/// <param name="id">編集状態を保持する一意な識別子。</param>
-/// <param name="b">入力欄の画面矩形。</param>
-/// <param name="value">変更対象の整数。</param>
-/// <param name="lo">許可する最小値。</param>
-/// <param name="hi">許可する最大値。</param>
-/// <param name="step">上下キーとホイールの変化量。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
 void Root::AddIntegerInput(std::string_view id, const Rect &b, int &value, int lo, int hi, int step,
 						   bool enabled)
 {
@@ -449,16 +330,6 @@ void Root::AddIntegerInput(std::string_view id, const Rect &b, int &value, int l
 	e.enabled = enabled;
 	RegisterElement(e);
 }
-/// <summary>小数を直接入力し、上下キーやホイールでも調整できる欄を登録する。</summary>
-/// <param name="id">編集状態を保持する一意な識別子。</param>
-/// <param name="b">入力欄の画面矩形。</param>
-/// <param name="value">変更対象の小数。</param>
-/// <param name="lo">許可する最小値。</param>
-/// <param name="hi">許可する最大値。</param>
-/// <param name="step">上下キーとホイールの変化量。</param>
-/// <param name="precision">表示する小数桁数。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
-/// <param name="dragEnabled">欄全体からの左右ドラッグで値を変更できる場合はtrue。</param>
 void Root::AddFloatInput(std::string_view id, const Rect &b, float &value, float lo, float hi, float step,
 						 int precision, bool enabled, bool dragEnabled)
 {
@@ -475,13 +346,6 @@ void Root::AddFloatInput(std::string_view id, const Rect &b, float &value, float
 	e.enabled = enabled && std::isfinite(lo) && std::isfinite(hi);
 	RegisterElement(e);
 }
-/// <summary>チェック状態をクリックまたは決定キーで切り替える。</summary>
-/// <param name="id">状態を識別する一意なID。</param>
-/// <param name="b">チェック欄全体の矩形。</param>
-/// <param name="text">UTF-8の説明文字列。</param>
-/// <param name="value">変更対象のチェック状態。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
-/// <param name="fontSize">表示文字サイズ。</param>
 void Root::AddCheckbox(std::string_view id, const Rect &b, std::string_view text, bool &value, bool enabled, float fontSize)
 {
 	Element e;
@@ -494,12 +358,6 @@ void Root::AddCheckbox(std::string_view id, const Rect &b, std::string_view text
 	e.enabled = enabled;
 	RegisterElement(e);
 }
-/// <summary>候補一覧から一つを選ぶドロップダウンを登録する。</summary>
-/// <param name="id">開閉状態を保持する一意なID。</param>
-/// <param name="b">選択欄の矩形。</param>
-/// <param name="options">UTF-8の選択候補。</param>
-/// <param name="index">現在の候補番号。空欄・範囲外なら先頭候補に補正する。</param>
-/// <param name="enabled">操作可能ならtrue。</param>
 void Root::AddDropdown(std::string_view id, const Rect &b, const std::vector<std::string> &options,
 					   int &index, bool enabled)
 {
@@ -514,11 +372,6 @@ void Root::AddDropdown(std::string_view id, const Rect &b, const std::vector<std
 		index = std::clamp(index, 0, static_cast<int>(options.size()) - 1);
 	RegisterElement(e);
 }
-/// <summary>縦スクロール領域を開始し、以後の部品を内容座標で登録する。</summary>
-/// <param name="id">スクロール領域の安定ID。</param>
-/// <param name="b">画面上の表示領域。</param>
-/// <param name="height">内容全体の高さ。</param>
-/// <param name="offset">現在位置。0が先頭、最大値が末尾。</param>
 void Root::BeginScrollArea(std::string_view id, const Rect &b, int height, int &offset)
 {
 	Rect bounds = b;
@@ -542,7 +395,6 @@ void Root::BeginScrollArea(std::string_view id, const Rect &b, int height, int &
 	offset = std::clamp(offset, 0, maximum);
 	scrollStack.push_back({std::string(id), bounds, clip, height, &offset, offset});
 }
-/// <summary>現在のスクロール領域を終了し、親領域へ戻る。</summary>
 void Root::EndScrollArea()
 {
 	if (scrollStack.empty()) return;
@@ -577,16 +429,10 @@ const Root::Element *Root::FindElement(const std::string &id) const
 			return &e;
 	return nullptr;
 }
-/// <summary>ID に一致する登録ボタンを検索する。</summary>
-/// <param name="id">検索するボタンID。</param>
-/// <returns>一致したボタン。見つからない場合は nullptr。</returns>
 Root::Element *Root::FindButton(const std::string &id)
 {
 	return FindElement(id);
 }
-/// <summary>ID に一致する登録ボタンを読み取り専用で検索する。</summary>
-/// <param name="id">検索するボタンID。</param>
-/// <returns>一致したボタン。見つからない場合は nullptr。</returns>
 const Root::Element *Root::FindButton(const std::string &id) const
 {
 	return FindElement(id);
@@ -598,9 +444,6 @@ bool Root::IsFocusable(const Element &e) const
 		   e.type != ElementType::Image && e.type != ElementType::NineSliceImage &&
 		   !e.bounds.Intersect(e.clipBounds).IsEmpty();
 }
-/// <summary>画面上で最前面にある有効ボタンを読み取り専用で検索する。</summary>
-/// <param name="p">ヒットテストするクライアント座標。</param>
-/// <returns>最前面のボタン。該当がなければ nullptr。</returns>
 const Root::Element *Root::FindTopButtonAt(POINT p) const
 {
 	for (auto i = elements.rbegin(); i != elements.rend(); ++i)
@@ -614,9 +457,6 @@ const Root::Element *Root::FindTopButtonAt(POINT p) const
 	}
 	return nullptr;
 }
-/// <summary>画面上で最前面にある、指定点の有効ボタンを検索する。</summary>
-/// <param name="p">ヒットテストするクライアント座標。</param>
-/// <returns>最前面のボタン。該当がなければ nullptr。</returns>
 Root::Element *Root::FindTopButtonAt(POINT p)
 {
 	return const_cast<Element *>(std::as_const(*this).FindTopButtonAt(p));
@@ -625,7 +465,6 @@ Root::Element *Root::FindTopInteractiveAt(POINT p)
 {
 	return FindTopButtonAt(p);
 }
-/// <summary>削除・無効化されたフォーカスや押下捕捉を次の有効要素へ整える。</summary>
 void Root::EnsureValidFocus()
 {
 	auto e = FindElement(focusedId);
@@ -646,11 +485,13 @@ void Root::ActivateElement(Element &e)
 	if (e.activated)
 		return;
 	e.activated = true;
+	// チェック欄は確定時に外部の値を反転する。
 	if (e.booleanValue)
 	{
 		*e.booleanValue = !*e.booleanValue;
 		e.changed = true;
 	}
+	// 数値欄の右端でクリックを確定した場合、入力中の数値を反映してから上下段に応じて増減する。
 	if ((e.integerValue || e.floatValue) && input.pointerReleased && e.bounds.Contains(input.pointerPosition))
 	{
 		const int spinnerWidth = std::min(28, std::max(20, (e.bounds.right - e.bounds.left) / 5));
@@ -677,6 +518,7 @@ void Root::ActivateElement(Element &e)
 			return;
 		}
 	}
+	// 選択欄では開閉を切り替え、候補を選んだら親へ変更結果を伝えて閉じる。
 	if (e.type == ElementType::Dropdown)
 		expandedDropdownId = expandedDropdownId == e.id ? "" : e.id;
 	if (e.type == ElementType::DropdownOption)
@@ -689,13 +531,13 @@ void Root::ActivateElement(Element &e)
 		expandedDropdownId.clear();
 	}
 }
-/// <summary>Stage edits separately from external numeric values; invalid partial numbers never
-/// escape.</summary>
 void Root::UpdateNumericElement(Element &e, bool commit)
 {
+	// 入力中の文字列を保持し、確定操作があったときだけ数値として読み取る。
 	auto &s = textEditStates[e.id];
 	if (!commit)
 		return;
+	// 文字列全体を解釈できた場合だけ、範囲に収めて呼び出し側の値を更新する。
 	std::string value = Utf8(s.text);
 	if (e.integerValue)
 	{
@@ -719,6 +561,7 @@ void Root::UpdateNumericElement(Element &e, bool commit)
 			*e.floatValue = n;
 		}
 	}
+	// 次回の編集では反映後の外部値を元に入力欄を開く。
 	s.initialized = false;
 }
 void Root::UpdateTextElement(Element &e)
@@ -816,8 +659,6 @@ void Root::ApplyFocusedInput()
 	else if (input.activatePressed || Pressed(input, Key::Enter))
 		ActivateElement(*e);
 }
-/// <summary>画面固有のナビゲーションで選んだボタンへフォーカスを移す。</summary>
-/// <param name="id">このフレームで登録した有効なボタンのID。</param>
 void Root::FocusButton(std::string_view id)
 {
 	const auto* element = FindElement(std::string(id));
@@ -828,13 +669,12 @@ void Root::FocusButton(std::string_view id)
 	}
 }
 
-/// <summary>登録済み部品からフォーカス移動と押下捕捉を解決する。</summary>
 void Root::EndFrame()
 {
 	// 全部品の登録後に入力を一度だけ解決する。描画から更新処理を再実行しない。
 	if (endedFrame)
 		return;
-	// Popups are appended after normal content to establish both draw and hit-test priority.
+	// 候補一覧を通常部品の後に登録し、描画でもヒット判定でも最前面に置く。
 	if (auto p = FindElement(expandedDropdownId))
 	{
 		Element parent = *p;
@@ -846,6 +686,7 @@ void Root::EndFrame()
 		int top = std::min(parent.bounds.bottom, viewport.bottom - count * row);
 		top = std::max(viewport.top, top);
 		Rect popup{parent.bounds.left, top, parent.bounds.right, top + count * row};
+		// 一覧内のホイール入力を候補の表示位置に使い、親のスクロールへ渡さない。
 		if (popup.Contains(input.pointerPosition) && input.wheelDelta)
 		{
 			start = std::clamp(start - input.wheelDelta / 120, 0,
@@ -864,7 +705,7 @@ void Root::EndFrame()
 			RegisterElement(e, false);
 		}
 	}
-	// Popup options must exist before validating the previous frame's pointer capture.
+	// 候補を再登録した後で、前フレームから引き継いだフォーカスと押下捕捉を検証する。
 	EnsureValidFocus();
 	numericDragInteraction = {};
 	if (capturedId.empty() || input.focusLost)
@@ -872,6 +713,7 @@ void Root::EndFrame()
 		numericDragActive = false;
 	}
 	std::string previous = focusedId;
+	// フォーカス喪失時は数値を確定する。取消入力の場合は編集開始時の文字列へ戻す。
 	if (input.focusLost)
 	{
 		if (auto old = FindElement(focusedId)) UpdateNumericElement(*old, true);
@@ -898,6 +740,7 @@ void Root::EndFrame()
 	}
 	else
 	{
+		// フォーカス移動は通常の操作部品を登録順に巡回する。
 		if (input.focusMove && !input.composing)
 		{
 			std::vector<std::string> ids;
@@ -913,6 +756,7 @@ void Root::EndFrame()
 				keyboardFocusActive = true;
 			}
 		}
+		// 押下先を捕捉する。ドラッグ可能な数値欄は押しただけでは文字入力へ移らない。
 		auto hit = FindTopInteractiveAt(input.pointerPosition);
 		if (input.pointerPressed)
 		{
@@ -938,6 +782,7 @@ void Root::EndFrame()
 			if (auto old = FindElement(previous))
 				UpdateNumericElement(*old, true);
 		}
+		// 外部値から編集文字列を同期する。フォーカス中で外部値が変わらなければ入力途中の文字を保つ。
 		for (auto &e : elements)
 		{
 			if (!(e.textValue || e.integerValue || e.floatValue))
@@ -966,6 +811,7 @@ void Root::EndFrame()
 			if (previous != focusedId && e.id == focusedId)
 				s.original = external;
 		}
+		// 横に4ピクセル動いたらドラッグと判定し、開始時の値から4ピクセルごとの増減を計算する。
 		auto* numeric = FindElement(capturedId);
 		if (numeric && numeric->numericDragEnabled && numeric->floatValue)
 		{
@@ -993,6 +839,7 @@ void Root::EndFrame()
 			}
 		}
 
+		// ドラッグでなければ、押下先と解放先が同じ部品のときにクリックを確定する。
 		if (input.pointerReleased)
 		{
 			auto e = FindElement(capturedId);
@@ -1027,8 +874,6 @@ void Root::EndFrame()
 	endedFrame = true;
 }
 
-/// <summary>文字入力・数値ステップ・ホイールの操作単位を取得する。</summary>
-/// <returns>編集欄がなければ空ID。単発ボタン操作は呼び出し側が扱う。</returns>
 Root::EditInteraction Root::GetEditInteraction() const
 {
 	if (!numericDragInteraction.id.empty())
@@ -1064,11 +909,6 @@ bool Root::ShouldCollapseInlineSection(std::string_view prefix, const Rect& sect
 	if (focused) return true;
 	return input.pointerPressed && !section.Contains(input.pointerPosition) && !auxiliary.Contains(input.pointerPosition);
 }
-/// <summary>素材を先に描き、部品の状態表現と動的な文字をその上へ重ねる。</summary>
-/// <remarks>登録部品をテーマ色で描画する。</remarks>
-/// <param name="renderer">矩形を画面へ描くレンダラー。</param>
-/// <param name="background">UIと同じ描画で合成する任意の背景。</param>
-/// <param name="strongButtonFocus">暗い画面上でボタンのフォーカスを高コントラストにする。</param>
 void Root::Draw(Renderer &renderer, const DrawCommand* background, bool strongButtonFocus) const
 {
 	if (!endedFrame)
@@ -1337,24 +1177,16 @@ void Root::Draw(Renderer &renderer, const DrawCommand* background, bool strongBu
 	}
 	UIRenderer::Draw(renderer, commands);
 }
-/// <summary>指定ボタンがこのフレームに確定されたかを返す。</summary>
-/// <param name="id">判定するボタンID。</param>
-/// <returns>このフレームに押下確定した場合は true。</returns>
 bool Root::WasActivated(std::string_view id) const
 {
 	auto e = FindElement(std::string(id));
 	return endedFrame && e && e->activated;
 }
-/// <summary>指定部品の値がこのフレームに変更されたかを返す。</summary>
-/// <param name="id">確認する部品ID。</param>
-/// <returns>値が変更されていればtrue。</returns>
 bool Root::WasChanged(std::string_view id) const
 {
 	auto e = FindElement(std::string(id));
 	return endedFrame && e && e->changed;
 }
-/// <summary>ポインター入力を UI が捕捉中、または UI 上にあるかを返す。</summary>
-/// <returns>UI側でポインターを処理すべき場合は true。</returns>
 bool Root::WantsPointerCapture() const
 {
 	if (!capturedId.empty() || !expandedDropdownId.empty())
@@ -1365,21 +1197,15 @@ bool Root::WantsPointerCapture() const
 			return true;
 	return wheelConsumed;
 }
-/// <summary>キーボード移動先があり、UI 操作中かを返す。</summary>
-/// <returns>UIがフォーカス入力を受けている場合は true。</returns>
 bool Root::WantsKeyboardCapture() const
 {
 	return keyboardFocusActive && FindElement(focusedId);
 }
-/// <summary>IME文字入力を受け取るテキスト欄がフォーカス中か返す。</summary>
-/// <returns>テキスト入力が必要ならtrue。</returns>
 bool Root::WantsTextInput() const
 {
 	auto e = FindElement(focusedId);
 	return keyboardFocusActive && e && (e->textValue || e->integerValue || e->floatValue);
 }
-/// <summary>現在フォーカス中の部品 ID を返す。</summary>
-/// <returns>フォーカス中の安定ID。登録部品がなければ空文字。</returns>
 const std::string &Root::GetFocusedId() const
 {
 	return focusedId;

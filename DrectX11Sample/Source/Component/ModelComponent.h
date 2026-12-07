@@ -6,7 +6,6 @@
 
 struct ModelComponent : public Component
 {
-	// The GameObject keeps only the key of the shared model resource.
-	// Mesh, bone, and animation data are owned by the resource layer.
+	// メッシュ・骨格・アニメーションを持つ共有モデルリソースの参照キー。
 	std::string resourceKey;
 };

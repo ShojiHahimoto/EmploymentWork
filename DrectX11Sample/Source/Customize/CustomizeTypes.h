@@ -37,8 +37,11 @@ enum class CustomizeCharacterAttackSlotGroup
 /// </summary>
 struct CustomizeAttackSlotSummary
 {
+	// 保存済みの技データを表示できる枠ならtrue。
 	bool hasSavedData = false;
+	// 一覧に出す技名。
 	std::string displayName;
+	// 一覧に出す発生・持続・硬直の値。
 	AttackFrameData frame;
 };
 
@@ -47,8 +50,11 @@ struct CustomizeAttackSlotSummary
 /// </summary>
 struct CustomizeCharacterSlotSummary
 {
+	// 保存済みのキャラクターを表示できる枠ならtrue。
 	bool hasSavedData = false;
+	// スロットに表示するキャラクター名。
 	std::string characterName;
+	// 地上・空中・必殺技の各段に表示するABXYの技名。
 	std::array<std::array<std::string, 4>, 3> attackNames;
 };
 
@@ -57,10 +63,16 @@ struct CustomizeCharacterSlotSummary
 /// </summary>
 struct CustomizeCharacterAttackSlotDraft
 {
+	// キャラクター内で割り当て枠を識別するID。
 	std::string slotId;
+	// 選択した技の保存用ID。
 	std::string attackDataId;
+	// 選択した技を画面に表示する名前。
 	std::string attackDisplayName;
+	// 通常技または必殺技の枠種別。
 	AttackSlotType slotType = AttackSlotType::Normal;
+	// この枠の技を出す攻撃ボタン。
 	AttackButtonId button = AttackButtonId::None;
+	// 枠が要求する地上・空中の使用条件。
 	AttackUsableState slotUsableState = AttackUsableState::Ground;
 };

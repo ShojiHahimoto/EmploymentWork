@@ -252,7 +252,7 @@ namespace
 	/// </summary>
 	/// <param name="keyframeValue">読み込む JSON Object。</param>
 	/// <param name="outKeyframe">読み込んだ値の書き込み先。</param>
-	/// <returns>最低限 frame を読めた場合は true。</returns>
+	/// <returns>JSONオブジェクトをキーとして読めた場合はtrue。frameの欠落時は既定値を使う。</returns>
 	bool LoadKeyframeFromJson(const JsonValue& keyframeValue, MotionBoneKeyframeData& outKeyframe)
 	{
 		if (!keyframeValue.IsObject())
@@ -260,6 +260,7 @@ namespace
 			return false;
 		}
 
+		// フレーム番号を0以上に揃え、位置と拡縮は指定がある場合だけ有効にする。
 		outKeyframe.frame = std::max(0, GetInt(keyframeValue, "frame", outKeyframe.frame));
 
 		const JsonValue* position = keyframeValue.Find("position");
@@ -269,6 +270,7 @@ namespace
 			outKeyframe.localPosition = GetVector3(*position, outKeyframe.localPosition);
 		}
 
+		// クォータニオン形式を優先し、オイラー角形式だけがあるキーは回転を変換する。
 		const JsonValue* rotationQuaternion = keyframeValue.Find("rotationQuaternion");
 		if (rotationQuaternion && rotationQuaternion->IsObject())
 		{
@@ -310,6 +312,7 @@ namespace
 			return false;
 		}
 
+		// 対象のボーン名とキー配列が揃ったトラックだけを読み込む。
 		outTrack.boneName = GetString(trackValue, "boneName", "");
 		if (outTrack.boneName.empty())
 		{
@@ -332,6 +335,7 @@ namespace
 			}
 		}
 
+		// 保存時の並びにかかわらず、補間で検索できるフレーム昇順にする。
 		std::sort(
 			outTrack.keyframes.begin(),
 			outTrack.keyframes.end(),
@@ -356,6 +360,7 @@ namespace
 			return;
 		}
 
+		// オフセットキーを読み、欠落した成分は既定のゼロを使う。
 		outKeys.clear();
 		for (const JsonValue& keyValue : keyValues->AsArray())
 		{
@@ -374,6 +379,7 @@ namespace
 			outKeys.push_back(key);
 		}
 
+		// ボーンキーと同様に、前後のキーを検索できる順序に揃える。
 		std::sort(
 			outKeys.begin(),
 			outKeys.end(),
@@ -384,12 +390,9 @@ namespace
 	}
 }
 
-/// <summary>指定 MotionData ID に対応する JSON を読み込む。</summary>
-/// <param name="motionDataId">assets/MotionData 配下のモーション ID。</param>
-/// <param name="outMotionData">読み込んだモーションデータの書き込み先。</param>
-/// <returns>読み込みに成功した場合は true。</returns>
 bool MotionDataLoader::LoadMotionData(const std::string& motionDataId, MotionData& outMotionData)
 {
+	// IDからファイルを特定し、JSONのルートがオブジェクトであることを確認する。
 	std::filesystem::path motionPath;
 	if (!ResolveMotionDataPath(motionDataId, motionPath))
 	{
@@ -403,12 +406,14 @@ bool MotionDataLoader::LoadMotionData(const std::string& motionDataId, MotionDat
 		return false;
 	}
 
+	// 出力を初期化してから、識別子とフレーム数などの基本設定を確定する。
 	outMotionData = MotionData();
 	outMotionData.motionDataId = GetString(root, "motionDataId", motionDataId);
 	outMotionData.displayName = GetString(root, "displayName", outMotionData.motionDataId);
 	outMotionData.totalFrames = std::max(1, GetInt(root, "totalFrames", outMotionData.totalFrames));
 	outMotionData.looping = GetBool(root, "looping", outMotionData.looping);
 
+	// 読み込みに成功したボーントラックと、描画用の全身オフセットを格納する。
 	const JsonValue* boneTracks = root.Find("boneTracks");
 	if (boneTracks && boneTracks->IsArray())
 	{
@@ -434,11 +439,9 @@ bool MotionDataLoader::LoadMotionData(const std::string& motionDataId, MotionDat
 	return true;
 }
 
-/// <summary>現在のシーンの準備済みモーションを取得する。</summary>
-/// <param name="motionDataId">参照するモーションID。</param>
-/// <returns>未準備または欠落している場合はnullptr。</returns>
 const MotionData *MotionDataManager::GetMotionData(const std::string &motionDataId)
 {
+	// 現在シーンが事前にロードしたデータを参照し、未登録ならnullptrを返す。
 	const auto *scene = SceneManager::GetInstance().GetCurrentScene();
 	if (!scene)
 	{

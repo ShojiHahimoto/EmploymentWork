@@ -19,28 +19,22 @@ void HitStopSystem::Update(World& world)
 	world.AdvanceHitStopFrame();
 }
 
-/// <summary>解決済みのヒット/ガード結果から、対応するヒットストップを World へ要求する。</summary>
-/// <param name="world">ヒットストップ状態を保持する World。</param>
-/// <param name="result">HitCollisionSystem が収集した攻撃接触結果。</param>
-/// <param name="guarded">ガードとして解決された場合は true。</param>
-/// <param name="mutualHit">同一フレームで相打ちになっている場合は true。</param>
 void HitStopSystem::RequestFromResolvedHit(
 	World& world,
 	const HitCollisionResult& result,
 	bool guarded,
 	bool mutualHit)
 {
+	// 接触結果を停止段階に分類し、対応するフレーム数で停止を要求する。
 	const HitStopLevel level = DecideHitStopLevel(result, guarded, mutualHit);
 	world.RequestHitStop(level, GetHitStopFrames(level));
 }
 
-/// <summary>ヒットストップ段階ごとの停止フレーム数を取得する。</summary>
-/// <param name="level">確認するヒットストップ段階。</param>
-/// <returns>停止フレーム数。None の場合は 0。</returns>
 int HitStopSystem::GetHitStopFrames(HitStopLevel level)
 {
 	const HitStopFrameSettings& settings = GetFrameSettings();
 
+	// 段階に対応する停止フレーム数を返す。未指定・未対応の段階は通常進行として0フレームを返す。
 	switch (level)
 	{
 	case HitStopLevel::Guard:
@@ -57,25 +51,17 @@ int HitStopSystem::GetHitStopFrames(HitStopLevel level)
 	}
 }
 
-/// <summary>現在使用しているヒットストップ共通設定を取得する。</summary>
-/// <returns>ガード、通常技、必殺技、相打ちごとの停止フレーム設定。</returns>
 const HitStopFrameSettings& HitStopSystem::GetFrameSettings()
 {
 	return DefaultFrameSettings;
 }
 
-/// <summary>
-/// ヒット結果の状況から、今回使うヒットストップ段階を決める。
-/// </summary>
-/// <param name="result">攻撃種別を含むヒット結果。</param>
-/// <param name="guarded">ガード成立なら true。</param>
-/// <param name="mutualHit">相打ち成立なら true。</param>
-/// <returns>適用するヒットストップ段階。</returns>
 HitStopLevel HitStopSystem::DecideHitStopLevel(
 	const HitCollisionResult& result,
 	bool guarded,
 	bool mutualHit)
 {
+	// 相打ち、ガードの順に、技種別より優先して判定する。
 	if (mutualHit)
 	{
 		return HitStopLevel::Clash;
@@ -86,6 +72,7 @@ HitStopLevel HitStopSystem::DecideHitStopLevel(
 		return HitStopLevel::Guard;
 	}
 
+	// どちらでもなければ、ヒットした技の種別で停止段階を選ぶ。
 	if (result.attackKind == AttackKind::Special)
 	{
 		return HitStopLevel::SpecialAttack;

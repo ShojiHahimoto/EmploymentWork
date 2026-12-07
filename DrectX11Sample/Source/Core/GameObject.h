@@ -27,10 +27,12 @@ enum class GameObjectTag
 
 struct GameObject
 {
-	// GameObject は ID と Component 群だけを持つデータコンテナ。
-	// Component の追加、取得、更新判断は World / System 側で行う。
+	// Worldが付与する識別子。他のオブジェクトからはこのIDで参照する。
 	GameObjectId id = INVALID_GAME_OBJECT_ID;
+	// デバッグ表示やログで使う名前。
 	std::string name;
+	// システムが処理対象を選別するための分類。
 	GameObjectTag tag = GameObjectTag::None;
+	// Worldが登録・取得を仲介する、このオブジェクトのコンポーネント群。
 	std::vector<std::unique_ptr<Component>> components;
 };

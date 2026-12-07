@@ -7,9 +7,9 @@
 /// </summary>
 struct HealthComponent : public Component
 {
-	// キャラクターデータから Spawn 時にコピーする最大 HP。
+	// 生成時にキャラクターデータから取得する最大HP。
 	int maxHp = 100;
 
-	// 現在 HP。HitResolveSystem が攻撃ヒット確定時に減算し、BattleResultSystem が勝敗判定に使う。
+	// ダメージ確定時に更新され、勝敗判定に使う現在HP。
 	int currentHp = 100;
 };

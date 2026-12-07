@@ -7,24 +7,27 @@
 
 struct TransformComponent : public Component
 {
-	// 親から見た相対 Transform。
-	// parentId が INVALID の場合は、Local と World が同じ意味になる。
+	// 親空間での位置。親がいなければワールド位置。
 	DirectX::SimpleMath::Vector3 localPosition = DirectX::SimpleMath::Vector3::Zero;
+	// 親空間での回転。親がいなければワールド回転。
 	DirectX::SimpleMath::Quaternion localRotation = DirectX::SimpleMath::Quaternion::Identity;
+	// 親に対する各軸の拡縮倍率。
 	DirectX::SimpleMath::Vector3 localScale = DirectX::SimpleMath::Vector3::One;
 
-	// 描画やカメラ計算で使うための World Transform キャッシュ。
-	// 値の更新は TransformComponent ではなく TransformSystem が担当する。
+	// 階層を反映した描画・座標変換用の行列。
 	DirectX::SimpleMath::Matrix worldMatrix = DirectX::SimpleMath::Matrix::Identity;
+	// 階層反映後のワールド位置。
 	DirectX::SimpleMath::Vector3 worldPosition = DirectX::SimpleMath::Vector3::Zero;
+	// 階層反映後のワールド回転。
 	DirectX::SimpleMath::Quaternion worldRotation = DirectX::SimpleMath::Quaternion::Identity;
+	// 階層反映後の各軸の拡縮倍率。
 	DirectX::SimpleMath::Vector3 worldScale = DirectX::SimpleMath::Vector3::One;
 
-	// 親子関係はポインタではなく GameObjectId で持つ。
-	// 追加・削除・循環チェックは TransformSystem 側で行う。
+	// ローカル変換の基準となる親ID。ルートなら無効ID。
 	GameObjectId parentId = INVALID_GAME_OBJECT_ID;
+	// このオブジェクトを直接の親とする子のID一覧。
 	std::vector<GameObjectId> childIds;
 
-	// Local 値や親子関係が変わり、World キャッシュの再計算が必要な状態。
+	// trueならTransformSystemでワールド変換を再計算する。
 	bool dirty = true;
 };

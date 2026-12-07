@@ -418,12 +418,6 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// キーコンフィグ JSON から Binding 一覧を読み込むための予約関数。
-	/// </summary>
-	/// <param name="path">読み込み対象 JSON ファイルのパス。</param>
-	/// <param name="outBindings">読み込み成功時に Binding を書き込む配列。</param>
-	/// <returns>読み込みに成功した場合は true。現段階では未実装のため false。</returns>
 	bool InputConfigLoader::LoadBindingsFromJson(const std::string& path, std::vector<InputBinding>& outBindings)
 	{
 		(void)path;
@@ -431,12 +425,6 @@ namespace Input
 		return false;
 	}
 
-	/// <summary>
-	/// Binding 一覧をキーコンフィグ JSON へ保存するための予約関数。
-	/// </summary>
-	/// <param name="path">保存先 JSON ファイルのパス。</param>
-	/// <param name="bindings">保存する Binding 配列。</param>
-	/// <returns>保存に成功した場合は true。現段階では未実装のため false。</returns>
 	bool InputConfigLoader::SaveBindingsToJson(const std::string& path, const std::vector<InputBinding>& bindings)
 	{
 		(void)path;
@@ -444,11 +432,9 @@ namespace Input
 		return false;
 	}
 
-	/// <summary>指定デバイス種別の保存済みキーコンフィグをすべて読み込む。</summary>
-	/// <param name="deviceKind">Keyboard / Gamepad のどちらを読むか。</param>
-	/// <returns>読み込めたキーコンフィグ配列。</returns>
 	std::vector<NamedInputConfig> InputConfigLoader::LoadNamedInputConfigs(BattleSetup::InputDeviceKind deviceKind)
 	{
+		// デバイス別の保存フォルダを探し、未作成なら空の一覧を返す。
 		std::vector<NamedInputConfig> configs;
 		const std::filesystem::path directory = GetDeviceConfigDirectory(deviceKind);
 		if (!std::filesystem::exists(directory) || !std::filesystem::is_directory(directory))
@@ -456,6 +442,7 @@ namespace Input
 			return configs;
 		}
 
+		// 読めたJSONのうち、設定内のデバイス種別も一致するものだけを採用する。
 		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory))
 		{
 			if (!entry.is_regular_file() || entry.path().extension() != ".json")
@@ -470,6 +457,7 @@ namespace Input
 			}
 		}
 
+		// ファイルの列挙順に依存しないよう表示名順にそろえる。
 		std::sort(
 			configs.begin(),
 			configs.end(),
@@ -480,9 +468,6 @@ namespace Input
 		return configs;
 	}
 
-	/// <summary>名前付きキーコンフィグ JSON を保存する。</summary>
-	/// <param name="config">保存するキーコンフィグ。</param>
-	/// <returns>保存に成功した場合は true。</returns>
 	bool InputConfigLoader::SaveNamedInputConfig(const NamedInputConfig& config)
 	{
 		if (config.configId.empty() || config.configName.empty())
@@ -491,6 +476,7 @@ namespace Input
 			return false;
 		}
 
+		// 読み込み済みのパスを優先し、新規保存で親フォルダがなければ作成する。
 		const std::filesystem::path path = config.filePath.empty()
 			? std::filesystem::path(BuildConfigFilePath(config.deviceKind, config.configId))
 			: std::filesystem::path(config.filePath);
@@ -509,15 +495,13 @@ namespace Input
 		return WriteUtf8BomTextFile(path, BuildNamedInputConfigJson(config));
 	}
 
-	/// <summary>指定デバイス種別で未使用の configId を作る。</summary>
-	/// <param name="deviceKind">Keyboard / Gamepad のどちら用に作るか。</param>
-	/// <returns>保存ファイル名に使える configId。</returns>
 	std::string InputConfigLoader::GenerateNextConfigId(BattleSetup::InputDeviceKind deviceKind)
 	{
 		const char* prefix = deviceKind == BattleSetup::InputDeviceKind::Keyboard
 			? "keyboard_config_"
 			: "gamepad_config_";
 
+		// デバイス別の連番を先頭から調べ、対応するファイルがない最初のIDを使う。
 		for (int index = 0; index < 10000; ++index)
 		{
 			std::ostringstream id;
@@ -531,10 +515,6 @@ namespace Input
 		return std::string(prefix) + "overflow";
 	}
 
-	/// <summary>configId から保存先 JSON パスを作る。</summary>
-	/// <param name="deviceKind">Keyboard / Gamepad のどちら用か。</param>
-	/// <param name="configId">保存ファイル名に使う ID。</param>
-	/// <returns>assets/InputConfig 配下の保存先パス。</returns>
 	std::string InputConfigLoader::BuildConfigFilePath(BattleSetup::InputDeviceKind deviceKind, const std::string& configId)
 	{
 		return (GetDeviceConfigDirectory(deviceKind) / (configId + ".json")).generic_string();

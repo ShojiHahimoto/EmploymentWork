@@ -142,11 +142,9 @@ namespace BattleSetup
 		}
 	}
 
-	/// <summary>キャラクタースロット番号から保存フォルダ名に使う ID を作る。</summary>
-	/// <param name="slotIndex">キャラクタースロット番号。</param>
-	/// <returns>CharacterSlot00 のような固定桁の ID。</returns>
 	std::string BuildCharacterSlotId(int slotIndex)
 	{
+		// 範囲外の番号を有効なスロット範囲に収めてから、2桁のIDに整形する。
 		const int clampedSlotIndex = std::clamp(slotIndex, 0, CharacterSlotCount - 1);
 
 		std::ostringstream stream;
@@ -154,16 +152,11 @@ namespace BattleSetup
 		return stream.str();
 	}
 
-	/// <summary>キャラクタースロット番号から CharacterData 保存フォルダパスを作る。</summary>
-	/// <param name="slotIndex">キャラクタースロット番号。</param>
-	/// <returns>assets/CharacterData 配下の対象フォルダパス。</returns>
 	std::string BuildCharacterFolderPath(int slotIndex)
 	{
 		return (std::filesystem::path(CharacterDataRootPath) / BuildCharacterSlotId(slotIndex)).generic_string();
 	}
 
-	/// <summary>開発用直行にも使う既定のバトル設定を作る。</summary>
-	/// <returns>1P Keyboard、2P XInput Pad0、両者 CharacterSlot00 の設定。</returns>
 	BattleSetupData CreateDefaultBattleSetupData()
 	{
 		BattleSetupData setupData;
@@ -178,11 +171,9 @@ namespace BattleSetup
 		return setupData;
 	}
 
-	/// <summary>1P/2P に同じ物理デバイスが割り当てられていないか確認する。</summary>
-	/// <param name="setupData">確認するバトル開始設定。</param>
-	/// <returns>同一デバイスが重複していなければ true。</returns>
 	bool AreDevicesUnique(const BattleSetupData& setupData)
 	{
+		// CPU枠は物理デバイスを占有しないため、人間同士の場合だけ重複を調べる。
 		if (setupData.players[0].cpuControlled || setupData.players[1].cpuControlled)
 		{
 			return true;
@@ -203,12 +194,9 @@ namespace BattleSetup
 		return player1.gamepadIndex != player2.gamepadIndex;
 	}
 
-	/// <summary>BattleSetupData から Gameplay 用 Binding を構築し、既定 UI Binding と合わせて返す。</summary>
-	/// <param name="setupData">BattleScene に反映する入力設定。</param>
-	/// <param name="enableTrainingReset">トレーニング用のリセット入力を登録する場合はtrue。</param>
-	/// <returns>InputSystem に渡す Binding 配列。</returns>
 	std::vector<Input::InputBinding> BuildInputBindings(const BattleSetupData& setupData, bool enableTrainingReset)
 	{
+		// 共通UIの割り当てを残し、対戦操作だけを選択結果から作り直す。
 		std::vector<Input::InputBinding> bindings = Input::CreateDefaultInputBindings();
 		RemoveGameplayBindings(bindings);
 

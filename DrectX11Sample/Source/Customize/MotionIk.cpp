@@ -180,9 +180,6 @@ bool SetWorldRotation(SkeletonPose &pose, const ModelResource &model, const Matr
 }
 } // namespace
 
-/// <summary>選択部位から、回転を保存できる親2点と対象点を決める。</summary>
-/// <param name="target">動かす部位。</param>
-/// <returns>対応チェーン。非対応部位はnullptr。</returns>
 const MotionIkChain *MotionIk::FindChain(MotionBodyPart target)
 {
 	for (const auto &chain : Chains)
@@ -435,12 +432,6 @@ static bool SolveUnconstrained(const ModelResource &model, const SkeletonPose &b
 	return true;
 }
 
-/// <summary>IK可動域からの逸脱量を計測する。保存姿勢は矯正しない。</summary>
-/// <param name="part">部位。</param>
-/// <param name="rotation">検査するローカル回転。</param>
-/// <param name="bind">FBX基準回転。</param>
-/// <param name="reference">角度連続性の基準回転。</param>
-/// <returns>swing X、twist Y、swing Z/円錐の最大逸脱度数。全て0なら範囲内。</returns>
 Vector3 MotionIk::MeasureLimitViolation(Part part, const Quaternion &rotation, const Quaternion &bind,
 										const Quaternion &reference)
 {
@@ -449,14 +440,6 @@ Vector3 MotionIk::MeasureLimitViolation(Part part, const Quaternion &rotation, c
 	return Vector3(std::max(v[0], v[1]), std::max(v[2], v[3]), std::max({v[4], v[5], v[6]}));
 }
 
-/// <summary>開始姿勢から指定位置へ直線上で移動し、実FKで一致を検証した回転だけを返す。</summary>
-/// <param name="model">補助ノードも含む実骨階層。</param>
-/// <param name="basePose">ドラッグ開始姿勢。呼び出しで変更しない。</param>
-/// <param name="objectWorld">モデル本体のワールド変換。</param>
-/// <param name="chain">固定根元、中間、移動対象の編集部位。</param>
-/// <param name="target">要求したワールド位置。到達結果で上書きしない。</param>
-/// <param name="result">成功時の回転、到達位置と誤差。</param>
-/// <returns>実階層・変換が有効で、回転復元結果が位置解に一致すればtrue。</returns>
 bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, const Matrix &objectWorld,
 					 const MotionIkChain &chain, const Vector3 &target, MotionIkResult &result)
 {
@@ -473,6 +456,7 @@ bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, c
 		}
 	}
 
+	// 対象から根元まで実ボーン階層をたどり、補助ノードを含む経路を復元する。
 	std::vector<int> path;
 	int node = indices[2];
 
@@ -502,6 +486,7 @@ bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, c
 
 	std::reverse(path.begin(), path.end());
 
+	// 開始姿勢を保持し、候補の計算と検証には作業用の姿勢を使う。
 	SkeletonPose scratch = basePose;
 	const auto solveGeometry =
 		[&](const Vector3 &end, MotionIkResult &output, float swivel = 0.0f, float alignment = 0.0f)
@@ -510,6 +495,7 @@ bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, c
 								  alignment);
 	};
 
+	// 骨長で到達できる位置を先に求め、位置固定の部位ならその結果で確定する。
 	MotionIkResult requested;
 
 	if (!solveGeometry(target, requested))
@@ -524,6 +510,7 @@ bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, c
 		return true;
 	}
 
+	// 開始位置を基準に、到達可能な目標へ向かう探索区間を作る。
 	Matrix startWorld;
 	MotionPose::GetBoneWorldMatrix(basePose, requested.boneIndices[2], objectWorld, startWorld);
 
@@ -543,6 +530,7 @@ bool MotionIk::Solve(const ModelResource &model, const SkeletonPose &basePose, c
 		return true;
 	}
 
+	// 編集前にすでに可動域を越えている分を測り、候補の許容上限とする。
 	std::array<MotionRotationLimits::Violation, 2> allowance;
 
 	for (int i = 0; i < 2; ++i)

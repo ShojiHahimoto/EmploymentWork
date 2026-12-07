@@ -99,11 +99,13 @@ namespace Input
 
 	struct KeyboardAxis2DBinding
 	{
-		// 2D 入力を作る 4 方向キー。
-		// 左右や上下を同時に押すと打ち消し、斜めは InputSystem 側で長さ 1 以下に収める。
+		// 2軸入力でXを減らす左方向のキー。
 		KeyboardKey negativeX = KeyboardKey::None;
+		// 2軸入力でXを増やす右方向のキー。
 		KeyboardKey positiveX = KeyboardKey::None;
+		// 2軸入力でYを減らす下方向のキー。
 		KeyboardKey negativeY = KeyboardKey::None;
+		// 2軸入力でYを増やす上方向のキー。
 		KeyboardKey positiveY = KeyboardKey::None;
 	};
 
@@ -124,11 +126,13 @@ namespace Input
 		// 左スティック、右スティック、十字キーのどれから Axis2D を作るか。
 		GamepadAxis2DSource source = GamepadAxis2DSource::LeftStick;
 
-		// source が DPad の場合だけ使う、上下左右に対応するボタン設定。
-		// 初期値は実際の十字キーだが、キーコンフィグで ABXY / LB / RB / LT / RT などへ差し替えられる。
+		// ボタンから軸を作る方式で、左方向に割り当てたボタン。
 		GamepadButton negativeXButton = GamepadButton::DPadLeft;
+		// ボタンから軸を作る方式で、右方向に割り当てたボタン。
 		GamepadButton positiveXButton = GamepadButton::DPadRight;
+		// ボタンから軸を作る方式で、下方向に割り当てたボタン。
 		GamepadButton negativeYButton = GamepadButton::DPadDown;
+		// ボタンから軸を作る方式で、上方向に割り当てたボタン。
 		GamepadButton positiveYButton = GamepadButton::DPadUp;
 	};
 
@@ -149,10 +153,13 @@ namespace Input
 		// どの PlayerInputState に反映するか。
 		int playerIndex = 0;
 
-		// deviceType / valueType に応じて使う具体 Binding。
+		// キーボードの単一キーからボタン値を作る割り当て。
 		KeyboardButtonBinding keyboardButton;
+		// キーボードの方向キーから2軸値を作る割り当て。
 		KeyboardAxis2DBinding keyboardAxis2D;
+		// パッドの単一ボタンからボタン値を作る割り当て。
 		GamepadButtonBinding gamepadButton;
+		// パッドのスティックまたは方向ボタンから2軸値を作る割り当て。
 		GamepadAxis2DBinding gamepadAxis2D;
 	};
 
@@ -165,6 +172,7 @@ namespace Input
 		float axisDeadZone = 0.25f;
 	};
 
-	// 初期 Binding をコードから作る。将来 JSON 読み込みが成功した場合は差し替える。
+	/// <summary>キーボードとパッドの既定の入力割り当てを作る。</summary>
+	/// <returns>対戦操作と共通UIの入力割り当て。</returns>
 	std::vector<InputBinding> CreateDefaultInputBindings();
 }

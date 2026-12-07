@@ -10,30 +10,21 @@
 
 #include <memory>
 
-/// <summary>
-/// リザルト画面の遷移判断に使う勝敗結果を保持する。
-/// </summary>
-/// <param name="battleResult">BattleScene が確定した勝敗結果。</param>
 ResultNavigationController::ResultNavigationController(BattleResult battleResult)
 	: result(battleResult)
 {
 }
 
-/// <summary>
-/// リザルト画面用の UI 入力マップを有効にする。
-/// </summary>
 void ResultNavigationController::Enter()
 {
+	// 対戦用入力からUI用入力に切り替え、入場時点の結果を記録する。
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
 	DebugLog("[ResultScene] Enter. BattleResult=", static_cast<int>(result));
 }
 
-/// <summary>
-/// 決定・キャンセルまたは画面ボタンの要求を受けてタイトルへの遷移を予約する。
-/// </summary>
-/// <param name="returnRequestedByView">表示側でボタンが押されたか。</param>
 void ResultNavigationController::Update(bool returnRequestedByView)
 {
+	// 画面ボタン、決定・キャンセル、フォーカス保持中の右クリックを戻る要求として扱う。
 	const auto& frame = GameUI::UIInputSystem::GetFrame();
 	if (returnRequestedByView || WasReturnTriggered() || (frame.rightPointerPressed && !frame.focusLost))
 	{
@@ -41,12 +32,9 @@ void ResultNavigationController::Update(bool returnRequestedByView)
 	}
 }
 
-/// <summary>
-/// いずれかのプレイヤーに割り当てられた決定・キャンセル入力を検出する。
-/// </summary>
-/// <returns>決定またはキャンセルが今フレーム押された場合はtrue。</returns>
 bool ResultNavigationController::WasReturnTriggered() const
 {
+	// 各プレイヤー枠を調べ、一つでも決定かキャンセルの押下開始があれば成立とする。
 	for (int playerIndex = 0; playerIndex < Input::MaxPlayers; ++playerIndex)
 	{
 		if (Input::InputSystem::GetActionState(playerIndex, Input::InputActionId::Submit).trigger ||
@@ -59,9 +47,6 @@ bool ResultNavigationController::WasReturnTriggered() const
 	return false;
 }
 
-/// <summary>
-/// リザルト画面を閉じて TitleScene へ戻る遷移を予約する。
-/// </summary>
 void ResultNavigationController::RequestTitleScene()
 {
 	SceneManager::GetInstance().RequestChangeScene(

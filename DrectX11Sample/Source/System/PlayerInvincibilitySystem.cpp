@@ -4,10 +4,9 @@
 #include "Core/GameObject.h"
 #include "Core/World.h"
 
-/// <summary>Player の現在状態から、攻撃を受けないかどうかを StateComponent に反映する。</summary>
-/// <param name="world">Player GameObject と StateComponent を保持する World。</param>
 void PlayerInvincibilitySystem::Update(World& world)
 {
+	// プレイヤーのうち、行動状態を取得できる対象だけを更新する。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::Player)
@@ -21,16 +20,14 @@ void PlayerInvincibilitySystem::Update(World& world)
 			continue;
 		}
 
-		// 技フレーム由来の無敵を追加する場合も、ここで isInvincible の判定に合流させる。
+		// 現在の行動と接地状態から無敵フラグを更新する。
 		state->isInvincible = IsInvincibleByState(*state);
 	}
 }
 
-/// <summary>ActionState と接地状態だけで決まる無敵かどうかを判定する。</summary>
-/// <param name="state">判定対象の StateComponent。</param>
-/// <returns>状態由来で攻撃を受けないなら true。</returns>
 bool PlayerInvincibilitySystem::IsInvincibleByState(const StateComponent& state)
 {
+	// ダウン中と起き上がり中は無敵にする。
 	if (state.currentActionState == PlayerActionState::Down
 		|| state.currentActionState == PlayerActionState::WakeUp)
 	{

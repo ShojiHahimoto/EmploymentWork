@@ -13,48 +13,48 @@
 /// </summary>
 struct MotionPlayerComponent : public Component
 {
-	// MotionDataManager から取得するモーション ID。空文字ならモーション再生しない。
+	// 再生対象のモーションID。空文字は再生対象なし。
 	std::string motionDataId;
 
-	// 現在再生中の 0 始まりフレーム。
+	// 現在評価する0始まりの再生フレーム。
 	int currentFrame = 0;
 
-	// true の場合、MotionData::totalFrames 到達後に 0 へ戻す。
+	// trueなら末尾に達した後で先頭から再生する。
 	bool looping = true;
 
-	// 決着演出では、ループ指定の素材でも最終フレームで停止する。
+	// trueなら末尾の姿勢を保持する。
 	bool holdFinalFrame = false;
 
-	// エディターの常時プレビューでは、待機の保存設定にかかわらず繰り返す。
+	// 待機再生でループを強制するプレビュー設定。
 	bool forceIdleLoop = false;
 
-	// false の場合、現在フレームの姿勢で停止する。再開は明示的な開始時のみ。
+	// trueなら再生フレームを進め、falseなら現在フレームを保持する。
 	bool playing = true;
 
-	// State / AttackData から自動設定されたモーションかどうか。
+	// 行動状態や技スロットに連動した再生ならtrue。
 	bool stateDriven = false;
 
-	// stateDriven 再生の前回 ActionState。状態が変わったら再生フレームをリセットする。
+	// 行動連動の再生を最後に同期した行動状態。
 	PlayerActionState boundActionState = PlayerActionState::Idle;
 
-	// stateDriven 再生の前回攻撃スロット。技が変わったら再生フレームをリセットする。
+	// 技の切り替え検出に使う、最後に同期した技スロットID。
 	std::string boundAttackSlotId;
 
-	// モーション遷移直前に画面へ出ていた姿勢。ブレンド元として使う。
+	// 遷移ブレンドの開始元に使うローカルボーン姿勢。
 	std::vector<BonePose> blendFromBonePoses;
 
-	// モーション遷移直前に画面へ出ていた全身見た目オフセット。姿勢と同じブレンド率で補間する。
+	// 遷移ブレンド開始元の見た目オフセット。
 	DirectX::SimpleMath::Vector3 blendFromRootOffset = DirectX::SimpleMath::Vector3::Zero;
 
-	// ブレンド開始から何フレーム進んだか。
+	// 遷移ブレンド開始から進んだフレーム数。
 	int blendFrame = 0;
 
-	// 何フレームかけて遷移先モーション姿勢へ寄せるか。0 ならブレンドなし。
+	// 遷移先に到達するまでのフレーム数。0はブレンドなし。
 	int blendDurationFrames = 0;
 
-	// 現在モーション遷移ブレンド中なら true。
+	// 遷移ブレンドを適用中ならtrue。
 	bool blending = false;
 
-	// 汎用モーションの見た目だけに加える全身オフセット。Transform と当たり判定は動かさない。
+	// モデル描画に加える全身オフセット。当たり判定は実座標を使う。
 	DirectX::SimpleMath::Vector3 visualRootOffset = DirectX::SimpleMath::Vector3::Zero;
 };

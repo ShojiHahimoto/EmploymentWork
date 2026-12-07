@@ -56,13 +56,17 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 
 	struct EffectVertex
 	{
+		// 単位四角形内の頂点位置。
 		Vector3 position;
+		// 粒子テクスチャを参照するUV座標。
 		Vector2 uv;
 	};
 
 	struct EffectConstantBuffer
 	{
+		// 粒子のローカル座標をクリップ座標へ変換する行列。
 		Matrix worldViewProjection;
+		// テクスチャ色に乗算する、寿命に応じた粒子色。
 		Color effectColor;
 	};
 
@@ -173,6 +177,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// 頂点シェーダーと、それが受け取る位置・UVの入力レイアウトを準備する。
 		ID3DBlob* vertexShaderBlob = nullptr;
 		HRESULT hr = CompileShader(EffectShaderSource, "VSMain", "vs_5_0", &vertexShaderBlob);
 		if (FAILED(hr))
@@ -209,6 +214,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// テクスチャに粒子色を掛けるピクセルシェーダーを作成する。
 		ID3DBlob* pixelShaderBlob = nullptr;
 		hr = CompileShader(EffectShaderSource, "PSMain", "ps_5_0", &pixelShaderBlob);
 		if (FAILED(hr))
@@ -228,6 +234,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// 全粒子で共有する四角形と、粒子ごとに更新する定数バッファを作る。
 		const EffectVertex vertices[] =
 		{
 			{ Vector3(-0.5f, 0.5f, 0.0f), Vector2(0.0f, 0.0f) },
@@ -271,6 +278,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// UVを外周でクランプし、線形フィルタリングでテクスチャを参照する。
 		D3D11_SAMPLER_DESC samplerDesc = {};
 		samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
 		samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -283,6 +291,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// 粒子の指定に応じて切り替える通常の透過合成と加算合成を準備する。
 		D3D11_BLEND_DESC alphaBlendDesc = {};
 		alphaBlendDesc.RenderTarget[0].BlendEnable = TRUE;
 		alphaBlendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
@@ -306,6 +315,7 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 			return false;
 		}
 
+		// 深度への書き込みは行わず、遮蔽判定の有無だけを選べる状態を作る。
 		D3D11_DEPTH_STENCIL_DESC depthDesc = {};
 		depthDesc.DepthEnable = TRUE;
 		depthDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -394,11 +404,9 @@ float4 PSMain(PS_INPUT input) : SV_TARGET
 	}
 }
 
-/// <summary>World 内の EffectComponent を、指定カメラの 3D 空間へ描画する。</summary>
-/// <param name="world">EffectComponent を持つ GameObject を保持する World。</param>
-/// <param name="camera">描画に使うカメラ行列。</param>
 void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 {
+	// 共通のGPUリソースと描画コンテキストが揃った場合にだけ描画する。
 	if (!EnsureResources())
 	{
 		return;
@@ -414,6 +422,7 @@ void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 	const UINT offset = 0;
 	const float blendFactor[4] = {};
 
+	// 全粒子に共通する四角形とシェーダーをバインドする。
 	context->IASetInputLayout(g_resources.inputLayout);
 	context->IASetVertexBuffers(0, 1, &g_resources.vertexBuffer, &stride, &offset);
 	context->IASetIndexBuffer(g_resources.indexBuffer, DXGI_FORMAT_R16_UINT, 0);
@@ -424,6 +433,7 @@ void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 	context->PSSetConstantBuffers(0, 1, &g_resources.constantBuffer);
 	context->PSSetSamplers(0, 1, &g_resources.samplerState);
 
+	// エフェクトのうち、生存中で描画サイズが正の粒子を描く。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::Effect)
@@ -450,6 +460,7 @@ void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 				continue;
 			}
 
+			// 粒子の拡縮・回転・位置を合成し、カメラ変換と色をシェーダーへ渡す。
 			const Matrix worldMatrix =
 				Matrix::CreateScale(scale, scale, 1.0f)
 				* Matrix::CreateRotationZ(XMConvertToRadians(particle.rotationDegrees))
@@ -460,6 +471,7 @@ void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 			constantBuffer.effectColor = CalculateParticleColor(particle);
 			context->UpdateSubresource(g_resources.constantBuffer, 0, nullptr, &constantBuffer, 0, 0);
 
+			// 粒子ごとのテクスチャ・遮蔽・合成方式を指定して四角形を描く。
 			ID3D11ShaderResourceView* textureView = GetTextureView(particle.texturePath);
 			context->PSSetShaderResources(0, 1, &textureView);
 			context->OMSetDepthStencilState(particle.depthEnabled ? g_resources.depthEnableState : g_resources.depthDisableState, 0);
@@ -468,13 +480,13 @@ void EffectRenderSystem::Draw(World& world, const CameraComponent& camera)
 		}
 	}
 
+	// テクスチャを外し、通常のブレンドと深度設定へ戻す。
 	ID3D11ShaderResourceView* nullTexture = nullptr;
 	context->PSSetShaderResources(0, 1, &nullTexture);
 	context->OMSetBlendState(nullptr, blendFactor, 0xffffffff);
 	Renderer::SetDepthEnable(true);
 }
 
-/// <summary>EffectRenderSystem が保持する DirectX11 リソースを解放する。</summary>
 void EffectRenderSystem::ReleaseResources()
 {
 	SAFE_RELEASE(g_resources.depthDisableState);

@@ -17,9 +17,13 @@ namespace
 {
 	struct Aabb2D
 	{
+		// 矩形の左端のX座標。
 		float minX = 0.0f;
+		// 矩形の右端のX座標。
 		float maxX = 0.0f;
+		// 矩形の下端のY座標。
 		float minY = 0.0f;
+		// 矩形の上端のY座標。
 		float maxY = 0.0f;
 	};
 
@@ -37,6 +41,7 @@ namespace
 		const Vector2& offset,
 		const Vector2& size)
 	{
+		// 本体の座標を基準に、キャラクターの向きに合わせて横オフセットを反転する。
 		const Vector3 position = TransformSystem::GetLocalPosition(transform);
 		const float facingSign = state.facingDirection == FacingDirection::Right ? 1.0f : -1.0f;
 		const float centerX = position.x + offset.x * facingSign;
@@ -44,6 +49,7 @@ namespace
 		const float halfWidth = size.x * 0.5f;
 		const float halfHeight = size.y * 0.5f;
 
+		// 中心から各軸の半幅を引き足しして、矩形の四辺を求める。
 		Aabb2D aabb;
 		aabb.minX = centerX - halfWidth;
 		aabb.maxX = centerX + halfWidth;
@@ -151,6 +157,7 @@ namespace
 		const GameObject& defender,
 		const CharacterAssignedAttackData* assignedAttack, const ThrowData* throwData)
 	{
+		// 両者の座標と状態、防御側の被弾矩形が揃っていることを確認する。
 		const TransformComponent* attackerTransform = world.GetTransform(attacker.id);
 		const StateComponent* attackerState = world.GetComponent<StateComponent>(attacker.id);
 		const TransformComponent* defenderTransform = world.GetTransform(defender.id);
@@ -161,6 +168,7 @@ namespace
 			return false;
 		}
 
+		// 拘束中の相手を共通で除外し、打撃は無敵、投げは接地や行動状態も確認する。
 		const auto defenderAction = defenderState->currentActionState;
 		if (defenderAction == PlayerActionState::ThrowLocked
 			|| (!throwData && !CanDefenderReceiveAttack(*defenderState)))
@@ -175,6 +183,7 @@ namespace
 			return false;
 		}
 
+		// 有効で幅・高さが正の被弾判定だけ、重なりを調べる矩形に変換する。
 		if (!defenderHitBox->hurtBox.enabled
 			|| defenderHitBox->hurtBox.size.x <= 0.0f
 			|| defenderHitBox->hurtBox.size.y <= 0.0f)
@@ -188,6 +197,7 @@ namespace
 			defenderHitBox->hurtBox.offset,
 			defenderHitBox->hurtBox.size);
 
+		// 打撃と投げで参照データを分け、攻撃判定の有効フレームに限って調べる。
 		const auto& frames = throwData ? throwData->frame : assignedAttack->attack.frame;
 		const auto& hitboxes = throwData ? throwData->hitboxes : assignedAttack->attack.hitboxes;
 		if (!IsAttackFrameActive(frames, attackerState->actionFrame))
@@ -195,6 +205,7 @@ namespace
 			return false;
 		}
 
+		// 攻撃矩形を順に比較し、最初に重なった矩形を接触結果に使う。
 		for (size_t hitboxIndex = 0; hitboxIndex < hitboxes.size(); ++hitboxIndex)
 		{
 			const AttackHitboxData& attackHitbox = hitboxes[hitboxIndex];
@@ -218,6 +229,7 @@ namespace
 			const Vector3 attackerPosition = TransformSystem::GetLocalPosition(*attackerTransform);
 			const Vector3 defenderPosition = TransformSystem::GetLocalPosition(*defenderTransform);
 
+			// 両者と接触位置を記録する。投げは共通の接触情報を以降の解決処理へ渡す。
 			HitCollisionResult result;
 			result.attackerId = attacker.id;
 			result.defenderId = defender.id;
@@ -233,6 +245,7 @@ namespace
 				return true;
 			}
 
+			// 打撃ではダメージ・硬直・属性など、解決処理が使う技情報も記録する。
 			result.attackSlotId = assignedAttack->slotId;
 			const auto& attack = assignedAttack->attack;
 			result.attackDataId = attack.attackDataId;
@@ -254,10 +267,9 @@ namespace
 	}
 }
 
-/// <summary>攻撃側の AttackBox と防御側の HurtBox の接触を収集する。</summary>
-/// <param name="world">判定対象の GameObject と Component を保持する World。</param>
 void HitCollisionSystem::Update(World& world)
 {
+	// 前フレームの接触結果を消し、プレイヤーを攻撃側として順に調べる。
 	world.ClearHitCollisionResults();
 
 	for (const GameObject& attacker : world.GetGameObjects())
@@ -275,6 +287,7 @@ void HitCollisionSystem::Update(World& world)
 			continue;
 		}
 
+		// 投げ動作か、まだ接触していない有効な打撃だけを候補にする。
 		const bool throwing = attackerState->currentActionState == PlayerActionState::ThrowStartup;
 		if (!throwing && (!IsAttackState(attackerState->currentActionState)
 			|| attackerHitBox->currentAttack.slotId.empty()
@@ -290,6 +303,7 @@ void HitCollisionSystem::Update(World& world)
 			continue;
 		}
 
+		// 自分以外のプレイヤーを調べ、この攻撃の最初の接触を記録する。
 		for (const GameObject& defender : world.GetGameObjects())
 		{
 			if (defender.id == attacker.id || defender.tag != GameObjectTag::Player)

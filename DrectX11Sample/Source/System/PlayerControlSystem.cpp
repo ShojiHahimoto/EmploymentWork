@@ -9,10 +9,9 @@
 
 using namespace DirectX::SimpleMath;
 
-// Player タグの GameObject だけを対象に、確定済み ActionState の実行処理を回す。
-// 「どの ActionState になるか」は StateUpdateSystem が先に決めるため、ここでは状態を決定しない。
 void PlayerControlSystem::Update(World& world)
 {
+	// プレイヤーだけを対象に、すでに確定している行動を適用する。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::Player)
@@ -24,36 +23,25 @@ void PlayerControlSystem::Update(World& world)
 	}
 }
 
-/// <summary>
-/// 1体の Player に対して、今フレームの行動結果を Velocity に反映する。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="objectId">行動処理を行う Player GameObject の ID。</param>
 void PlayerControlSystem::UpdatePlayer(World& world, GameObjectId objectId)
 {
-	// 必要コンポーネントを取得
+	// 確定行動と基本性能、移動量と姿勢の反映先を取得する。
 	VelocityComponent* velocity = world.GetComponent<VelocityComponent>(objectId);
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);
 	CharacterParameterComponent* characterParameter = world.GetComponent<CharacterParameterComponent>(objectId);
 	TransformComponent* transform = world.GetComponent<TransformComponent>(objectId);
 
-	// 必要コンポーネントが不足している場合更新しない
 	if (!world.GetTransform(objectId) || !velocity || !state || !characterParameter || !transform)
 	{
 		return;
 	}
 
+	// 行動に応じた移動量を求め、対面方向を本体の回転へ反映する。
 	const PlayerControlFrameResult result = ExecuteCurrentAction(*state, characterParameter->parameter);
 	ApplyFrameResult(*velocity, result);
 	ApplyPlayerDirection(*state, *transform);
 }
 
-/// <summary>
-/// 現在の PlayerActionState を読み、今フレームに Velocity へ書き込む値だけを作る。
-/// </summary>
-/// <param name="state">StateUpdateSystem が確定した Player の状態。</param>
-/// <param name="parameter">キャラクターごとの移動・ジャンプ調整値。</param>
-/// <returns>Velocity へ反映する今フレームの行動結果。</returns>
 PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 	const StateComponent& state,
 	const CharacterParameterData& parameter)
@@ -77,14 +65,12 @@ PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 	switch (state.currentActionState)
 	{
 	case PlayerActionState::FrontWalk:
-		// 歩き状態の間だけ、テンキー方向の横成分を歩き速度として毎フレーム上書きする。
-		// 7 / 9 は今後ジャンプ方向としても使うため、横成分はここで残しておく。
+		// 現在向いている側へ、キャラクターの前歩き速度を設定する。
 		result.horizontalVelocity = dirIndex * parameter.forwardWalkSpeed;
 		break;
 
 	case PlayerActionState::BackWalk:
-		// 歩き状態の間だけ、テンキー方向の横成分を歩き速度として毎フレーム上書きする。
-		// 7 / 9 は今後ジャンプ方向としても使うため、横成分はここで残しておく。
+		// 現在向いている側の反対へ、キャラクターの後ろ歩き速度を設定する。
 		result.horizontalVelocity = -dirIndex * parameter.backwardWalkSpeed;
 		break;
 
@@ -137,6 +123,7 @@ PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 
 	case PlayerActionState::AirAttack:
 	case PlayerActionState::AirHitstun:
+		// 空中行動では既存の横速度を引き継ぐ。
 		result.setHorizontalVelocity = false;
 		break;
 
@@ -153,15 +140,12 @@ PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 	case PlayerActionState::CrouchGuardstun:
 	case PlayerActionState::Down:
 	case PlayerActionState::WakeUp:
-		// 現段階の攻撃・着地硬直・地上被弾・ガード・ダウン系は、横移動を止める。
-		// 攻撃移動やノックバックを入れる場合は、各 ActionState の処理としてここから分岐を増やす。
-		//result.horizontalVelocity = 0.0f;
+		// 移動入力による横速度は既定値の0を使う。技の移動キーは移動システムで反映する。
 		break;
 
 	case PlayerActionState::Fall:
 	default:
-		// 落下中は新しい横速度をここで作らない。
-		// 空中制御を入れる場合は Fall / Jump の扱いを明示して追加する。
+		// 落下中はそれまでの横速度を維持する。
 		result.setHorizontalVelocity = false;
 		break;
 	}
@@ -169,11 +153,6 @@ PlayerControlFrameResult PlayerControlSystem::ExecuteCurrentAction(
 	return result;
 }
 
-/// <summary>
-/// テンキー方向から横入力だけを取り出す。
-/// </summary>
-/// <param name="direction">判定するテンキー方向。</param>
-/// <returns>左なら -1、右なら 1、横入力なしなら 0。</returns>
 float PlayerControlSystem::GetHorizontalInputFromDirection(int direction)
 {
 	if (direction == 1 || direction == 4 || direction == 7)
@@ -189,15 +168,11 @@ float PlayerControlSystem::GetHorizontalInputFromDirection(int direction)
 	return 0.0f;
 }
 
-/// <summary>
-/// 行動処理で作った結果を VelocityComponent へ反映する。
-/// </summary>
-/// <param name="velocity">変更する VelocityComponent。</param>
-/// <param name="result">今フレームの行動処理結果。</param>
 void PlayerControlSystem::ApplyFrameResult(
 	VelocityComponent& velocity,
 	const PlayerControlFrameResult& result)
 {
+	// 上書き指定のある軸のみ反映し、それ以外は現在の移動量を維持する。
 	if (result.setHorizontalVelocity)
 	{
 		MovementSystem::SetVelocityX(velocity, result.horizontalVelocity);
@@ -211,6 +186,7 @@ void PlayerControlSystem::ApplyFrameResult(
 
 void PlayerControlSystem::ApplyPlayerDirection(const StateComponent& state, TransformComponent& transform)
 {
+	// 論理上の左右を、モデルの基準姿勢に対するY軸回転へ変換する。
 	if (state.facingDirection == FacingDirection::Right)
 	{
 		TransformSystem::SetLocalEulerRotationDegrees(transform, Vector3(0, -90, 0));

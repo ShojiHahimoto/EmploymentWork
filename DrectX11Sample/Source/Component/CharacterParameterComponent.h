@@ -8,6 +8,6 @@
 /// </summary>
 struct CharacterParameterComponent : public Component
 {
-	// JSON から Spawn 時にコピーされた、この GameObject 専用のパラメータ。
+	// 生成時にキャラクターデータからコピーする、この個体の基本性能。
 	CharacterParameterData parameter;
 };

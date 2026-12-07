@@ -7,7 +7,9 @@ namespace KeyframeSearch
 	template <class Key>
 	struct Neighbors
 	{
+		// 指定フレーム以前で最も近いキー。存在しなければnullptr。
 		const Key *previous;
+		// 指定フレーム以後で最も近いキー。存在しなければnullptr。
 		const Key *next;
 	};
 
@@ -20,6 +22,7 @@ namespace KeyframeSearch
 	{
 		Neighbors<Key> result{nullptr, nullptr};
 
+		// 昇順に走査し、以前の最後と以後の最初を記録する。一致したキーは両方に入る。
 		for (const Key &key : keys)
 		{
 			if (key.frame <= frame)

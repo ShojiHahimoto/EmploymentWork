@@ -32,9 +32,6 @@ namespace
 	}
 }
 
-/// <summary>ダウンの種類に応じた起き上がりまでの時間を返す。</summary>
-/// <param name="type">ダウンへ入るときの種類。</param>
-/// <returns>ダウン状態を維持するフレーム数。</returns>
 int StateUpdateSystem::GetDownFrames(DownMotionType type)
 {
 	return type == DownMotionType::Default ? DownFrames : AirToDownFrames;
@@ -42,6 +39,7 @@ int StateUpdateSystem::GetDownFrames(DownMotionType type)
 
 void StateUpdateSystem::Update(World& world)
 {
+	// プレイヤーだけを対象に、通常の入力を許可して行動を更新する。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::Player)
@@ -53,12 +51,9 @@ void StateUpdateSystem::Update(World& world)
 	}
 }
 
-/// <summary>決着時点の行動を、新規入力と技キャンセルなしで進める。</summary>
-/// <param name="world">対象の対戦World。</param>
-/// <param name="winner">勝者側。引き分けの場合は-1。</param>
-/// <param name="knockOut">HPによる決着の場合はtrue。</param>
 void StateUpdateSystem::UpdateAfterRoundEnd(World& world, int winner, bool knockOut)
 {
+	// 決着後は入力を無効にした状態で、両プレイヤーの現在行動を進める。
 	for (int side = 0; side < World::BattlePlayerCount; ++side)
 	{
 		const auto id = world.GetBattlePlayerId(side);
@@ -87,19 +82,12 @@ void StateUpdateSystem::UpdateAfterRoundEnd(World& world, int winner, bool knock
 	}
 }
 
-/// <summary>決着後に終了を待つ技と着地硬直を判定する。</summary>
-/// <param name="action">現在の行動。</param>
-/// <returns>勝利演出で上書きせずに進める行動ならtrue。</returns>
 bool StateUpdateSystem::IsFinishingAttack(PlayerActionState action)
 {
 	return IsAttackActionState(action) || action == PlayerActionState::ThrowStartup
 		|| action == PlayerActionState::LandingRecovery;
 }
 
-/// <summary>外部で確定した行動を通常の状態遷移と同じ処理で開始する。</summary>
-/// <param name="world">対象プレイヤーが存在する World。</param>
-/// <param name="objectId">行動を開始するプレイヤー。</param>
-/// <param name="decision">開始する行動と技スロット。</param>
 void StateUpdateSystem::StartAction(World &world, GameObjectId objectId, const PlayerActionDecision &decision)
 {
 	auto *state = world.GetComponent<StateComponent>(objectId);
@@ -113,12 +101,6 @@ void StateUpdateSystem::StartAction(World &world, GameObjectId objectId, const P
 		world.GetComponent<CommandBufferComponent>(objectId), decision);
 }
 
-/// <summary>
-/// 1体の Player について、入力履歴と現在状態から今フレームの PlayerActionState を確定する。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="objectId">状態を更新する Player GameObject の ID。</param>
-/// <param name="allowInput">今の入力と先行入力で行動を開始できる場合はtrue。</param>
 void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, bool allowInput)
 {
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);
@@ -137,6 +119,7 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, b
 	// このフレームをカウントしてから判定する。下で状態遷移した場合は ApplyActionState が 0 に戻す。
 	++state->actionFrame;
 
+	// 入力が無効か履歴がなければ、この更新では未入力として扱う。
 	InputHistoryFrame neutralInputFrame;
 	const bool hasInputHistory = allowInput && inputHistory
 		&& inputHistory->latestFrameIndex >= 0
@@ -145,6 +128,7 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, b
 		? inputHistory->frames[inputHistory->latestFrameIndex]
 		: neutralInputFrame;
 
+	// 接地中に投げが開始できる行動なら、通常遷移より先に専用入力を判定する。
 	const auto* commonThrow = world.GetCommonThrow();
 	const auto action = state->currentActionState;
 	const bool canStartThrow = action == PlayerActionState::Idle || action == PlayerActionState::FrontWalk
@@ -167,22 +151,12 @@ void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, b
 		}
 	}
 
+	// 投げ開始を採用しなければ、残りの条件で次の行動を決めて反映する。
 	const PlayerActionDecision decision = DecideNextAction(*state, *velocity, inputFrame,
 		allowInput ? commandBuffer : nullptr, hitBox, attackData, allowInput);
 	ApplyActionState(*state, hitBox, attackData, commandBuffer, decision);
 }
 
-/// <summary>
-/// 被弾、攻撃キャンセル、キャンセル不可行動、通常入力の優先順で次に採用する行動を決める。
-/// </summary>
-/// <param name="state">現在の Player 状態。</param>
-/// <param name="velocity">空中上昇・落下の判定に使う VelocityComponent。</param>
-/// <param name="inputFrame">今フレームの入力履歴。</param>
-/// <param name="commandBuffer">入力履歴から成立済みのコマンド候補。</param>
-/// <param name="hitBox">現在実行中の攻撃スロットを確認する HitBoxComponent。</param>
-/// <param name="attackData">攻撃発生フレームを確認する CharacterAttackDataComponent。</param>
-/// <param name="allowInput">入力による行動開始と技キャンセルを許可する場合はtrue。</param>
-/// <returns>次の PlayerActionState と、同じ状態を最初からやり直すかどうか。</returns>
 PlayerActionDecision StateUpdateSystem::DecideNextAction(
 	const StateComponent& state,
 	const VelocityComponent& velocity,
@@ -192,6 +166,7 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 	const CharacterAttackDataComponent* attackData,
 	bool allowInput)
 {
+	// 新規の被弾要求と、進行中の空中被弾・ダウンからの遷移を先に処理する。
 	if (state.hitstunRequested)
 	{
 		return { PlayerActionState::Hitstun, true };
@@ -218,6 +193,7 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 		return { PlayerActionState::Idle, true };
 	}
 
+	// 空中技は攻撃継続よりも着地判定を先に行う。
 	if (state.currentActionState == PlayerActionState::AirAttack)
 	{
 		if (state.isGrounded)
@@ -248,6 +224,7 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 		return { state.currentActionState, false };
 	}
 
+	// 掴み拘束は投げシステムへ任せ、始動中は規定フレームまで継続する。
 	if (state.currentActionState == PlayerActionState::ThrowLocked)
 	{
 		return {PlayerActionState::ThrowLocked, false};
@@ -258,6 +235,7 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 		return {PlayerActionState::ThrowStartup, false};
 	}
 
+	// ジャンプ準備専用の遷移を処理し、決着後は新たなジャンプを始めない。
 	if (IsJumpStartupAction(state.currentActionState))
 	{
 		if (!allowInput)
@@ -267,6 +245,7 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 		return DecideJumpStartupAction(state, inputFrame, commandBuffer);
 	}
 
+	// 未終了の硬直を維持し、それ以外で通常の行動選択へ進む。
 	if (IsLockedAction(state.currentActionState)
 		&& !IsActionFinished(state))
 	{
@@ -276,18 +255,12 @@ PlayerActionDecision StateUpdateSystem::DecideNextAction(
 	return DecideNeutralAction(state, velocity, inputFrame, commandBuffer);
 }
 
-/// <summary>
-/// 空中攻撃中に接地した場合、発生前なら硬直なし、発生以降なら着地硬直へ遷移する。
-/// </summary>
-/// <param name="state">現在の AirAttack 状態と actionFrame。</param>
-/// <param name="hitBox">現在実行中の攻撃スロットを持つ HitBoxComponent。</param>
-/// <param name="attackData">発生フレームを確認する CharacterAttackDataComponent。</param>
-/// <returns>Idle または LandingRecovery への遷移 Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideAirAttackLanding(
 	const StateComponent& state,
 	const HitBoxComponent* hitBox,
 	const CharacterAttackDataComponent* attackData)
 {
+	// 技が終了済みならそのまま待機へ戻し、動作中は発生に達した場合だけ着地硬直を入れる。
 	if (IsActionFinished(state))
 	{
 		return { PlayerActionState::Idle, false };
@@ -301,15 +274,6 @@ PlayerActionDecision StateUpdateSystem::DecideAirAttackLanding(
 	return { PlayerActionState::Idle, false };
 }
 
-/// <summary>
-/// 現在攻撃中の技データと入力候補から、攻撃キャンセルで採用する行動を決める。
-/// </summary>
-/// <param name="state">現在の攻撃状態と actionFrame を持つ StateComponent。</param>
-/// <param name="inputFrame">今フレームの入力履歴。</param>
-/// <param name="commandBuffer">攻撃入力から作られた先行入力候補。</param>
-/// <param name="hitBox">現在実行中の攻撃スロットを持つ HitBoxComponent。</param>
-/// <param name="attackData">現在技と次候補技を検索する CharacterAttackDataComponent。</param>
-/// <returns>キャンセル成立時の Decision。成立しない場合は空 Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 	const StateComponent& state,
 	const InputHistoryFrame& inputFrame,
@@ -317,6 +281,7 @@ PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 	const HitBoxComponent* hitBox,
 	const CharacterAttackDataComponent* attackData)
 {
+	// 実行中の技を取得し、現在フレームがキャンセル可能な区間にあることを確認する。
 	if (!hitBox || hitBox->currentAttack.slotId.empty())
 	{
 		return {};
@@ -328,6 +293,7 @@ PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 		return {};
 	}
 
+	// 技へのキャンセルを先に調べ、成立しなければジャンプキャンセルを試す。
 	const AttackCancelSettingData& cancelSetting = currentAttack->attack.cancelSetting;
 	const PlayerActionDecision attackDecision = DecideBufferedCancelAttack(
 		state,
@@ -343,18 +309,12 @@ PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 	return DecideJumpCancelAction(state, inputFrame, cancelSetting);
 }
 
-/// <summary>
-/// CommandBufferComponent から攻撃候補を選び、地上/空中の攻撃 ActionState へ変換する。
-/// </summary>
-/// <param name="state">接地状態を持つ StateComponent。</param>
-/// <param name="inputFrame">現在フレーム番号を持つ入力履歴。</param>
-/// <param name="commandBuffer">攻撃入力から作られた先行入力候補。</param>
-/// <returns>攻撃候補があれば攻撃 Decision。なければ Idle の空 Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideBufferedAttack(
 	const StateComponent& state,
 	const InputHistoryFrame& inputFrame,
 	const CommandBufferComponent* commandBuffer)
 {
+	// 選んだ先行入力を、接地状態に合う攻撃開始と候補消費の指示にする。
 	std::string bufferedAttackSlotId;
 	int commandAcceptedFrame = -1;
 	if (!TrySelectBufferedAttack(commandBuffer, state, inputFrame.frameNumber, bufferedAttackSlotId, commandAcceptedFrame))
@@ -371,15 +331,6 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedAttack(
 	};
 }
 
-/// <summary>
-/// キャンセル可能な攻撃候補だけを CommandBufferComponent から選ぶ。
-/// </summary>
-/// <param name="state">接地状態を持つ StateComponent。</param>
-/// <param name="inputFrame">現在フレーム番号を持つ入力履歴。</param>
-/// <param name="commandBuffer">攻撃入力から作られた先行入力候補。</param>
-/// <param name="attackData">候補 slotId から技種別を確認する CharacterAttackDataComponent。</param>
-/// <param name="cancelSetting">現在技が許可しているキャンセル設定。</param>
-/// <returns>キャンセル可能な攻撃候補があれば攻撃 Decision。なければ空 Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 	const StateComponent& state,
 	const InputHistoryFrame& inputFrame,
@@ -392,6 +343,7 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 		return {};
 	}
 
+	// 有効期限と地上・空中条件を満たし、元の技からキャンセルできる候補に絞る。
 	const BufferedCommandInput* bestCommand = nullptr;
 	for (const BufferedCommandInput& command : commandBuffer->commands)
 	{
@@ -409,6 +361,7 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 			continue;
 		}
 
+		// 新しく成立した候補を優先し、同時成立なら優先度で決める。
 		if (!bestCommand
 			|| command.commandAcceptedFrame > bestCommand->commandAcceptedFrame
 			|| (command.commandAcceptedFrame == bestCommand->commandAcceptedFrame
@@ -432,18 +385,12 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 	};
 }
 
-/// <summary>
-/// Jump Cancel が許可されている時に、方向入力からジャンプ移行状態を選ぶ。
-/// </summary>
-/// <param name="state">接地状態と向きを持つ StateComponent。</param>
-/// <param name="inputFrame">今フレームの方向入力。</param>
-/// <param name="cancelSetting">現在技が許可しているキャンセル設定。</param>
-/// <returns>Jump Cancel 成立時の Decision。成立しない場合は空 Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideJumpCancelAction(
 	const StateComponent& state,
 	const InputHistoryFrame& inputFrame,
 	const AttackCancelSettingData& cancelSetting)
 {
+	// 接地中にジャンプキャンセルが許可される場合のみ、上方向から準備状態を選ぶ。
 	if (!state.isGrounded || !HasCancelType(cancelSetting, AttackCancelType::Jump))
 	{
 		return {};
@@ -467,18 +414,12 @@ PlayerActionDecision StateUpdateSystem::DecideJumpCancelAction(
 	return {};
 }
 
-/// <summary>
-/// ジャンプ移行中の状態を処理し、攻撃入力があれば地上攻撃で上書きする。
-/// </summary>
-/// <param name="state">現在の JumpStartup 状態と actionFrame を持つ StateComponent。</param>
-/// <param name="inputFrame">今フレームの入力履歴。</param>
-/// <param name="commandBuffer">先行入力として保存された攻撃候補。</param>
-/// <returns>攻撃、実ジャンプ、または JumpStartup 継続の Decision。</returns>
 PlayerActionDecision StateUpdateSystem::DecideJumpStartupAction(
 	const StateComponent& state,
 	const InputHistoryFrame& inputFrame,
 	const CommandBufferComponent* commandBuffer)
 {
+	// 離陸前に技の先行入力を優先し、成立しなければ準備終了時に離陸する。
 	PlayerActionDecision attackDecision = DecideBufferedAttack(state, inputFrame, commandBuffer);
 	if (attackDecision.consumeCommand)
 	{
@@ -493,26 +434,20 @@ PlayerActionDecision StateUpdateSystem::DecideJumpStartupAction(
 	return { state.currentActionState, false };
 }
 
-/// <summary>
-/// キャンセル不可などの制限がない時に、入力と接地状態から通常行動を選ぶ。
-/// </summary>
-/// <param name="state">接地状態などを確認する StateComponent。</param>
-/// <param name="velocity">空中時の上昇・落下を確認する VelocityComponent。</param>
-/// <param name="inputFrame">今フレームの入力履歴。</param>
-/// <param name="commandBuffer">攻撃入力から作られた先行入力候補。</param>
-/// <returns>通常状態から採用する PlayerActionState。</returns>
 PlayerActionDecision StateUpdateSystem::DecideNeutralAction(
 	const StateComponent& state,
 	const VelocityComponent& velocity,
 	const InputHistoryFrame& inputFrame,
 	const CommandBufferComponent* commandBuffer)
 {
+	// 使用可能な先行入力がある場合は、移動入力より先に技を開始する。
 	PlayerActionDecision attackDecision = DecideBufferedAttack(state, inputFrame, commandBuffer);
 	if (attackDecision.consumeCommand)
 	{
 		return attackDecision;
 	}
 
+	// 接地中の上方向を、向きに応じた前・垂直・後ろのジャンプ準備に変換する。
 	if (state.isGrounded
 		&& ((inputFrame.direction == 7 && state.facingDirection == FacingDirection::Right)
 			|| (inputFrame.direction == 9 && state.facingDirection == FacingDirection::Left)))
@@ -530,11 +465,12 @@ PlayerActionDecision StateUpdateSystem::DecideNeutralAction(
 		return { PlayerActionState::FrontJumpStartup, true };
 	}
 
+	// 空中では上昇中の行動を維持し、技終了や下降への移行では落下に入る。
 	if (!state.isGrounded)
 	{
 		if (IsAttackActionState(state.currentActionState))
 		{
-			// Resume the jump loop without applying jump launch velocity again.
+			// ジャンプ初速を再適用せず、落下状態で空中ポーズを再開する。
 			return { PlayerActionState::Fall, true };
 		}
 
@@ -544,6 +480,7 @@ PlayerActionDecision StateUpdateSystem::DecideNeutralAction(
 		};
 	}
 
+	// 接地中は下方向ならしゃがみ、左右なら対面方向を基準に歩き、残りは待機。
 	if (HasCrouchDirection(inputFrame.direction))
 	{
 		return { PlayerActionState::Crouch, false };
@@ -566,21 +503,11 @@ PlayerActionDecision StateUpdateSystem::DecideNeutralAction(
 	return { PlayerActionState::Idle, false };
 }
 
-/// <summary>
-/// テンキー方向がしゃがみ入力を含むか判定する。
-/// </summary>
-/// <param name="direction">判定するテンキー方向。</param>
-/// <returns>1 / 2 / 3 の下方向成分を含む入力なら true。</returns>
 bool StateUpdateSystem::HasCrouchDirection(int direction)
 {
 	return direction == 1 || direction == 2 || direction == 3;
 }
 
-/// <summary>
-/// テンキー方向が横移動を含むか判定する。
-/// </summary>
-/// <param name="direction">判定するテンキー方向。</param>
-/// <returns>左または右入力を含んでいれば true。</returns>
 bool StateUpdateSystem::HasHorizontalMoveDirection(int direction)
 {
 	return direction == 1 || direction == 3
@@ -588,11 +515,6 @@ bool StateUpdateSystem::HasHorizontalMoveDirection(int direction)
 		|| direction == 7 || direction == 9;
 }
 
-/// <summary>
-/// 指定 ActionState がジャンプ移行フレーム中か判定する。
-/// </summary>
-/// <param name="actionState">判定する PlayerActionState。</param>
-/// <returns>いずれかの JumpStartup 状態なら true。</returns>
 bool StateUpdateSystem::IsJumpStartupAction(PlayerActionState actionState)
 {
 	return actionState == PlayerActionState::VerticalJumpStartup
@@ -600,11 +522,6 @@ bool StateUpdateSystem::IsJumpStartupAction(PlayerActionState actionState)
 		|| actionState == PlayerActionState::BackJumpStartup;
 }
 
-/// <summary>
-/// ジャンプ移行 ActionState を、対応する実ジャンプ ActionState に変換する。
-/// </summary>
-/// <param name="actionState">変換元の JumpStartup 状態。</param>
-/// <returns>対応する Jump 状態。JumpStartup 以外の場合は Fall。</returns>
 PlayerActionState StateUpdateSystem::ConvertJumpStartupToJump(PlayerActionState actionState)
 {
 	switch (actionState)
@@ -620,15 +537,6 @@ PlayerActionState StateUpdateSystem::ConvertJumpStartupToJump(PlayerActionState 
 	}
 }
 
-/// <summary>
-/// CommandBufferComponent 内の有効な攻撃候補から、新しいものを優先して 1 つ選ぶ。
-/// </summary>
-/// <param name="commandBuffer">検索対象の先行入力候補。</param>
-/// <param name="state">発動条件の地上/空中判定に使う現在状態。</param>
-/// <param name="currentFrameNumber">今フレームの入力履歴番号。</param>
-/// <param name="outAttackSlotId">選ばれた攻撃スロット ID の書き込み先。</param>
-/// <param name="outCommandAcceptedFrame">選ばれたコマンド成立フレームの書き込み先。</param>
-/// <returns>実行できる攻撃候補があれば true。</returns>
 bool StateUpdateSystem::TrySelectBufferedAttack(
 	const CommandBufferComponent* commandBuffer,
 	const StateComponent& state,
@@ -641,6 +549,7 @@ bool StateUpdateSystem::TrySelectBufferedAttack(
 		return false;
 	}
 
+	// 現在使える候補から、最も新しいものを選ぶ。同時なら技の優先度で比較する。
 	const BufferedCommandInput* bestCommand = nullptr;
 	for (const BufferedCommandInput& command : commandBuffer->commands)
 	{
@@ -671,12 +580,6 @@ bool StateUpdateSystem::TrySelectBufferedAttack(
 	return true;
 }
 
-/// <summary>
-/// 先行入力候補が、実行する瞬間の地上/空中状態に合っているか確認する。
-/// </summary>
-/// <param name="usableState">攻撃データ側で指定された発動可能状態。</param>
-/// <param name="state">現在の Player 状態。</param>
-/// <returns>今の状態で発動できるなら true。</returns>
 bool StateUpdateSystem::IsBufferedAttackUsableInCurrentState(AttackUsableState usableState, const StateComponent& state)
 {
 	switch (usableState)
@@ -690,13 +593,6 @@ bool StateUpdateSystem::IsBufferedAttackUsableInCurrentState(AttackUsableState u
 	}
 }
 
-/// <summary>
-/// 現在の攻撃が、発生フレーム以降まで進んでいるか確認する。
-/// </summary>
-/// <param name="state">現在の actionFrame を持つ StateComponent。</param>
-/// <param name="hitBox">現在実行中の攻撃スロットを持つ HitBoxComponent。</param>
-/// <param name="attackData">スロットから AttackData を探す CharacterAttackDataComponent。</param>
-/// <returns>発生中または後隙中なら true。技データが見つからない場合は false。</returns>
 bool StateUpdateSystem::HasCurrentAttackReachedActiveFrame(
 	const StateComponent& state,
 	const HitBoxComponent* hitBox,
@@ -718,12 +614,6 @@ bool StateUpdateSystem::HasCurrentAttackReachedActiveFrame(
 		&& state.actionFrame >= GetAttackActiveStartFrame(frame);
 }
 
-/// <summary>
-/// CharacterAttackDataComponent から指定 slotId の技データを探す。
-/// </summary>
-/// <param name="attackData">検索対象の CharacterAttackDataComponent。</param>
-/// <param name="attackSlotId">検索する攻撃スロット ID。</param>
-/// <returns>見つかった技データ。存在しない場合は nullptr。</returns>
 const CharacterAssignedAttackData* StateUpdateSystem::FindAssignedAttack(
 	const CharacterAttackDataComponent* attackData,
 	const std::string& attackSlotId)
@@ -744,23 +634,12 @@ const CharacterAssignedAttackData* StateUpdateSystem::FindAssignedAttack(
 	return nullptr;
 }
 
-/// <summary>
-/// 指定 ActionState が攻撃中の状態か判定する。
-/// </summary>
-/// <param name="actionState">判定する PlayerActionState。</param>
-/// <returns>地上攻撃または空中攻撃なら true。</returns>
 bool StateUpdateSystem::IsAttackActionState(PlayerActionState actionState)
 {
 	return actionState == PlayerActionState::GroundAttack
 		|| actionState == PlayerActionState::AirAttack;
 }
 
-/// <summary>
-/// 現在技が指定 actionFrame でキャンセル可能か確認する。
-/// </summary>
-/// <param name="attack">現在実行中の技データ。</param>
-/// <param name="actionFrame">攻撃ボタンを押したフレームを 0 とする内部経過フレーム。</param>
-/// <returns>キャンセル設定が有効で、現在フレームが範囲内なら true。</returns>
 bool StateUpdateSystem::IsAttackCancelWindowActive(const AttackData& attack, int actionFrame)
 {
 	if (!attack.canAttackCancel || attack.cancelSetting.cancelTypes.empty())
@@ -776,23 +655,12 @@ bool StateUpdateSystem::IsAttackCancelWindowActive(const AttackData& attack, int
 		&& actionFrame <= endFrame;
 }
 
-/// <summary>
-/// キャンセル設定に指定種別が含まれているか確認する。
-/// </summary>
-/// <param name="cancelSetting">確認するキャンセル設定。</param>
-/// <param name="cancelType">探すキャンセル種別。</param>
-/// <returns>指定種別が許可されていれば true。</returns>
 bool StateUpdateSystem::HasCancelType(const AttackCancelSettingData& cancelSetting, AttackCancelType cancelType)
 {
 	return cancelType != AttackCancelType::Unknown
 		&& std::find(cancelSetting.cancelTypes.begin(), cancelSetting.cancelTypes.end(), cancelType) != cancelSetting.cancelTypes.end();
 }
 
-/// <summary>
-/// 次に出そうとしている技データから、キャンセル種別を取得する。
-/// </summary>
-/// <param name="attack">候補技の割り当てデータ。</param>
-/// <returns>通常技なら Normal、必殺技なら Special。不明な場合は Unknown。</returns>
 AttackCancelType StateUpdateSystem::GetAttackCancelType(const CharacterAssignedAttackData& attack)
 {
 	switch (attack.attack.attackKind)
@@ -806,11 +674,6 @@ AttackCancelType StateUpdateSystem::GetAttackCancelType(const CharacterAssignedA
 	}
 }
 
-/// <summary>
-/// 指定 ActionState が、終了またはキャンセルまで他行動へ移れない状態か判定する。
-/// </summary>
-/// <param name="actionState">判定する PlayerActionState。</param>
-/// <returns>キャンセル不可管理が必要な状態なら true。</returns>
 bool StateUpdateSystem::IsLockedAction(PlayerActionState actionState)
 {
 	return IsAttackActionState(actionState)
@@ -823,11 +686,6 @@ bool StateUpdateSystem::IsLockedAction(PlayerActionState actionState)
 		|| actionState == PlayerActionState::WakeUp;
 }
 
-/// <summary>
-/// 現在の ActionState が持続時間を終えているか確認する。
-/// </summary>
-/// <param name="state">ActionState と actionFrame を持つ StateComponent。</param>
-/// <returns>行動が終了していれば true。</returns>
 bool StateUpdateSystem::IsActionFinished(const StateComponent& state)
 {
 	switch (state.currentActionState)
@@ -857,12 +715,6 @@ bool StateUpdateSystem::IsActionFinished(const StateComponent& state)
 	}
 }
 
-/// <summary>
-/// 指定攻撃スロットから、攻撃全体の総フレーム数を計算する。
-/// </summary>
-/// <param name="attackData">キャラクターに割り当てられた技データ。</param>
-/// <param name="attackSlotId">実行する攻撃 slotId。</param>
-/// <returns>発生フレーム番号、持続、後隙から計算した総フレーム数。取得できない場合は 0。</returns>
 int StateUpdateSystem::CalculateAttackTotalFrames(
 	const CharacterAttackDataComponent* attackData,
 	const std::string& attackSlotId)
@@ -885,13 +737,6 @@ int StateUpdateSystem::CalculateAttackTotalFrames(
 	return 0;
 }
 
-/// <summary>
-/// 行動遷移後に、バトルカメラが Player の Y 移動を追うべきかを決める。
-/// </summary>
-/// <param name="nextActionState">遷移後の PlayerActionState。</param>
-/// <param name="isGrounded">遷移時点で接地している場合は true。</param>
-/// <param name="previousMode">遷移前に保持していたカメラ Y 追従モード。</param>
-/// <returns>遷移後に StateComponent へ保存する CameraYFollowMode。</returns>
 CameraYFollowMode StateUpdateSystem::DecideCameraYFollowMode(
 	PlayerActionState nextActionState,
 	bool isGrounded,
@@ -926,14 +771,6 @@ CameraYFollowMode StateUpdateSystem::DecideCameraYFollowMode(
 	}
 }
 
-/// <summary>
-/// 決定した ActionState を StateComponent に反映し、必要なら actionFrame を 0 に戻す。
-/// </summary>
-/// <param name="state">更新する StateComponent。</param>
-/// <param name="hitBox">攻撃開始時に currentAttack を更新する HitBoxComponent。</param>
-/// <param name="attackData">攻撃開始時に合計フレームを取得する CharacterAttackDataComponent。</param>
-/// <param name="commandBuffer">採用済みコマンドを消費する CommandBufferComponent。</param>
-/// <param name="decision">採用する ActionState と再開始フラグ。</param>
 void StateUpdateSystem::ApplyActionState(
 	StateComponent& state,
 	HitBoxComponent* hitBox,
@@ -941,6 +778,7 @@ void StateUpdateSystem::ApplyActionState(
 	CommandBufferComponent* commandBuffer,
 	const PlayerActionDecision& decision)
 {
+	// 行動の切り替えと明示的な再開始のときだけ、開始方向とフレーム管理を更新する。
 	const bool actionChanged = state.currentActionState != decision.nextActionState || decision.restartAction;
 	if (actionChanged)
 	{
@@ -962,6 +800,7 @@ void StateUpdateSystem::ApplyActionState(
 		state.actionFrame = 0;
 		state.actionDurationFrames = 0;
 
+		// 攻撃では選んだ技の長さと判定スロットを設定し、使った先行入力を消費する。
 		const bool isAttackState = IsAttackActionState(state.currentActionState);
 		if (isAttackState)
 		{
@@ -1013,11 +852,6 @@ void StateUpdateSystem::ApplyActionState(
 	state.hitstunRequested = false;
 }
 
-/// <summary>
-/// 採用したコマンド候補を CommandBufferComponent から消す。
-/// </summary>
-/// <param name="commandBuffer">消費対象の CommandBufferComponent。</param>
-/// <param name="decision">採用した攻撃スロットと成立フレームを持つ決定情報。</param>
 void StateUpdateSystem::ConsumeBufferedCommand(
 	CommandBufferComponent* commandBuffer,
 	const PlayerActionDecision& decision)
@@ -1027,6 +861,7 @@ void StateUpdateSystem::ConsumeBufferedCommand(
 		return;
 	}
 
+	// スロットと成立フレームの両方が一致する、今回採用した候補だけを消す。
 	for (BufferedCommandInput& command : commandBuffer->commands)
 	{
 		if (command.valid

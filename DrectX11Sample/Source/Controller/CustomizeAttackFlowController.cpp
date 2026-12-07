@@ -27,19 +27,12 @@ double EditHistoryTime()
 }
 } // namespace
 
-/// <summary>編集対象を保持する。下書きとプレビューの準備は Enter まで行わない。</summary>
-/// <param name="initialWidth">初期画面幅。</param>
-/// <param name="initialHeight">初期画面高さ。</param>
-/// <param name="target">技または汎用モーションの編集対象。</param>
 CustomizeAttackFlowController::CustomizeAttackFlowController(int initialWidth, int initialHeight,
 	CustomizeAttackTarget target)
 	: target(std::move(target)), width(initialWidth), height(initialHeight)
 {
 }
 
-/// <summary>準備済みの下書きを使い、プレビューを初期化する。</summary>
-/// <param name="worker">画面内の追加読み込みに使う共通ワーカー。</param>
-/// <param name="writer">下書きの保存に使う専用ワーカー。</param>
 void CustomizeAttackFlowController::Enter(LoadWorker *worker, SaveWorker *writer)
 {
 	Input::InputSystem::SetActionMap(Input::InputActionMapId::UI);
@@ -48,9 +41,6 @@ void CustomizeAttackFlowController::Enter(LoadWorker *worker, SaveWorker *writer
 	previewController.Initialize();
 }
 
-/// <summary>技とモーションの下書きをGPUや共有キャッシュに触れずに準備する。</summary>
-/// <param name="target">選択した技または汎用モーション。</param>
-/// <returns>初期化済みの編集データ。</returns>
 PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeAttackTarget &target)
 {
 	PreparedAttackDraft prepared;
@@ -115,8 +105,6 @@ PreparedAttackDraft CustomizeAttackFlowController::PrepareDraft(const CustomizeA
 	return prepared;
 }
 
-/// <summary>ワーカーで準備した下書きを遷移先へ移す。</summary>
-/// <param name="prepared">編集開始時に使用する下書き。</param>
 void CustomizeAttackFlowController::ApplyPreparedDraft(PreparedAttackDraft &&prepared)
 {
 	attackEditor = std::move(prepared.attack);
@@ -141,14 +129,11 @@ void CustomizeAttackFlowController::ApplyPreparedDraft(PreparedAttackDraft &&pre
 	}
 }
 
-/// <summary>シーン遷移前に読み込む編集対象を取得する。</summary>
-/// <returns>このコントローラーが保持する技スロットまたは汎用モーション。</returns>
 const CustomizeAttackTarget &CustomizeAttackFlowController::GetTarget() const
 {
 	return target;
 }
 
-/// <summary>編集シーン固有のプレビューを解放する。モデルは共有キャッシュに残す。</summary>
 void CustomizeAttackFlowController::Exit()
 {
 	previewController.Release();
@@ -176,7 +161,6 @@ void CustomizeAttackFlowController::Update()
 	UpdateAttackEditorControls();
 }
 
-/// <summary>二役の終了時刻から共通タイムラインの長さを設定する。</summary>
 void CustomizeAttackFlowController::UpdateThrowTimeline()
 {
 	const int role = editingDefender ? 1 : 0;
@@ -189,22 +173,16 @@ void CustomizeAttackFlowController::UpdateThrowTimeline()
 	}
 }
 
-/// <summary>被投げ側プレビュー用の対戦カラーテクスチャを設定する。</summary>
-/// <param name="texture">シーンが所有する金色テクスチャ。</param>
 void CustomizeAttackFlowController::SetThrowPreviewTexture(ID3D11ShaderResourceView* texture)
 {
 	previewController.throwGoldTexture = texture;
 }
 
-/// <summary>編集画面の背景を描画する。</summary>
-/// <param name="renderer">描画先のレンダラー。</param>
 void CustomizeAttackFlowController::DrawBackdrop(Renderer &renderer)
 {
 	editorUI.DrawBackdrop(renderer, width, height);
 }
 
-/// <summary>編集対象の3Dプレビューを描画する。</summary>
-/// <param name="renderer">描画先のレンダラー。</param>
 void CustomizeAttackFlowController::DrawPreview(Renderer &renderer)
 {
 	EnsureDraftAttackMotionDataId();
@@ -218,8 +196,6 @@ void CustomizeAttackFlowController::DrawPreview(Renderer &renderer)
 	RenderAttackPreview(renderer, &region);
 }
 
-/// <summary>プレビューの上に編集UIを描画する。</summary>
-/// <param name="renderer">描画先のレンダラー。</param>
 void CustomizeAttackFlowController::DrawInterface(Renderer &renderer)
 {
 	editorUI.Draw(renderer);
@@ -256,11 +232,6 @@ void CustomizeAttackFlowController::DrawInterface(Renderer &renderer)
 #endif
 }
 
-/// <summary>
-/// ウィンドウサイズ変更後の ImGui 配置用サイズを更新する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void CustomizeAttackFlowController::OnResize(int newWidth, int newHeight)
 {
 	if (newWidth <= 0 || newHeight <= 0)
@@ -272,7 +243,6 @@ void CustomizeAttackFlowController::OnResize(int newWidth, int newHeight)
 	height = newHeight;
 }
 
-/// <summary>編集対象に対応するスロット一覧への遷移を予約する。</summary>
 void CustomizeAttackFlowController::NavigateBack()
 {
 	if (pendingSave.valid() || editorUI.IsPresetSavePending())
@@ -293,7 +263,6 @@ void CustomizeAttackFlowController::NavigateBack()
 			editingThrowPair ? CustomizeMode::AttackCategorySelect : CustomizeMode::CommonMotionSelect));
 }
 
-/// <summary>共通編集UIの操作結果を受け、保存と画面遷移を振り分ける。</summary>
 void CustomizeAttackFlowController::UpdateAttackEditorControls()
 {
 	// 操作前の状態を保存
@@ -394,9 +363,6 @@ void CustomizeAttackFlowController::UpdateAttackEditorControls()
 	ClampPreviewCurrentFrame();
 }
 
-/// <summary>
-/// 編集中の技に、MotionData ID を割り当てる。
-/// </summary>
 void CustomizeAttackFlowController::EnsureDraftAttackMotionDataId()
 {
 	if (editingCommonMotion || editingThrowPair)
@@ -407,9 +373,6 @@ void CustomizeAttackFlowController::EnsureDraftAttackMotionDataId()
 	attackEditor.EnsureDraftMotionDataId();
 }
 
-/// <summary>
-/// 編集中の MotionData 下書きを JSON として保存する。
-/// </summary>
 void CustomizeAttackFlowController::SaveDraftMotion()
 {
 	if (attackEditor.HasDraftLoadFailed())
@@ -480,7 +443,6 @@ void CustomizeAttackFlowController::SaveDraftMotion()
 	});
 }
 
-/// <summary>完了した保存結果を画面に反映する。</summary>
 void CustomizeAttackFlowController::ApplySaveResult()
 {
 	if (!pendingSave.valid() || pendingSave.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -498,9 +460,6 @@ void CustomizeAttackFlowController::ApplySaveResult()
 	}
 }
 
-/// <summary>
-/// 再生中なら表示フレームを 1 つ進め、技プレビュー終端に到達したら停止する。
-/// </summary>
 void CustomizeAttackFlowController::UpdatePreviewPlayback()
 {
 	const bool isPreviewMode = mode == CustomizeMode::AttackEditor || mode == CustomizeMode::MotionEditor;
@@ -521,11 +480,6 @@ void CustomizeAttackFlowController::UpdatePreviewPlayback()
 	}
 }
 
-/// <summary>
-/// プレビュー用カメラでモデルを描画する。本体矩形が渡された場合はバックバッファへ直接描画する。
-/// </summary>
-/// <param name="renderer">描画に使う Renderer。</param>
-/// <param name="region">本体の描画矩形。nullptr の場合は従来の RenderTexture。</param>
 void CustomizeAttackFlowController::RenderAttackPreview(Renderer &renderer, const RECT *region)
 {
 	const auto beforeEdit = CaptureEditSnapshot();
@@ -622,8 +576,6 @@ void CustomizeAttackFlowController::RenderAttackPreview(Renderer &renderer, cons
 	}
 }
 
-/// <summary>保存対象だけを複製し、現在フレームを復元用に付ける。</summary>
-/// <returns>カメラやコピー用姿勢を含まない編集状態。</returns>
 CustomizeEditSnapshot CustomizeAttackFlowController::CaptureEditSnapshot()
 {
 	CustomizeEditSnapshot snapshot;
@@ -636,8 +588,6 @@ CustomizeEditSnapshot CustomizeAttackFlowController::CaptureEditSnapshot()
 	return snapshot;
 }
 
-/// <summary>履歴の下書きを復元し、古い入力・Gizmoの捕捉を終了する。</summary>
-/// <param name="snapshot">復元する状態。</param>
 void CustomizeAttackFlowController::RestoreEditSnapshot(const CustomizeEditSnapshot &snapshot)
 {
 	previewController.Stop();
@@ -663,18 +613,11 @@ void CustomizeAttackFlowController::RestoreEditSnapshot(const CustomizeEditSnaps
 					editHistory.CanRedo());
 }
 
-/// <summary>
-/// 現在フレームを、0F の Idle を含むプレビュー表示範囲内へ収める。
-/// </summary>
 void CustomizeAttackFlowController::ClampPreviewCurrentFrame()
 {
 	previewController.ClampCurrentFrame(GetPreviewTotalFrames());
 }
 
-/// <summary>
-/// AttackFrameData の新しい発生フレーム定義から、内部処理上の攻撃総フレーム数を取得する。
-/// </summary>
-/// <returns>最低 1F を保証した総フレーム数。プレビュー表示では 0F Idle を含めて 0..この値まで表示する。</returns>
 int CustomizeAttackFlowController::GetPreviewTotalFrames() const
 {
 	if (editingCommonMotion)
@@ -687,19 +630,11 @@ int CustomizeAttackFlowController::GetPreviewTotalFrames() const
 	return GetAttackTotalFrames(draftAttack.frame);
 }
 
-/// <summary>
-/// プレビュー表示フレームを、内部の PlayerActionState::actionFrame 相当へ変換する。
-/// </summary>
-/// <returns>0F Idle は -1、1F 以降は 0 始まりの内部 actionFrame。</returns>
 int CustomizeAttackFlowController::GetPreviewActionFrame() const
 {
 	return previewController.GetActionFrame();
 }
 
-/// <summary>
-/// 現在の編集対象から、読み書きする MotionData ID を取得する。
-/// </summary>
-/// <returns>Common 編集中は Common ID、Attack 編集中は AttackData の motionDataId。</returns>
 std::string CustomizeAttackFlowController::GetEditingMotionDataId() const
 {
 	if (editingCommonMotion)

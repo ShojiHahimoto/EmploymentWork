@@ -110,11 +110,6 @@ namespace
 	}
 }
 
-/// <summary>
-/// BattleScene を現在の描画サイズで初期化する。
-/// </summary>
-/// <param name="initialWidth">初期ウィンドウ幅。</param>
-/// <param name="initialHeight">初期ウィンドウ高さ。</param>
 BattleScene::BattleScene(int initialWidth, int initialHeight)
 	: setupData(BattleSetup::CreateDefaultBattleSetupData())
 	, width(initialWidth)
@@ -122,13 +117,6 @@ BattleScene::BattleScene(int initialWidth, int initialHeight)
 {
 }
 
-/// <summary>
-/// BattleScene を現在の描画サイズとバトル開始設定で初期化する。
-/// </summary>
-/// <param name="initialWidth">初期ウィンドウ幅。</param>
-/// <param name="initialHeight">初期ウィンドウ高さ。</param>
-/// <param name="battleSetupData">1P/2Pの入力デバイスとキャラ選択情報。</param>
-/// <param name="isBattle">通常対戦ならtrue。</param>
 BattleScene::BattleScene(int initialWidth, int initialHeight, const BattleSetup::BattleSetupData& battleSetupData, bool isBattle)
 	: setupData(battleSetupData)
 	, isBattle(isBattle)
@@ -137,8 +125,6 @@ BattleScene::BattleScene(int initialWidth, int initialHeight, const BattleSetup:
 {
 }
 
-/// <summary>対戦開始前に必要なモデル、画像、音源、対戦データを要求する。</summary>
-/// <param name="request">ワーカーへ渡すロード要求。</param>
 void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 {
 	request.bgmId = SoundIds::BattleBgm01;
@@ -218,7 +204,6 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 	}
 }
 
-/// <summary>準備済み素材を使って対戦用のWorldとカメラを初期化する。</summary>
 void BattleScene::Enter()
 {
 	//キーコンを取得
@@ -244,7 +229,6 @@ void BattleScene::Enter()
 	BuildRoundWorld();
 }
 
-/// <summary>試合の得点と対戦設定を保持し、ラウンド用のプレイヤー・カメラ・HUDを初期化する。</summary>
 void BattleScene::BuildRoundWorld()
 {
 	//ワールドを初期化
@@ -322,9 +306,6 @@ void BattleScene::BuildRoundWorld()
 	RunInitialWorldSetup();
 }
 
-/// <summary>
-/// BattleScene が保持するデバッグ描画リソースと World を破棄する。
-/// </summary>
 void BattleScene::Exit()
 {
 #if defined(_DEBUG)
@@ -376,12 +357,11 @@ void BattleScene::Update()
 	}
 }
 
-/// <summary>ポーズの開閉と、開いた選手のメニュー入力を処理する。</summary>
-/// <returns>今フレームの対戦更新を止める場合はtrue。</returns>
 bool BattleScene::UpdatePauseMenu()
 {
 	if (!pauseMenu.active)
 	{
+		// 決着演出・暗転明け・リザルト処理中は、その進行を優先する。
 		if (round.endReason != RoundEndReason::None || roundFadeIn || resultMenu.active
 			|| resultMenu.choice != BattleResultChoice::None)
 		{
@@ -400,12 +380,14 @@ bool BattleScene::UpdatePauseMenu()
 			pauseMenu = {};
 			pauseMenu.active = true;
 			pauseMenu.ownerSide = side;
+			// 開いた時点で決定が押されていても、押し直すまで項目を確定しない。
 			pauseMenu.previousSubmit = true;
 			return true;
 		}
 		return false;
 	}
 
+	// 開いた側がポーズを再度押したら閉じ、対戦更新は次のフレームから再開する。
 	const int side = pauseMenu.ownerSide;
 	if (Input::InputSystem::GetActionState(side, Input::InputActionId::Pause).trigger)
 	{
@@ -417,6 +399,8 @@ bool BattleScene::UpdatePauseMenu()
 	const auto& device = setupData.players[side].device;
 	const int gamepad = device.kind == BattleSetup::InputDeviceKind::Keyboard ? -1 : device.gamepadIndex;
 	const auto input = Input::InputSystem::ReadDeviceUIActions(gamepad, true);
+
+	// 上下が新しく入力されたときだけ移動し、最上段・最下段で止める。
 	const auto axis = input.actions[static_cast<size_t>(Input::InputActionId::Move)].value.axis;
 	const int direction = axis.y > 0.5f ? -1 : axis.y < -0.5f ? 1 : 0;
 	if (direction != 0 && direction != pauseMenu.previousDirection)
@@ -425,6 +409,7 @@ bool BattleScene::UpdatePauseMenu()
 	}
 	pauseMenu.previousDirection = direction;
 
+	// 決定の立ち上がりを待つ間は、対戦更新を停止したままにする。
 	const bool submit = input.actions[static_cast<size_t>(Input::InputActionId::Submit)].value.IsActive(
 		Input::InputSystem::GetSettings().buttonThreshold);
 	const bool confirmed = submit && !pauseMenu.previousSubmit;
@@ -439,6 +424,7 @@ bool BattleScene::UpdatePauseMenu()
 	switch (pauseMenu.selectedIndex)
 	{
 	case 1:
+		// 通常対戦は再戦を予約し、トレーニングは並び順を交換して次回リセットにも引き継ぐ。
 		if (isBattle)
 		{
 			RequestRematch();
@@ -461,9 +447,9 @@ bool BattleScene::UpdatePauseMenu()
 	return true;
 }
 
-/// <summary>トレーニング中の二人のX座標だけを交換する。</summary>
 void BattleScene::SwapTrainingPositions()
 {
+	// 交換に必要な両者の座標をWorldから取得する。
 	auto* first = world.GetTransform(world.GetBattlePlayerId(0));
 	auto* second = world.GetTransform(world.GetBattlePlayerId(1));
 	if (!first || !second)
@@ -471,6 +457,7 @@ void BattleScene::SwapTrainingPositions()
 		return;
 	}
 
+	// 高さと奥行きを保ったままX座標だけを入れ替え、描画用のワールド座標にも反映する。
 	auto firstPosition = TransformSystem::GetLocalPosition(*first);
 	auto secondPosition = TransformSystem::GetLocalPosition(*second);
 	std::swap(firstPosition.x, secondPosition.x);
@@ -479,8 +466,6 @@ void BattleScene::SwapTrainingPositions()
 	TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 }
 
-/// <summary>操作側のリセット入力を受け、記憶した位置でトレーニングを初期化する。</summary>
-/// <returns>今フレームにリセットした場合はtrue。</returns>
 bool BattleScene::TryResetTraining()
 {
 	constexpr float directionThreshold = 0.5f;
@@ -515,7 +500,6 @@ bool BattleScene::TryResetTraining()
 	return false;
 }
 
-/// <summary>ラウンド開始時の演出。開幕表示と待機モーションを進め、最後の待ち時間まで対戦操作を止める。</summary>
 void BattleScene::RunRoundIntro()
 {
 	//フェードイン中は演出の時間を進めないために分岐
@@ -564,10 +548,9 @@ void BattleScene::RunRoundIntro()
 	BattleResultSystem::AdvanceWait(world, round);
 }
 
-/// <summary>ラウンド決着演出。操作を停止したまま、決着表示・モーション・暗転を順に進める。</summary>
 void BattleScene::RunRoundEnding()
 {
-	//時間を計測
+	// 決着理由から、バナーの終了・停止解除・勝利演出を開始できる最初のフレームを求める。
 	const auto& timing = roundTiming;
 	const bool doubleKO = round.endReason == RoundEndReason::DoubleKnockOut;
 	const bool timeOver = round.endReason == RoundEndReason::TimeOver;
@@ -582,18 +565,20 @@ void BattleScene::RunRoundEnding()
 	const int victoryFrames = winner >= 0 ? timing.victoryMotionFrames : 0;
 	const int framesBeforeFade = matchFinished ? timing.matchResultDisplayFrames : victoryFrames;
 
+	// 試合が決着した場合だけ、決着バナーの終了時に対戦BGMを止める。
 	if (matchFinished && endingFrame == displayEnd)
 	{
 		SoundManager::GetInstance().StopBGM();
 	}
 
-	//バナーを選択する
+	// 指定の表示区間だけ、KO・相打ち・時間切れに対応するバナーを表示する。
 	roundBanner = nullptr;
 	if (!roundFadeOut && endingFrame >= timing.roundEndDisplayDelayFrames && endingFrame < displayEnd)
 	{
 		roundBanner = RoundBanners[timeOver ? 6 : (doubleKO ? 5 : 4)];
 	}
 
+	// 停止解除と同じフレームに、HUDの被ダメージ表示を現在HPへ揃える。
 	if (!postStopMotionStarted && endingFrame >= release)
 	{
 		world.ClearHitStop();
@@ -630,6 +615,7 @@ void BattleScene::RunRoundEnding()
 
 	if (!roundFadeOut && victoryStartFrame >= 0)
 	{
+		// 勝利演出の開始後に取得ラウンドをHUDへ反映し、勝者のモーションを設定する。
 		visibleRoundPoints = round.points;
 		const int victoryFrame = endingFrame - victoryStartFrame;
 		if (!victoryMotionStarted && winner >= 0 && (matchFinished || victoryFrames > 0))
@@ -649,6 +635,7 @@ void BattleScene::RunRoundEnding()
 			roundBanner = RoundBanners[match == BattleResult::Draw ? 9 : (match == BattleResult::Player1Win ? 7 : 8)];
 		}
 
+		// 試合決着時は結果バナー表示中、途中のラウンドでは勝利モーション中に短縮を受け付ける。
 		bool skip = false;
 		const bool canSkip = matchFinished
 			? victoryFrame < framesBeforeFade
@@ -664,6 +651,7 @@ void BattleScene::RunRoundEnding()
 			}
 		}
 
+		// 結果メニューへ進むときは薄暗くし、次ラウンドへ進むときは完全に暗転する。
 		if (skip || victoryFrame >= framesBeforeFade)
 		{
 			roundBanner = nullptr;
@@ -679,6 +667,7 @@ void BattleScene::RunRoundEnding()
 		// 決着後も再生を進めずに床との接触を調べる。
 		MotionSystem::EvaluateBattleFloor(world, true, false);
 		EmbedResolveSystem::ResolvePoseGround(world, false);
+		// 決着時に空中だった選手は、接地してからダウンまたは待機へ移す。
 		for (int side = 0; side < World::BattlePlayerCount; ++side)
 		{
 			const auto id = world.GetBattlePlayerId(side);
@@ -715,6 +704,7 @@ void BattleScene::RunRoundEnding()
 
 	if (roundFadeOut)
 	{
+		// フェードが完了したら、試合終了ならメニューを開き、継続なら次のラウンドを初期化する。
 		if (FadeManager::GetInstance().IsFinished())
 		{
 			if (match != BattleResult::None)
@@ -738,8 +728,6 @@ void BattleScene::RunRoundEnding()
 	++endingFrame;
 }
 
-/// <summary>進行中の打撃、投げ始動、着地硬直、成立済みの投げが残っているか調べる。</summary>
-/// <returns>勝利演出で上書きできない行動が残っている場合はtrue。</returns>
 bool BattleScene::HasUnfinishedAttack() const
 {
 	const auto phase = world.throwPair.phase;
@@ -760,9 +748,6 @@ bool BattleScene::HasUnfinishedAttack() const
 	return false;
 }
 
-/// <summary>残りの技が終わった両者を勝利演出用の姿勢に切り替える。</summary>
-/// <param name="winner">勝者側。引き分けの場合は-1。</param>
-/// <param name="knockOut">HPによる決着の場合はtrue。</param>
 void BattleScene::StartRoundEndPoses(int winner, bool knockOut)
 {
 	for (int side = 0; side < World::BattlePlayerCount; ++side)
@@ -800,7 +785,6 @@ void BattleScene::StartRoundEndPoses(int winner, bool knockOut)
 	}
 }
 
-/// <summary>ラウンド演出の文字と暗転を描画する。</summary>
 void BattleScene::DrawRoundPresentation()
 {
 	if (roundBanner)
@@ -819,7 +803,6 @@ void BattleScene::DrawRoundPresentation()
 	}
 }
 
-/// <summary>操作可能なラウンドを1フレーム進め、ダメージ反映後に決着を判定する。</summary>
 void BattleScene::RunActiveRound()
 {
 	roundBanner = nullptr;
@@ -906,10 +889,6 @@ void BattleScene::RunActiveRound()
 
 }
 
-/// <summary>
-/// メインカメラで BattleScene の World を描画し、Debug ビルドでは SceneView と ImGui も描画する。
-/// </summary>
-/// <param name="renderer">描画に使用する Renderer。</param>
 void BattleScene::Draw(Renderer& renderer)
 {
 	if (!world.HasActiveCamera())
@@ -971,11 +950,6 @@ void BattleScene::Draw(Renderer& renderer)
 #endif
 }
 
-/// <summary>
-/// 指定カメラの View / Projection を使って World 内の描画対象を描画する。
-/// </summary>
-/// <param name="renderer">描画に使用する Renderer。</param>
-/// <param name="camera">描画視点として使う CameraComponent。</param>
 void BattleScene::DrawWorldWithCamera(Renderer& renderer, const CameraComponent& camera)
 {
 	renderer.SetViewProjection(camera.viewMatrix, camera.projectionMatrix);
@@ -1012,9 +986,6 @@ void BattleScene::DrawWorldWithCamera(Renderer& renderer, const CameraComponent&
 	}
 }
 
-/// <summary>
-/// BattleScene 内で使う仮 HUD 用 GameObject と数字テクスチャを初期化する。
-/// </summary>
 void BattleScene::InitializeBattleHUD()
 {
 	GameObjectId timerId = world.CreateTransform("BattleTimer");
@@ -1045,9 +1016,6 @@ void BattleScene::InitializeBattleHUD()
 	hudNumberTexture = FindSceneTexture("assets/texture/number.png");
 }
 
-/// <summary>
-/// Enter 直後に必要な生成反映とキャッシュ更新だけを実行する。
-/// </summary>
 void BattleScene::RunInitialWorldSetup()
 {
 	SpawnDestroySystem::Update(world);
@@ -1092,9 +1060,6 @@ void BattleScene::RunInitialWorldSetup()
 	}
 }
 
-/// <summary>
-/// BattleScene の HPバーとタイマーをゲームビューに重ねて描画する。
-/// </summary>
 void BattleScene::DrawBattleHUD(Renderer& renderer)
 {
 	BattleHUDSystem::Textures textures{};
@@ -1106,13 +1071,9 @@ void BattleScene::DrawBattleHUD(Renderer& renderer)
 	BattleHUDSystem::Draw(renderer, world, width, height, hudNumberTexture, textures, visibleRoundPoints, isBattle, setupData);
 }
 
-/// <summary>
-/// 画面サイズ変更に合わせて BattleScene のメインカメラのアスペクト比を更新する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void BattleScene::OnResize(int newWidth, int newHeight)
 {
+	// サイズが未確定の場合は、最後に受け取った有効な描画寸法を維持する。
 	if (newWidth <= 0 || newHeight <= 0)
 	{
 		return;
@@ -1123,6 +1084,7 @@ void BattleScene::OnResize(int newWidth, int newHeight)
 
 	if (world.HasActiveCamera())
 	{
+		// 新しい比率でカメラの追従位置とHUDの配置を更新する。
 		const float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 		CameraSystem::SetAspectRatio(world.GetActiveCamera(), aspectRatio);
 
@@ -1130,6 +1092,7 @@ void BattleScene::OnResize(int newWidth, int newHeight)
 		BattleHUDSystem::Update(world, width, height);
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
 
+		// 更新後のカメラ座標から、描画に使うViewとProjectionを再計算する。
 		TransformComponent* cameraTransform = world.GetTransform(world.GetActiveCameraId());
 		if (cameraTransform)
 		{
@@ -1138,27 +1101,16 @@ void BattleScene::OnResize(int newWidth, int newHeight)
 	}
 }
 
-/// <summary>
-/// BattleScene が保持する World を取得する。
-/// </summary>
-/// <returns>変更可能な World。</returns>
 World& BattleScene::GetWorld()
 {
 	return world;
 }
 
-/// <summary>
-/// BattleScene が保持する World を読み取り専用で取得する。
-/// </summary>
-/// <returns>読み取り専用の World。</returns>
 const World& BattleScene::GetWorld() const
 {
 	return world;
 }
 
-/// <summary>
-/// 両者の決定が揃うまで結果画面を維持し、採用された操作で再戦または遷移する。
-/// </summary>
 void BattleScene::RunResultMenu()
 {
 	if (resultMenu.choice != BattleResultChoice::None)
@@ -1183,7 +1135,6 @@ void BattleScene::RunResultMenu()
 	}
 }
 
-/// <summary>再戦を予約し、初期化前の暗転を開始する。</summary>
 void BattleScene::RequestRematch()
 {
 	resultMenu.choice = BattleResultChoice::Rematch;
@@ -1191,7 +1142,6 @@ void BattleScene::RequestRematch()
 	FadeManager::GetInstance().Start(0, 1, roundTiming.fadeOutFrames);
 }
 
-/// <summary>再戦の暗転が完了したら対戦を初期化し、暗転明けまで対戦BGMを待たせる。</summary>
 void BattleScene::RunRematchFadeOut()
 {
 	if (!FadeManager::GetInstance().IsFinished())
@@ -1208,9 +1158,6 @@ void BattleScene::RunRematchFadeOut()
 }
 
 #if defined(_DEBUG)
-/// <summary>
-/// Debug 用 SceneView のカメラ、操作状態、RenderTexture を初期化する。
-/// </summary>
 void BattleScene::InitializeDebugSceneView()
 {
 	debugSceneCameraTransform = TransformComponent{};
@@ -1233,9 +1180,6 @@ void BattleScene::InitializeDebugSceneView()
 	}
 }
 
-/// <summary>
-/// SceneView 上にマウスがある時だけ、Debug 用カメラ操作と行列更新を行う。
-/// </summary>
 void BattleScene::UpdateDebugSceneViewCamera()
 {
 	DebugCameraControlSystem::Update(
@@ -1247,10 +1191,6 @@ void BattleScene::UpdateDebugSceneViewCamera()
 	CameraSystem::Update(debugSceneCamera, debugSceneCameraTransform);
 }
 
-/// <summary>
-/// Debug 用カメラで World を RenderTexture に描画し、ImGui の SceneView に表示する。
-/// </summary>
-/// <param name="renderer">SceneView 描画に使用する Renderer。</param>
 void BattleScene::DrawDebugSceneView(Renderer& renderer)
 {
 	if (!sceneViewRenderTexture.shaderResourceView)
@@ -1270,10 +1210,6 @@ void BattleScene::DrawDebugSceneView(Renderer& renderer)
 		sceneViewRenderTexture.height);
 }
 
-/// <summary>
-/// Debug 表示が有効な時だけ、Player の PushBox / HurtBox / AttackBox を半透明 AABB で描画する。
-/// </summary>
-/// <param name="renderer">HitBox 描画に使用する Renderer。</param>
 void BattleScene::DrawDebugHitBoxes(Renderer& renderer)
 {
 	if (!DebugImGuiSystem::ShouldDrawHitBoxes())

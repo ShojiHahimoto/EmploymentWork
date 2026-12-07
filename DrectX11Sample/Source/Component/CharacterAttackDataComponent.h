@@ -10,9 +10,9 @@
 /// </summary>
 struct CharacterAttackDataComponent : public Component
 {
-	// slotId と読み込み済み AttackData の対応。System は JSON ではなくここを読む。
+	// 対戦中に技スロットIDから参照する、読み込み済みの割り当て技。
 	std::vector<CharacterAssignedAttackData> attacks;
-	/// <summary>前後の投げの割り当て。</summary>
+	// 前後の投げの割り当て。
 	CharacterThrowSlots throws;
 
 };

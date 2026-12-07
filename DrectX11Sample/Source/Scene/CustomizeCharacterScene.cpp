@@ -4,23 +4,16 @@
 
 #include <unordered_set>
 
-/// <summary>編集対象と初期画面サイズを保持する。</summary>
-/// <param name="initialWidth">初期画面幅。</param>
-/// <param name="initialHeight">初期画面高さ。</param>
-/// <param name="slotIndex">編集するキャラクタースロット番号。</param>
 CustomizeCharacterScene::CustomizeCharacterScene(int initialWidth, int initialHeight, int slotIndex)
 	: flow(initialWidth, initialHeight), slotIndex(slotIndex)
 {
 }
 
-/// <summary>準備済みデータで編集UIとプレビューを開始する。</summary>
 void CustomizeCharacterScene::Enter()
 {
 	flow.Enter(world, saveWorker);
 }
 
-/// <summary>編集下書き、作成済み技とその再生素材を遷移前に準備する。</summary>
-/// <param name="request">ロードワーカーへ渡す要求。</param>
 void CustomizeCharacterScene::DescribeLoad(SceneLoadRequest &request) const
 {
 	request.bgmId = "BGM/BGM_CustomizeEditor_01_maou";

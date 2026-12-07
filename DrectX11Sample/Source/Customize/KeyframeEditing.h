@@ -14,6 +14,8 @@ namespace KeyframeEditing
         const auto earlier = [](const Key& a, const Key& b) { return a.frame < b.frame; };
         // 過去の下書き等が未整列でも、lower_boundへ渡す前に前提を回復する。
         if (!std::is_sorted(keys.begin(), keys.end(), earlier)) std::stable_sort(keys.begin(), keys.end(), earlier);
+
+        // 同じフレームのキーは再利用し、なければ昇順を保てる位置に挿入する。
         auto found = std::lower_bound(keys.begin(), keys.end(), frame,
             [](const Key& key, int value) { return key.frame < value; });
         if (found == keys.end() || found->frame != frame)

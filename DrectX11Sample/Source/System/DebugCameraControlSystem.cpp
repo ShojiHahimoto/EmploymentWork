@@ -69,11 +69,6 @@ namespace
 }
 #endif
 
-/// <summary>
-/// アクティブウィンドウ判定を使って、デバッグカメラのマウス・キーボード操作を更新する。
-/// </summary>
-/// <param name="cameraTransform">操作対象のデバッグカメラ Transform。</param>
-/// <param name="state">前フレームマウス位置や角度を保持する操作状態。</param>
 void DebugCameraControlSystem::Update(TransformComponent& cameraTransform, DebugCameraControlState& state)
 {
 #if defined(_DEBUG)
@@ -84,12 +79,6 @@ void DebugCameraControlSystem::Update(TransformComponent& cameraTransform, Debug
 #endif
 }
 
-/// <summary>
-/// 入力有効フラグが true の時だけ、右クリック中のマウス回転と WASD/QE 移動を適用する。
-/// </summary>
-/// <param name="cameraTransform">操作対象のデバッグカメラ Transform。</param>
-/// <param name="state">前フレームマウス位置や角度を保持する操作状態。</param>
-/// <param name="inputEnabled">このフレームでデバッグカメラ入力を受け取るかどうか。</param>
 void DebugCameraControlSystem::Update(TransformComponent& cameraTransform, DebugCameraControlState& state, bool inputEnabled)
 {
 #if defined(_DEBUG)

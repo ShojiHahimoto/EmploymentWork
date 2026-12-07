@@ -1,14 +1,13 @@
 ﻿#include "Manager/SaveWorker.h"
 
-/// <summary>受付済みの保存を完了させてから破棄する。</summary>
 SaveWorker::~SaveWorker()
 {
 	Stop();
 }
 
-/// <summary>保存専用スレッドを起動する。</summary>
 void SaveWorker::Start()
 {
+	// 受付状態とスレッドの起動を同期し、すでに起動済みならそのスレッドを使う。
 	std::lock_guard lock(mutex);
 	if (thread.joinable())
 	{
@@ -22,14 +21,15 @@ void SaveWorker::Start()
 	accepting = true;
 }
 
-/// <summary>新規受付を閉じ、受付済みの保存を順番に完了してから停止する。</summary>
 void SaveWorker::Stop()
 {
+	// 新規受付を終了する。受付済みのキューはワーカーが処理を続ける。
 	{
 		std::lock_guard lock(mutex);
 		accepting = false;
 	}
 
+	// 待機中のスレッドを起こし、ロックを解放した状態で終了を待つ。
 	ready.notify_one();
 	if (thread.joinable())
 	{
@@ -37,10 +37,9 @@ void SaveWorker::Stop()
 	}
 }
 
-/// <summary>保存を受付順のキューに追加する。受付終了後は実行しない。</summary>
-/// <param name="task">別スレッドで実行する保存処理。</param>
 void SaveWorker::Submit(Task task)
 {
+	// 受付中だけ保存キューに登録する。
 	{
 		std::lock_guard lock(mutex);
 		if (!accepting)
@@ -54,13 +53,13 @@ void SaveWorker::Submit(Task task)
 	ready.notify_one();
 }
 
-/// <summary>保存を受付順に実行し、受付終了後はキューが空になった時点で終了する。</summary>
 void SaveWorker::Run()
 {
 	for (;;)
 	{
 		Task task;
 		{
+			// 受付終了か処理の追加を待ち、実行する項目がなければスレッドを終了する。
 			std::unique_lock lock(mutex);
 			ready.wait(lock, [this]
 			{
@@ -76,6 +75,7 @@ void SaveWorker::Run()
 			tasks.pop();
 		}
 
+		// 受付側を待たせないよう、取り出した処理はロック外で実行する。
 		task();
 	}
 }

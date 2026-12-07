@@ -55,6 +55,7 @@ namespace
 	{
 		for (int particleIndex = 0; particleIndex < emitter.emitCount; ++particleIndex)
 		{
+			// オブジェクト、エミッター、粒子の番号から再現可能なばらつきを作る。
 			const uint32_t seedBase =
 				static_cast<uint32_t>(objectId * 73856093u)
 				^ static_cast<uint32_t>((emitterIndex + 1) * 19349663u)
@@ -67,6 +68,7 @@ namespace
 			const float rotationRate = Hash01(seedBase + 5);
 			const float angularRate = Hash01(seedBase + 6);
 
+			// 生成範囲と初速を補間し、前後方向の成分を発生元の向きに合わせる。
 			const Vector2 randomSpawn(
 				LerpFloat(-emitter.spawnRange.x, emitter.spawnRange.x, spawnRateX),
 				LerpFloat(-emitter.spawnRange.y, emitter.spawnRange.y, spawnRateY));
@@ -74,6 +76,7 @@ namespace
 				LerpFloat(emitter.velocityMin.x, emitter.velocityMax.x, velocityRateX) * effect.facingSign,
 				LerpFloat(emitter.velocityMin.y, emitter.velocityMax.y, velocityRateY));
 
+			// 生成位置と描画設定を実行時の粒子へ格納する。
 			EffectParticleRuntime particle;
 			particle.position = basePosition + Vector3(
 				(emitter.baseOffset.x + randomSpawn.x) * effect.facingSign,
@@ -109,10 +112,13 @@ namespace
 			return;
 		}
 
+		// 現在の速度で移動し、次フレームの速度と描画角度を更新する。
 		particle.position.x += particle.velocity.x;
 		particle.position.y += particle.velocity.y;
 		particle.velocity += particle.acceleration;
 		particle.rotationDegrees += particle.angularVelocityDegrees;
+
+		// 寿命に達した粒子を、次回以降の更新・描画対象から外す。
 		++particle.ageFrames;
 		if (particle.ageFrames >= particle.lifeFrames)
 		{
@@ -132,6 +138,7 @@ namespace
 			return false;
 		}
 
+		// 単発演出の最終フレームを過ぎても、生成済みの粒子が消えるまでは残す。
 		for (const EffectParticleRuntime& particle : effect.particles)
 		{
 			if (particle.alive)
@@ -144,10 +151,9 @@ namespace
 	}
 }
 
-/// <summary>エフェクトの粒子生成、粒子更新、再生終了時の削除リクエストを行う。</summary>
-/// <param name="world">EffectComponent を持つ GameObject を保持する World。</param>
 void EffectSystem::Update(World& world)
 {
+	// エフェクトタグを持ち、再生中のオブジェクトだけを更新する。
 	for (GameObject& object : world.GetGameObjects())
 	{
 		if (object.tag != GameObjectTag::Effect)
@@ -162,11 +168,11 @@ void EffectSystem::Update(World& world)
 			continue;
 		}
 
-		// ワールド固定エフェクトは生成リクエスト時点の座標を使う。
-		// 生成直後は Transform の world cache がまだ更新前の可能性があるため、GetWorldPosition へ依存しない。
+		// 追従型には現在座標、固定型には生成要求時の座標を使う。
 		const Vector3 basePosition = effect->followTarget
 			? TransformSystem::GetWorldPosition(*transform)
 			: effect->spawnWorldPosition;
+		// 発生フレームに達したエミッターから、再生周期につき一度だけ粒子を出す。
 		for (size_t emitterIndex = 0; emitterIndex < effect->effectData.emitters.size(); ++emitterIndex)
 		{
 			if (emitterIndex >= effect->emittedEmitters.size())
@@ -182,6 +188,7 @@ void EffectSystem::Update(World& world)
 			}
 		}
 
+		// 生成済みの粒子を進め、ループの境界ではエミッターを再発生可能に戻す。
 		for (EffectParticleRuntime& particle : effect->particles)
 		{
 			UpdateParticle(particle);
@@ -194,6 +201,7 @@ void EffectSystem::Update(World& world)
 			std::fill(effect->emittedEmitters.begin(), effect->emittedEmitters.end(), false);
 		}
 
+		// 単発演出と全粒子の寿命が終わったら、Worldに削除を依頼する。
 		if (ShouldDestroyEffect(*effect))
 		{
 			world.RequestDestroy(object.id);

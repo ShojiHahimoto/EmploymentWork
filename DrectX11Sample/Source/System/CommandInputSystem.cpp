@@ -76,6 +76,7 @@ namespace
 
 void CommandInputSystem::Update(World& world)
 {
+	// 対戦枠に登録されたプレイヤーの先行入力を更新する。
 	for (int playerIndex = 0; playerIndex < World::BattlePlayerCount; ++playerIndex)
 	{
 		const GameObjectId objectId = world.GetBattlePlayerId(playerIndex);
@@ -88,13 +89,9 @@ void CommandInputSystem::Update(World& world)
 	}
 }
 
-/// <summary>
-/// 1体の Player について、古いコマンド候補を消し、今フレーム成立したコマンドを追加する。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="objectId">コマンド候補を更新する Player GameObject ID。</param>
 void CommandInputSystem::UpdatePlayerCommandBuffer(World& world, GameObjectId objectId)
 {
+	// 判定元の入力履歴と技割り当て、候補の書き込み先を取得する。
 	CommandBufferComponent* commandBuffer = world.GetComponent<CommandBufferComponent>(objectId);
 	const InputHistoryComponent* inputHistory = world.GetComponent<InputHistoryComponent>(objectId);
 	const CharacterAttackDataComponent* characterAttackData = world.GetComponent<CharacterAttackDataComponent>(objectId);
@@ -108,6 +105,7 @@ void CommandInputSystem::UpdatePlayerCommandBuffer(World& world, GameObjectId ob
 		return;
 	}
 
+	// 投げ拘束中は以前の攻撃候補も消し、解放後に持ち越さない。
 	const InputHistoryFrame& latestFrame = inputHistory->frames[inputHistory->latestFrameIndex];
 	if (state->currentActionState == PlayerActionState::ThrowLocked)
 	{
@@ -115,11 +113,13 @@ void CommandInputSystem::UpdatePlayerCommandBuffer(World& world, GameObjectId ob
 		return;
 	}
 
+	// 通常進行時だけ、期限を過ぎた候補を先に除く。
 	if (!world.IsHitStopActive())
 	{
 		RemoveExpiredCommands(*commandBuffer, latestFrame.frameNumber);
 	}
 
+	// 今回の入力を登録し、ヒットストップ中は新旧すべての有効候補の期限を延長する。
 	RegisterCommandsFromLatestInput(*commandBuffer, *inputHistory, *characterAttackData, *state);
 	if (world.IsHitStopActive())
 	{
@@ -127,11 +127,6 @@ void CommandInputSystem::UpdatePlayerCommandBuffer(World& world, GameObjectId ob
 	}
 }
 
-/// <summary>
-/// 有効期限を過ぎた先行入力候補を無効化する。
-/// </summary>
-/// <param name="commandBuffer">更新する CommandBufferComponent。</param>
-/// <param name="currentFrameNumber">今フレームの入力履歴番号。</param>
 void CommandInputSystem::RemoveExpiredCommands(CommandBufferComponent& commandBuffer, int currentFrameNumber)
 {
 	for (BufferedCommandInput& command : commandBuffer.commands)
@@ -143,10 +138,6 @@ void CommandInputSystem::RemoveExpiredCommands(CommandBufferComponent& commandBu
 	}
 }
 
-/// <summary>
-/// ヒットストップ中に先行入力の有効期限だけを 1 フレーム延長する。
-/// </summary>
-/// <param name="commandBuffer">更新する CommandBufferComponent。</param>
 void CommandInputSystem::ExtendBufferedCommandExpiry(CommandBufferComponent& commandBuffer)
 {
 	for (BufferedCommandInput& command : commandBuffer.commands)
@@ -158,19 +149,13 @@ void CommandInputSystem::ExtendBufferedCommandExpiry(CommandBufferComponent& com
 	}
 }
 
-/// <summary>
-/// 今フレームの攻撃 Trigger を起点に、キャラクターに割り当てられた通常攻撃と必殺技候補を登録する。
-/// </summary>
-/// <param name="commandBuffer">成立したコマンドを書き込む Component。</param>
-/// <param name="inputHistory">過去 30F 分の入力履歴。</param>
-/// <param name="characterAttackData">キャラクターに割り当てられた技一覧。</param>
-/// <param name="state">地上/空中の発動条件を確認する StateComponent。</param>
 void CommandInputSystem::RegisterCommandsFromLatestInput(
 	CommandBufferComponent& commandBuffer,
 	const InputHistoryComponent& inputHistory,
 	const CharacterAttackDataComponent& characterAttackData,
 	const StateComponent& state)
 {
+	// 攻撃ボタンの押下開始を起点に、押されたボタンへ割り当てた技を探す。
 	const InputHistoryFrame* latestFrame = GetHistoryFrameFromLatest(inputHistory, 0);
 	if (!latestFrame || latestFrame->attackTriggerMask == 0)
 	{
@@ -186,6 +171,7 @@ void CommandInputSystem::RegisterCommandsFromLatestInput(
 			continue;
 		}
 
+		// 通常技の枠では、技の分類と地上・空中条件を照合して登録する。
 		if (assignedAttack.slotType == AttackSlotType::Normal)
 		{
 			if (assignedAttack.attack.attackKind != AttackKind::Normal
@@ -203,6 +189,7 @@ void CommandInputSystem::RegisterCommandsFromLatestInput(
 			continue;
 		}
 
+		// 必殺技の枠では、発動条件に加えて方向コマンドの成立も確認する。
 		if (assignedAttack.slotType != AttackSlotType::Special
 			|| assignedAttack.attack.attackKind != AttackKind::Special
 			|| !IsAttackUsableInState(assignedAttack.attack.usableState, state)
@@ -220,14 +207,6 @@ void CommandInputSystem::RegisterCommandsFromLatestInput(
 	}
 }
 
-/// <summary>
-/// コマンド候補をバッファへ追加し、満杯の場合は古い候補か低優先度候補を置き換える。
-/// </summary>
-/// <param name="commandBuffer">追加先の CommandBufferComponent。</param>
-/// <param name="attackSlotId">実行する攻撃スロット ID。</param>
-/// <param name="commandAcceptedFrame">コマンドが成立したフレーム番号。</param>
-/// <param name="priority">同一フレーム候補の優先度。</param>
-/// <param name="usableState">候補技が実行可能な状態。</param>
 void CommandInputSystem::AddBufferedCommand(
 	CommandBufferComponent& commandBuffer,
 	const std::string& attackSlotId,
@@ -235,6 +214,7 @@ void CommandInputSystem::AddBufferedCommand(
 	int priority,
 	AttackUsableState usableState)
 {
+	// 未使用の枠があれば、成立フレームと有効期限を設定して登録する。
 	for (BufferedCommandInput& command : commandBuffer.commands)
 	{
 		if (!command.valid)
@@ -249,6 +229,7 @@ void CommandInputSystem::AddBufferedCommand(
 		}
 	}
 
+	// 満杯なら最も古い候補を差し替える。同時成立では優先度が低い候補を先に外す。
 	int replaceIndex = 0;
 	for (int index = 1; index < CommandBufferComponent::MaxBufferedCommands; ++index)
 	{
@@ -270,12 +251,6 @@ void CommandInputSystem::AddBufferedCommand(
 	command.valid = true;
 }
 
-/// <summary>
-/// 指定されたプリセットコマンドが入力履歴上で成立しているか確認する。
-/// </summary>
-/// <param name="inputHistory">検索対象の入力履歴。</param>
-/// <param name="commandId">確認するコマンド種別。</param>
-/// <returns>コマンドが成立していれば true。</returns>
 bool CommandInputSystem::MatchCommand(const InputHistoryComponent& inputHistory, AttackCommandId commandId)
 {
 	if (commandId == AttackCommandId::FullRotate)
@@ -288,9 +263,6 @@ bool CommandInputSystem::MatchCommand(const InputHistoryComponent& inputHistory,
 	return !steps.empty() && MatchDirectionCommand(inputHistory, steps);
 }
 
-/// <summary>入力判定と画面表示で共通のコマンド方向列を取得する。</summary>
-/// <param name="commandId">必殺技コマンド。</param>
-/// <returns>右向き基準の入力順。回転入力など方向列を持たない場合は空。</returns>
 std::span<const CommandDirectionStep> CommandInputSystem::GetDirectionalCommand(AttackCommandId commandId)
 {
 	switch (commandId)
@@ -310,13 +282,9 @@ std::span<const CommandDirectionStep> CommandInputSystem::GetDirectionalCommand(
 	}
 }
 
-/// <summary>
-/// 上下左右成分がすべて入力履歴内に存在するか確認する。
-/// </summary>
-/// <param name="inputHistory">検索対象の入力履歴。</param>
-/// <returns>上下左右の全成分があり、4回以上の方向変化があれば true。</returns>
 bool CommandInputSystem::MatchFullRotateCommand(const InputHistoryComponent& inputHistory)
 {
+	// 中立と連続する同方向を除き、履歴に含まれる方向成分と入力回数を集計する。
 	int componentMask = 0;
 	int acceptedDirectionCount = 0;
 	int lastAcceptedDirection = 0;
@@ -340,17 +308,12 @@ bool CommandInputSystem::MatchFullRotateCommand(const InputHistoryComponent& inp
 		componentMask |= GetDirectionComponentMask(relativeDirection);
 	}
 
+	// 上下前後のすべての成分と、規定回数以上の方向入力を要求する。
 	constexpr int RequiredMask = DirectionUp | DirectionDown | DirectionBack | DirectionForward;
 	return acceptedDirectionCount >= FullRotateRequiredDirectionCount
 		&& (componentMask & RequiredMask) == RequiredMask;
 }
 
-/// <summary>
-/// 入力履歴を新しい順に遡り、指定した可変長の相対方向コマンドが成立しているか判定する。
-/// </summary>
-/// <param name="inputHistory">過去入力を持つ InputHistoryComponent。</param>
-/// <param name="relativeCommand">右向き基準の方向コマンド。例: 236 / 41236 / 236236。</param>
-/// <returns>コマンドが成立していれば true。</returns>
 bool CommandInputSystem::MatchDirectionCommand(
 	const InputHistoryComponent& inputHistory,
 	std::span<const CommandDirectionStep> relativeCommand)
@@ -360,6 +323,7 @@ bool CommandInputSystem::MatchDirectionCommand(
 		return false;
 	}
 
+	// 新しい入力からさかのぼり、方向列の末尾から先頭へ順に照合する。
 	int targetIndex = static_cast<int>(relativeCommand.size()) - 1;
 	int lastAcceptedDirection = 0;
 
@@ -394,12 +358,6 @@ bool CommandInputSystem::MatchDirectionCommand(
 	return targetIndex < 0;
 }
 
-/// <summary>
-/// 最新履歴から指定フレーム分だけ古い InputHistoryFrame を取得する。
-/// </summary>
-/// <param name="inputHistory">ring buffer として保存された入力履歴。</param>
-/// <param name="offsetFromLatest">0 が最新、1 が 1 フレーム前。</param>
-/// <returns>存在する履歴へのポインタ。範囲外なら nullptr。</returns>
 const InputHistoryFrame* CommandInputSystem::GetHistoryFrameFromLatest(
 	const InputHistoryComponent& inputHistory,
 	int offsetFromLatest)
@@ -411,6 +369,7 @@ const InputHistoryFrame* CommandInputSystem::GetHistoryFrameFromLatest(
 		return nullptr;
 	}
 
+	// 最新位置から指定分だけ戻し、先頭を越えたらリングの末尾側へ回す。
 	int frameIndex = inputHistory.latestFrameIndex - offsetFromLatest;
 	while (frameIndex < 0)
 	{
@@ -420,12 +379,6 @@ const InputHistoryFrame* CommandInputSystem::GetHistoryFrameFromLatest(
 	return &inputHistory.frames[frameIndex];
 }
 
-/// <summary>
-/// 絶対方向入力を、入力フレーム時点の向きを基準にした相対方向へ変換する。
-/// </summary>
-/// <param name="direction">保存されているテンキー方向。</param>
-/// <param name="facingDirection">その入力フレーム時点のプレイヤー向き。</param>
-/// <returns>右向き基準へそろえたテンキー方向。</returns>
 int CommandInputSystem::ConvertToRelativeDirection(int direction, FacingDirection facingDirection)
 {
 	if (facingDirection == FacingDirection::Right)
@@ -433,6 +386,7 @@ int CommandInputSystem::ConvertToRelativeDirection(int direction, FacingDirectio
 		return direction;
 	}
 
+	// 左向きの履歴は左右成分だけを反転し、右向き基準の方向列と比較できるようにする。
 	switch (direction)
 	{
 	case 1: return 3;
@@ -446,12 +400,6 @@ int CommandInputSystem::ConvertToRelativeDirection(int direction, FacingDirectio
 	}
 }
 
-/// <summary>
-/// 入力方向が、コマンドステップの条件を満たしているか確認する。
-/// </summary>
-/// <param name="relativeDirection">右向き基準へ変換済みの入力方向。</param>
-/// <param name="step">判定するコマンドステップ。</param>
-/// <returns>条件を満たしていれば true。</returns>
 bool CommandInputSystem::DoesDirectionMatchStep(int relativeDirection, const CommandDirectionStep& step)
 {
 	if (step.matchMode == CommandDirectionMatchMode::Exact)
@@ -465,11 +413,6 @@ bool CommandInputSystem::DoesDirectionMatchStep(int relativeDirection, const Com
 		&& (inputMask & requiredMask) == requiredMask;
 }
 
-/// <summary>
-/// テンキー方向を、上下左右の成分 mask に変換する。
-/// </summary>
-/// <param name="direction">右向き基準のテンキー方向。</param>
-/// <returns>方向が持つ上下左右成分の bit mask。</returns>
 int CommandInputSystem::GetDirectionComponentMask(int direction)
 {
 	switch (direction)
@@ -487,11 +430,6 @@ int CommandInputSystem::GetDirectionComponentMask(int direction)
 	}
 }
 
-/// <summary>
-/// AttackButtonId を InputHistoryFrame の攻撃ボタン mask に変換する。
-/// </summary>
-/// <param name="button">変換する攻撃ボタン ID。</param>
-/// <returns>対応する bit mask。未対応なら 0。</returns>
 uint32_t CommandInputSystem::GetAttackButtonMask(AttackButtonId button)
 {
 	switch (button)
@@ -509,11 +447,6 @@ uint32_t CommandInputSystem::GetAttackButtonMask(AttackButtonId button)
 	}
 }
 
-/// <summary>
-/// 通常攻撃ボタンの優先度を返す。
-/// </summary>
-/// <param name="button">優先度を取得する攻撃ボタン。</param>
-/// <returns>A が最も高い通常攻撃優先度。</returns>
 int CommandInputSystem::GetNormalAttackPriority(AttackButtonId button)
 {
 	switch (button)
@@ -531,11 +464,6 @@ int CommandInputSystem::GetNormalAttackPriority(AttackButtonId button)
 	}
 }
 
-/// <summary>
-/// コマンド種別ごとの優先度を返す。
-/// </summary>
-/// <param name="commandId">優先度を取得するコマンド ID。</param>
-/// <returns>一回転、ヨガ、昇竜、波動・竜巻の順に高い優先度。</returns>
 int CommandInputSystem::GetCommandPriority(AttackCommandId commandId)
 {
 	switch (commandId)
@@ -556,12 +484,6 @@ int CommandInputSystem::GetCommandPriority(AttackCommandId commandId)
 	}
 }
 
-/// <summary>
-/// 技の発動可能状態と現在の地上/空中状態が一致するか確認する。
-/// </summary>
-/// <param name="usableState">AttackData が要求する発動可能状態。</param>
-/// <param name="state">現在の Player 状態。</param>
-/// <returns>発動条件を満たしていれば true。</returns>
 bool CommandInputSystem::IsAttackUsableInState(AttackUsableState usableState, const StateComponent& state)
 {
 	switch (usableState)

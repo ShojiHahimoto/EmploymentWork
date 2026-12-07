@@ -2,15 +2,14 @@
 
 #include <objbase.h>
 
-/// <summary>未着手の読み込みを破棄し、実行中の処理を待って破棄する。</summary>
 LoadWorker::~LoadWorker()
 {
 	Stop();
 }
 
-/// <summary>ロードスレッドを起動し、WICに必要なCOMをそのスレッドで初期化する。</summary>
 void LoadWorker::Start()
 {
+	// 受付状態とスレッドの起動を同期し、すでに起動済みならそのスレッドを使う。
 	std::lock_guard lock(mutex);
 	if (thread.joinable())
 	{
@@ -19,6 +18,7 @@ void LoadWorker::Start()
 
 	thread = std::thread([this]
 	{
+		// WICを使うロードが動くスレッド自身でCOMを初期化する。
 		const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 		Run();
 
@@ -30,9 +30,9 @@ void LoadWorker::Start()
 	accepting = true;
 }
 
-/// <summary>未着手のロードを破棄し、実行中の処理を待って停止する。</summary>
 void LoadWorker::Stop()
 {
+	// 新規受付を終了する。未着手の通常・遷移ロードはここで破棄する。
 	{
 		std::lock_guard lock(mutex);
 		accepting = false;
@@ -40,6 +40,7 @@ void LoadWorker::Stop()
 		transitionTasks = {};
 	}
 
+	// 待機中のスレッドを起こし、ロックを解放した状態で終了を待つ。
 	ready.notify_one();
 	if (thread.joinable())
 	{
@@ -47,11 +48,9 @@ void LoadWorker::Stop()
 	}
 }
 
-/// <summary>未着手キューに読み込みを追加する。受付終了後は実行しない。</summary>
-/// <param name="task">別スレッドで実行する読み込み処理。</param>
-/// <param name="priority">通常の読み込みか、先に実行するシーン遷移か。</param>
 void LoadWorker::Submit(Task task, LoadPriority priority)
 {
+	// 受付中だけ優先度別のキューに登録する。
 	{
 		std::lock_guard lock(mutex);
 		if (!accepting)
@@ -66,13 +65,13 @@ void LoadWorker::Submit(Task task, LoadPriority priority)
 	ready.notify_one();
 }
 
-/// <summary>キューを待機し、未着手の通常ロードよりシーン遷移を優先して実行する。</summary>
 void LoadWorker::Run()
 {
 	for (;;)
 	{
 		Task task;
 		{
+			// 受付終了か処理の追加を待ち、実行する項目がなければスレッドを終了する。
 			std::unique_lock lock(mutex);
 			ready.wait(lock, [this]
 			{
@@ -84,11 +83,13 @@ void LoadWorker::Run()
 				return;
 			}
 
+			// 遷移ロードを優先し、同じ優先度の中では登録順を維持する。
 			auto &queue = transitionTasks.empty() ? tasks : transitionTasks;
 			task = std::move(queue.front());
 			queue.pop();
 		}
 
+		// 受付側を待たせないよう、取り出した処理はロック外で実行する。
 		task();
 	}
 }

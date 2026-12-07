@@ -21,24 +21,35 @@ namespace
 
 	struct Aabb2D
 	{
+		// 矩形の左端X。
 		float minX = 0.0f;
+		// 矩形の右端X。
 		float maxX = 0.0f;
+		// 矩形の下端Y。
 		float minY = 0.0f;
+		// 矩形の上端Y。
 		float maxY = 0.0f;
 	};
 
 	struct PlayerReactionRuntime
 	{
+		// 被弾反応を適用するプレイヤーのID。
 		GameObjectId objectId = INVALID_GAME_OBJECT_ID;
+		// 座標の取得とノックバックの反映先。
 		TransformComponent* transform = nullptr;
+		// 向きの取得と被弾後の行動の反映先。
 		StateComponent* state = nullptr;
+		// 壁との距離の計算に使う押し合い判定と、解除する攻撃状態。
 		HitBoxComponent* hitBox = nullptr;
+		// 被弾後の移動量を指定する速度の反映先。
 		VelocityComponent* velocity = nullptr;
 	};
 
 	struct HitReactionSetting
 	{
+		// 地上ノックバックで確保する水平距離。
 		float groundBackDistance = NormalBackDistance;
+		// 吹き飛び開始時に設定する、方向補正前のフレームあたりの移動量。
 		Vector3 airVelocity = Vector3::Zero;
 	};
 
@@ -149,6 +160,7 @@ namespace
 			return 0.0f;
 		}
 
+		// 移動後の押し合い矩形がステージ端を越える分を、要求距離から差し引く。
 		const Aabb2D currentAabb = BuildAabb(*player.transform, *player.state, player.hitBox->pushBox);
 		float allowedDeltaX = requestedDeltaX;
 
@@ -168,6 +180,7 @@ namespace
 			return 0.0f;
 		}
 
+		// 許された水平移動だけを反映し、実際に動かした距離を返す。
 		Vector3 position = TransformSystem::GetLocalPosition(*player.transform);
 		position.x += allowedDeltaX;
 		TransformSystem::SetLocalPosition(*player.transform, position);
@@ -227,27 +240,23 @@ namespace
 	}
 }
 
-/// <summary>HitResolveSystem が確定した被弾反応を、座標補正や吹き飛び Velocity へ変換する。</summary>
-/// <param name="world">被弾反応リクエストと対象 Component を保持する World。</param>
 void HitReactionSystem::Update(World& world)
 {
+	// 今フレームに確定した被弾要求を順に反映する。
 	const std::vector<HitReactionRequest> requests = world.GetHitReactionRequests();
 	for (const HitReactionRequest& request : requests)
 	{
 		ApplyReactionRequest(world, request);
 	}
 
+	// 処理済み要求を破棄してから、空中被弾中に接地したプレイヤーをダウンへ移す。
 	world.ClearHitReactionRequests();
 	ResolveLandedAirHitstun(world);
 }
 
-/// <summary>
-/// 1 件の被弾反応リクエストを、地上バック、ダウン、空中吹き飛びのいずれかへ変換する。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="request">HitResolveSystem が積んだ被弾反応リクエスト。</param>
 void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequest& request)
 {
+	// ガードは地上の押し戻しとして扱い、被弾状態には変更しない。
 	const HitReactionSetting setting = GetReactionSetting(request.hitReactionType);
 	if (request.guarded)
 	{
@@ -255,6 +264,7 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 		return;
 	}
 
+	// 空中で受けた技は、反応種別に応じて再打ち上げ、吹き飛び、ダウンを選ぶ。
 	if (!request.defenderWasGrounded)
 	{
 		PlayerReactionRuntime defender;
@@ -289,6 +299,7 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 		return;
 	}
 
+	// 地上の対象には、反応種別に応じてその場ダウン、吹き飛び、水平後退を適用する。
 	switch (request.hitReactionType)
 	{
 	case HitReactionType::Down:
@@ -307,12 +318,6 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 	}
 }
 
-/// <summary>
-/// 防御側を後ろへ即時移動し、壁で下がれなかった不足分を攻撃側へ返す。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="request">攻撃側と防御側の GameObject ID を持つリクエスト。</param>
-/// <param name="backDistance">このヒット/ガードで確保したい距離。</param>
 void HitReactionSystem::ApplyNormalBack(World& world, const HitReactionRequest& request, float backDistance)
 {
 	if (backDistance <= 0.0f)
@@ -329,6 +334,7 @@ void HitReactionSystem::ApplyNormalBack(World& world, const HitReactionRequest& 
 	}
 
 	const float awayDirectionX = GetAwayDirectionX(attacker, defender);
+	// 防御側を先に離し、壁で移動できなかった距離だけ攻撃側を逆向きへ戻す。
 	const float requestedDefenderDeltaX = awayDirectionX * backDistance;
 	const float movedDefenderDeltaX = MovePlayerWithinWalls(defender, requestedDefenderDeltaX);
 	const float remainingDeltaX = requestedDefenderDeltaX - movedDefenderDeltaX;
@@ -339,12 +345,6 @@ void HitReactionSystem::ApplyNormalBack(World& world, const HitReactionRequest& 
 	}
 }
 
-/// <summary>
-/// 防御側が背面の壁に接している場合だけ、攻撃側を後ろへずらす。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="request">攻撃側と防御側の GameObject ID を持つリクエスト。</param>
-/// <param name="backDistance">画面端時に攻撃側へ返す距離。</param>
 void HitReactionSystem::ApplyCornerAttackerBack(World& world, const HitReactionRequest& request, float backDistance)
 {
 	if (backDistance <= 0.0f)
@@ -361,6 +361,7 @@ void HitReactionSystem::ApplyCornerAttackerBack(World& world, const HitReactionR
 	}
 
 	const float awayDirectionX = GetAwayDirectionX(attacker, defender);
+	// 防御側の背面が壁に接している場合に限り、攻撃側へ距離を返す。
 	const Aabb2D defenderAabb = BuildAabb(*defender.transform, *defender.state, defender.hitBox->pushBox);
 	const bool defenderBackTouchesWall = awayDirectionX > 0.0f
 		? defenderAabb.maxX >= EmbedResolveSystem::StageMaxX - Epsilon
@@ -373,12 +374,6 @@ void HitReactionSystem::ApplyCornerAttackerBack(World& world, const HitReactionR
 	MovePlayerWithinWalls(attacker, -awayDirectionX * backDistance);
 }
 
-/// <summary>
-/// 防御側をその場ダウンへ遷移させ、移動速度と攻撃情報を消す。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="defenderId">ダウンさせる Player GameObject ID。</param>
-/// <param name="downMotionType">Down 中に再生する見た目用モーション種別。</param>
 void HitReactionSystem::ApplyDown(
 	World& world,
 	GameObjectId defenderId,
@@ -390,6 +385,7 @@ void HitReactionSystem::ApplyDown(
 		return;
 	}
 
+	// 接地ダウンの行動と継続時間を設定する。
 	defender.state->currentActionState = PlayerActionState::Down;
 	defender.state->cameraYFollowMode = CameraYFollowMode::None;
 	defender.state->downMotionType = downMotionType;
@@ -397,16 +393,12 @@ void HitReactionSystem::ApplyDown(
 	defender.state->actionDurationFrames = StateUpdateSystem::GetDownFrames(downMotionType);
 	defender.state->isGrounded = true;
 	defender.state->hitstunRequested = false;
+
+	// ダウン開始時に、前の移動と攻撃判定を解除する。
 	defender.velocity->velocity = Vector3::Zero;
 	ClearCurrentAttack(*defender.hitBox);
 }
 
-/// <summary>
-/// 防御側を空中被弾へ遷移させ、指定された吹き飛び速度を設定する。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
-/// <param name="request">攻撃側と防御側の GameObject ID を持つリクエスト。</param>
-/// <param name="baseVelocity">X は正値で受け取り、攻撃側から離れる向きに反転して使う速度。</param>
 void HitReactionSystem::ApplyAirBurst(
 	World& world,
 	const HitReactionRequest& request,
@@ -422,20 +414,19 @@ void HitReactionSystem::ApplyAirBurst(
 	}
 
 	const float awayDirectionX = GetAwayDirectionX(attacker, defender);
+	// 空中被弾の状態とカメラ追従を設定する。
 	defender.state->currentActionState = PlayerActionState::AirHitstun;
 	defender.state->cameraYFollowMode = cameraYFollowMode;
 	defender.state->actionFrame = 0;
 	defender.state->actionDurationFrames = 0;
 	defender.state->isGrounded = false;
 	defender.state->hitstunRequested = false;
+
+	// 横速度を攻撃側から離れる方向に揃え、防御側の実行中の攻撃を解除する。
 	defender.velocity->velocity = Vector3(baseVelocity.x * awayDirectionX, baseVelocity.y, baseVelocity.z);
 	ClearCurrentAttack(*defender.hitBox);
 }
 
-/// <summary>
-/// AirHitstun の Player が地面に着いていれば、そのフレーム終端で Down へ遷移させる。
-/// </summary>
-/// <param name="world">対象 Component を取得する World。</param>
 void HitReactionSystem::ResolveLandedAirHitstun(World& world)
 {
 	for (GameObject& object : world.GetGameObjects())

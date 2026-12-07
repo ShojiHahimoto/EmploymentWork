@@ -10,11 +10,11 @@ namespace
 {
 	struct MenuItem
 	{
-		/// <summary>クリック判定に使うID。</summary>
+		// クリック判定に使うID。
 		const char* id;
-		/// <summary>画面に表示する名前。</summary>
+		// 画面に表示する名前。
 		const wchar_t* label;
-		/// <summary>選択時の遷移要求。</summary>
+		// 選択が確定したときに発行する遷移要求。
 		TitleMenuCommand command;
 	};
 
@@ -26,15 +26,12 @@ namespace
 	constexpr int MenuCount = static_cast<int>(std::size(MenuItems));
 }
 
-/// <summary>タイトル用の画面サイズを保持する。</summary>
-/// <param name="initialWidth">画面幅。</param>
-/// <param name="initialHeight">画面高さ。</param>
 TitleMenuController::TitleMenuController(int initialWidth, int initialHeight)
 	: width(initialWidth), height(initialHeight) {}
 
-/// <summary>入場時の初期選択と入力捕捉を初期化する。</summary>
 void TitleMenuController::Enter()
 {
+	// バトルを初期選択にし、前回の操作履歴と未消費の要求を消去する。
 	inputRoot = {};
 	selectedIndex = 1;
 	previousDirection = 0;
@@ -51,10 +48,6 @@ void TitleMenuController::Update()
 	UpdateInput(GameUI::UIInputSystem::GetFrame(), move.value.axis.x, submit.press);
 }
 
-/// <summary>確定済み入力からメニューを更新する。描画では入力を処理しない。</summary>
-/// <param name="input">共通UI入力。</param>
-/// <param name="horizontal">UI左右軸。</param>
-/// <param name="submitDown">決定の押下状態。</param>
 void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float horizontal, bool submitDown)
 {
 	const int previousSelection = selectedIndex;
@@ -71,6 +64,8 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 		inputRoot.AddButton(MenuItems[index].id, GetButtonBounds(index));
 	}
 	inputRoot.EndFrame();
+
+	// フォーカスを失ったら入力捕捉を解除し、押し直しを待つ。
 	if (input.focusLost)
 	{
 		submitArmed = pointerArmed = false;
@@ -98,10 +93,12 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 		selectedIndex = std::clamp(selectedIndex + direction, 0, MenuCount - 1);
 	}
 	previousDirection = direction;
+	// 方向入力がない場合は、UIのフォーカス移動入力で項目を巡回する。
 	if (!direction && input.focusMove)
 	{
 		selectedIndex = (selectedIndex + (input.focusMove > 0 ? 1 : MenuCount - 1)) % MenuCount;
 	}
+	// 決定ボタンは一度離してから押し直したときに受け付ける。Enterは押下イベントを使う。
 	if (!submitDown) submitArmed = true;
 	const bool submit = (submitArmed && submitDown && !previousSubmitDown)
 		|| input.keysPressed[static_cast<size_t>(GameUI::Key::Enter)];
@@ -118,6 +115,7 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 		}
 	}
 
+	// 確定操作を保留し、選択が変わったときだけ描画内容を更新する。
 	if (clicked || submit)
 	{
 		pendingCommand = MenuItems[selectedIndex].command;
@@ -128,29 +126,21 @@ void TitleMenuController::UpdateInput(const GameUI::InputFrame& input, float hor
 	}
 }
 
-/// <summary>基準画面を縦横比固定でクライアント領域に収める。</summary>
-/// <param name="reference">1672x941基準の矩形。</param>
-/// <returns>画面上の矩形。</returns>
 GameUI::Rect TitleMenuController::MapRect(const GameUI::Rect& reference) const
 {
+	// 基準画面全体が収まる倍率を選び、余った幅・高さを両側に振り分ける。
 	const float scale = std::min(width / 1672.0f, height / 941.0f);
 	const float x = (width - 1672 * scale) * 0.5f, y = (height - 941 * scale) * 0.5f;
 	return {static_cast<int>(std::lround(x + reference.left * scale)), static_cast<int>(std::lround(y + reference.top * scale)),
 		static_cast<int>(std::lround(x + reference.right * scale)), static_cast<int>(std::lround(y + reference.bottom * scale))};
 }
 
-/// <summary>透明余白を除いた、選択状態によらず固定の操作矩形を返す。</summary>
-/// <param name="index">左から0始まりの項目番号。</param>
-/// <returns>入力範囲。</returns>
 GameUI::Rect TitleMenuController::GetButtonBounds(int index) const
 {
 	const auto image = GetButtonImageRect(index);
 	return MapRect({image.left + 22, image.top + 39, image.right - 23, image.bottom - 43});
 }
 
-/// <summary>既存のボタン画像を基準画面上で等間隔に中央配置する。</summary>
-/// <param name="index">左から0始まりの項目番号。</param>
-/// <returns>透明余白を含む画像の基準矩形。</returns>
 GameUI::Rect TitleMenuController::GetButtonImageRect(int index) const
 {
 	constexpr int buttonWidth = 480;
@@ -160,16 +150,17 @@ GameUI::Rect TitleMenuController::GetButtonImageRect(int index) const
 	return {x, 751, x + buttonWidth, 911};
 }
 
-/// <summary>タイトル画像と文字を共通レンダラーの描画要求へ変換する。</summary>
 void TitleMenuController::BuildDrawCommands()
 {
 	drawCommands.clear();
-	// 第3段階で3D背景へ置き換える仮背景。毎フレームの再ラスタライズは不要。
+	// 背景の3D展示とは別に、タイトルロゴの描画要求を作る。
 	GameUI::DrawCommand logo;
 	logo.type = GameUI::DrawCommandType::Image;
 	logo.bounds = MapRect({190, -70, 1480, 360}).ToNativeRect();
 	logo.imageId = "title_v2_logo";
 	drawCommands.push_back(logo);
+
+	// 各ボタンの背景画像と文字を、現在の選択状態に合わせて作る。
 	for (int i = 0; i < MenuCount; ++i)
 	{
 		GameUI::DrawCommand background;
@@ -193,16 +184,11 @@ void TitleMenuController::BuildDrawCommands()
 	}
 }
 
-/// <summary>確定済みUIを描画する。仮背景は第3段階の3D背景へ置換予定。</summary>
-/// <param name="renderer">共通レンダラー。</param>
 void TitleMenuController::Draw(Renderer& renderer)
 {
 	GameUI::UIRenderer::Draw(renderer, drawCommands);
 }
 
-/// <summary>画面サイズ変更を配置に反映する。</summary>
-/// <param name="newWidth">画面幅。</param>
-/// <param name="newHeight">画面高さ。</param>
 void TitleMenuController::OnResize(int newWidth, int newHeight)
 {
 	if (newWidth <= 0 || newHeight <= 0) return;
@@ -211,10 +197,9 @@ void TitleMenuController::OnResize(int newWidth, int newHeight)
 	BuildDrawCommands();
 }
 
-/// <summary>遷移要求を一度だけ取り出す。</summary>
-/// <returns>保留している要求。</returns>
 TitleMenuCommand TitleMenuController::ConsumeCommand()
 {
+	// 要求を取り出したフレームで消去し、次の更新への持ち越しを防ぐ。
 	const auto command = pendingCommand;
 	pendingCommand = TitleMenuCommand::None;
 	return command;

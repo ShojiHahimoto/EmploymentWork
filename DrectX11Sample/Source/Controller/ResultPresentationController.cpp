@@ -22,10 +22,6 @@ const char* GetResultText(BattleResult result)
 }
 }
 
-/// <summary>
-/// 表示対象となるバトル結果を保持する。
-/// </summary>
-/// <param name="battleResult">BattleScene が確定した勝敗結果。</param>
 ResultPresentationController::ResultPresentationController(BattleResult battleResult, int initialWidth, int initialHeight)
 	: result(battleResult)
 	, width(initialWidth)
@@ -33,11 +29,9 @@ ResultPresentationController::ResultPresentationController(BattleResult battleRe
 {
 }
 
-/// <summary>
-/// 結果表示を描画し、タイトルへ戻るボタンの操作を記録する。
-/// </summary>
 void ResultPresentationController::Draw()
 {
+	// 固定サイズの結果ウィンドウを、記録済みの画面寸法に合わせて中央配置する。
 	const ImVec2 windowSize(360.0f, 170.0f);
 	const ImVec2 windowPos(
 		(static_cast<float>(width) - windowSize.x) * 0.5f,
@@ -51,6 +45,7 @@ void ResultPresentationController::Draw()
 		ImGuiWindowFlags_NoCollapse |
 		ImGuiWindowFlags_NoSavedSettings;
 
+	// 勝敗結果を表示し、復帰ボタンが押されたら更新側へ渡す要求を記録する。
 	if (ImGui::Begin("Result", nullptr, windowFlags))
 	{
 		ImGui::TextUnformatted("Battle Result");
@@ -66,13 +61,9 @@ void ResultPresentationController::Draw()
 	ImGui::End();
 }
 
-/// <summary>
-/// ウィンドウサイズ変更後に結果表示の配置用サイズを更新する。
-/// </summary>
-/// <param name="newWidth">新しい幅。</param>
-/// <param name="newHeight">新しい高さ。</param>
 void ResultPresentationController::OnResize(int newWidth, int newHeight)
 {
+	// 有効な画面寸法が通知されたときだけ、中央配置の基準を差し替える。
 	if (newWidth <= 0 || newHeight <= 0)
 	{
 		return;
@@ -82,12 +73,9 @@ void ResultPresentationController::OnResize(int newWidth, int newHeight)
 	height = newHeight;
 }
 
-/// <summary>
-/// 描画時に記録したタイトル復帰操作を一度だけ取得する。
-/// </summary>
-/// <returns>タイトル復帰が要求されていた場合は true。</returns>
 bool ResultPresentationController::ConsumeReturnRequest()
 {
+	// 保留中の要求を返すと同時に消去し、次の更新で再処理しないようにする。
 	const bool requested = returnRequested;
 	returnRequested = false;
 	return requested;

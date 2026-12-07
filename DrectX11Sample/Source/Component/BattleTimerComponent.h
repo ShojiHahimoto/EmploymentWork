@@ -7,12 +7,12 @@
 /// </summary>
 struct BattleTimerComponent : public Component
 {
-	// 固定 60fps 前提の総フレーム数。
+	// 固定60fpsで数えたラウンド開始時の制限時間。
 	int totalFrames = 99 * 60;
 
-	// 現在残っているフレーム数。BattleResultSystem が毎フレーム減算する。
+	// 時間切れまでの残りフレーム数。
 	int remainingFrames = 99 * 60;
 
-	// false の間はカウントダウンしない。演出待ちなどを後で挟むための余地。
+	// trueの間は残り時間を進め、falseの間は現在値を維持する。
 	bool isRunning = true;
 };

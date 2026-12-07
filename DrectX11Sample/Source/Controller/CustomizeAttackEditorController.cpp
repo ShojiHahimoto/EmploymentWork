@@ -122,11 +122,6 @@ void ClampAttackDataValues(AttackData &attackData)
 }
 } // namespace
 
-/// <summary>指定カテゴリとスロット番号の技データを編集対象として読み込む。</summary>
-/// <param name="category">編集する技カテゴリ。</param>
-/// <param name="slotIndex">カテゴリ内スロット番号。</param>
-/// <returns>ユーザー表示用の処理結果メッセージ。</returns>
-/// <param name="commonThrow">共通投げ設定を開く場合はtrue。</param>
 std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory category, int slotIndex, bool commonThrow)
 {
 	draftLoadFailed = false;
@@ -218,8 +213,6 @@ std::string CustomizeAttackEditorController::SelectSlot(CustomizeAttackCategory 
 	return statusMessage;
 }
 
-/// <summary>編集中の draft を JSON として保存する。</summary>
-/// <returns>ユーザー表示用の処理結果メッセージ。</returns>
 std::string CustomizeAttackEditorController::SaveDraft()
 {
 	if (draftLoadFailed)
@@ -254,15 +247,11 @@ std::string CustomizeAttackEditorController::SaveDraft()
 	return "Save failed.";
 }
 
-/// <summary>UI 表示用に、編集中データのコピーを取得する。</summary>
-/// <returns>表示・編集に使う一時スナップショット。</returns>
 AttackEditState CustomizeAttackEditorController::GetEditState() const
 {
 	return state;
 }
 
-/// <summary>編集結果を検証・正規化して下書きへ反映する。</summary>
-/// <param name="editState">表示側が編集した一時データ。</param>
 void CustomizeAttackEditorController::ApplyEditState(const AttackEditState &editState)
 {
 	state = editState;
@@ -273,8 +262,6 @@ void CustomizeAttackEditorController::ApplyEditState(const AttackEditState &edit
 	CopyMotionDataIdToBuffer();
 }
 
-/// <summary>モーション編集画面を開く要求を作り、モーション ID を整える。</summary>
-/// <returns>モーション編集への遷移要求。</returns>
 CustomizeAttackEditorAction CustomizeAttackEditorController::RequestOpenMotionEditor()
 {
 	EnsureDraftMotionDataId();
@@ -282,15 +269,11 @@ CustomizeAttackEditorAction CustomizeAttackEditorController::RequestOpenMotionEd
 	return CustomizeAttackEditorAction::OpenMotionEditor;
 }
 
-/// <summary>技編集画面から戻る要求を作る。</summary>
-/// <returns>戻る遷移要求。</returns>
 CustomizeAttackEditorAction CustomizeAttackEditorController::RequestBack() const
 {
 	return CustomizeAttackEditorAction::Back;
 }
 
-/// <summary>編集バッファを下書きへ確定し、カテゴリ条件を整える。</summary>
-/// <remarks>編集入力バッファの内容を下書きへ確定する。</remarks>
 void CustomizeAttackEditorController::SyncDraftFromEditor()
 {
 	state.attackData.attackDataId = editingAttackDataId;
@@ -302,11 +285,13 @@ void CustomizeAttackEditorController::SyncDraftFromEditor()
 
 void CustomizeAttackEditorController::NormalizeDraftForSelectedCategory()
 {
+	// 編集画面の硬直差を、対戦中に使うヒット・ガード硬直へ変換する。
 	FromFrameAdvantageToStunFrames();
 
 	state.attackData.attackKind =
 		selectedCategory == CustomizeAttackCategory::Special ? AttackKind::Special : AttackKind::Normal;
 
+	// 必殺技は地上・空中の選択を維持し、通常技はカテゴリで固定してコマンドを外す。
 	if (selectedCategory == CustomizeAttackCategory::Special)
 	{
 		if (state.attackData.usableState != AttackUsableState::Air)
@@ -320,6 +305,7 @@ void CustomizeAttackEditorController::NormalizeDraftForSelectedCategory()
 		state.attackData.usableState = GetFixedNormalUsableState(selectedCategory);
 	}
 
+	// 空中技の被弾反応は通常に揃え、最後に値の範囲を補正する。
 	if (state.attackData.usableState == AttackUsableState::Air)
 	{
 		state.attackData.hitReactionType = HitReactionType::Normal;
@@ -328,21 +314,18 @@ void CustomizeAttackEditorController::NormalizeDraftForSelectedCategory()
 	ClampAttackDataValues(state.attackData);
 }
 
-/// <summary>draft のスタンフレームから、編集 UI 用の硬直差入力値を更新する。</summary>
 void CustomizeAttackEditorController::FromStunFramesToFrameAdvantage()
 {
 	state.hitFrameAdvantage = ConvertStunFramesToFrameAdvantage(state.attackData.frame, state.attackData.hitstunFrames);
 	state.guardFrameAdvantage = ConvertStunFramesToFrameAdvantage(state.attackData.frame, state.attackData.guardstunFrames);
 }
 
-/// <summary>編集 UI の硬直差入力値を、実行時に使うスタンフレームへ反映する。</summary>
 void CustomizeAttackEditorController::FromFrameAdvantageToStunFrames()
 {
 	state.attackData.hitstunFrames = ConvertFrameAdvantageToStunFrames(state.attackData.frame, state.hitFrameAdvantage);
 	state.attackData.guardstunFrames = ConvertFrameAdvantageToStunFrames(state.attackData.frame, state.guardFrameAdvantage);
 }
 
-/// <summary>編集中の技に、スロット単位で一意になる MotionData ID を割り当てる。</summary>
 void CustomizeAttackEditorController::EnsureDraftMotionDataId()
 {
 	const std::string expectedMotionDataId = state.throwTechFrames.has_value()
@@ -358,8 +341,6 @@ void CustomizeAttackEditorController::EnsureDraftMotionDataId()
 	CopyMotionDataIdToBuffer();
 }
 
-/// <summary>選択カテゴリのスロット JSON を確認し、一覧表示用の保存済み名を更新する。</summary>
-/// <param name="category">更新する技カテゴリ。</param>
 void CustomizeAttackEditorController::RefreshSlotSummaries(CustomizeAttackCategory category)
 {
 	const int categoryIndex = ToCategoryIndex(category);
@@ -399,10 +380,6 @@ void CustomizeAttackEditorController::RefreshSlotSummaries(CustomizeAttackCatego
 	}
 }
 
-/// <summary>指定した技スロットの一覧データを取得する。</summary>
-/// <param name="category">技カテゴリ。</param>
-/// <param name="slot">カテゴリ内のスロット番号。</param>
-/// <returns>読み込み済みの概要。</returns>
 const CustomizeAttackSlotSummary &CustomizeAttackEditorController::GetSlotSummary(
 	CustomizeAttackCategory category, int slot) const
 {
@@ -410,10 +387,6 @@ const CustomizeAttackSlotSummary &CustomizeAttackEditorController::GetSlotSummar
 }
 
 
-/// <summary>カテゴリとスロット番号から、assets/AttackData 配下の保存 ID を作る。</summary>
-/// <param name="category">保存カテゴリ。</param>
-/// <param name="slotIndex">カテゴリ内スロット番号。</param>
-/// <returns>拡張子なしの AttackData ID。</returns>
 std::string CustomizeAttackEditorController::BuildAttackDataId(CustomizeAttackCategory category, int slotIndex) const
 {
 	std::ostringstream stream;
@@ -423,10 +396,6 @@ std::string CustomizeAttackEditorController::BuildAttackDataId(CustomizeAttackCa
 	return stream.str();
 }
 
-/// <summary>カテゴリとスロット番号から、assets/MotionData 配下の保存 ID を作る。</summary>
-/// <param name="category">保存カテゴリ。</param>
-/// <param name="slotIndex">カテゴリ内スロット番号。</param>
-/// <returns>拡張子なしの MotionData ID。</returns>
 std::string CustomizeAttackEditorController::BuildMotionDataId(CustomizeAttackCategory category, int slotIndex) const
 {
 	std::ostringstream stream;
@@ -436,9 +405,6 @@ std::string CustomizeAttackEditorController::BuildMotionDataId(CustomizeAttackCa
 	return stream.str();
 }
 
-/// <summary>技カテゴリごとのスロット数を取得する。</summary>
-/// <param name="category">確認する技カテゴリ。</param>
-/// <returns>対象カテゴリのスロット数。</returns>
 int CustomizeAttackEditorController::GetSlotCount(CustomizeAttackCategory category) const
 {
 	switch (category)
@@ -453,8 +419,6 @@ int CustomizeAttackEditorController::GetSlotCount(CustomizeAttackCategory catego
 	}
 }
 
-/// <summary>汎用モーション編集時のプレビュー用 AttackData を用意する。</summary>
-/// <param name="motionDataId">表示する汎用 MotionData ID。</param>
 void CustomizeAttackEditorController::PrepareCommonMotionPreview(const std::string &motionDataId)
 {
 	state.attackData = AttackData();
@@ -470,36 +434,26 @@ void CustomizeAttackEditorController::PrepareCommonMotionPreview(const std::stri
 	std::snprintf(motionDataIdBuffer.data(), motionDataIdBuffer.size(), "%s", motionDataId.c_str());
 }
 
-/// <summary>AttackData 下書きを取得する。</summary>
-/// <returns>編集可能な AttackData 参照。</returns>
 AttackData &CustomizeAttackEditorController::GetDraft()
 {
 	return state.attackData;
 }
 
-/// <summary>AttackData 下書きを取得する。</summary>
-/// <returns>読み取り専用の AttackData 参照。</returns>
 const AttackData &CustomizeAttackEditorController::GetDraft() const
 {
 	return state.attackData;
 }
 
-/// <summary>編集中 AttackData ID を取得する。</summary>
-/// <returns>編集中 AttackData ID。</returns>
 const std::string &CustomizeAttackEditorController::GetEditingAttackDataId() const
 {
 	return editingAttackDataId;
 }
 
-/// <summary>編集中カテゴリを取得する。</summary>
-/// <returns>編集中カテゴリ。</returns>
 CustomizeAttackCategory CustomizeAttackEditorController::GetSelectedCategory() const
 {
 	return selectedCategory;
 }
 
-/// <summary>編集中スロット番号を取得する。</summary>
-/// <returns>編集中スロット番号。</returns>
 int CustomizeAttackEditorController::GetSelectedSlotIndex() const
 {
 	return selectedSlotIndex;
@@ -529,11 +483,6 @@ const std::array<char, CustomizeAttackEditorController::MotionDataIdBufferSize> 
 	return motionDataIdBuffer;
 }
 
-/// <summary>未保存スロット用の初期設定を読み込む。</summary>
-/// <param name="category">作成する技カテゴリ。</param>
-/// <param name="slotIndex">カテゴリ内スロット番号。</param>
-/// <param name="attackData">読み込んだ初期設定の格納先。</param>
-/// <returns>初期設定を読み込めた場合はtrue。</returns>
 bool CustomizeAttackEditorController::LoadDefaultAttackData(CustomizeAttackCategory category, int slotIndex,
 	AttackData& attackData) const
 {
@@ -550,21 +499,17 @@ bool CustomizeAttackEditorController::LoadDefaultAttackData(CustomizeAttackCateg
 	return true;
 }
 
-/// <summary>技の読み込みに失敗したかを取得する。</summary>
-/// <returns>下書きの保存を許可できない場合はtrue。</returns>
 bool CustomizeAttackEditorController::HasDraftLoadFailed() const
 {
 	return draftLoadFailed;
 }
 
-/// <summary>draft の表示名を ImGui 入力用固定バッファへコピーする。</summary>
 void CustomizeAttackEditorController::CopyDisplayNameToBuffer()
 {
 	displayNameBuffer.fill('\0');
 	std::snprintf(displayNameBuffer.data(), displayNameBuffer.size(), "%s", state.attackData.displayName.c_str());
 }
 
-/// <summary>draft の MotionData ID を ImGui 入力用固定バッファへコピーする。</summary>
 void CustomizeAttackEditorController::CopyMotionDataIdToBuffer()
 {
 	motionDataIdBuffer.fill('\0');

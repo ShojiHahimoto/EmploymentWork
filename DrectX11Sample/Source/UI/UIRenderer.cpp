@@ -23,9 +23,6 @@
 
 namespace GameUI
 {
-/// <summary>画像の横幅と高さの比率を返す。</summary>
-/// <param name="imageId">登録された画像名。</param>
-/// <returns>横幅/高さ。未登録の場合は1。</returns>
 float UIRenderer::GetImageAspectRatio(std::string_view imageId)
 {
 	const auto found = imageAssets.find(std::string(imageId));
@@ -374,11 +371,6 @@ IDWriteTextFormat *GetTextFormat(float requestedSize, bool bold = false)
 }
 } // namespace
 
-/// <summary>Direct2D、DirectWrite、WICと画面合成用テクスチャを初期化する。</summary>
-/// <param name="d3dDevice">描画テクスチャを作るDirect3D11デバイス。</param>
-/// <param name="width">クライアント領域の幅。</param>
-/// <param name="height">クライアント領域の高さ。</param>
-/// <returns>必要な描画リソースをすべて作成できた場合はtrue。</returns>
 bool UIRenderer::Initialize(ID3D11Device *d3dDevice, int width, int height)
 {
 	Shutdown();
@@ -426,7 +418,6 @@ bool UIRenderer::Initialize(ID3D11Device *d3dDevice, int width, int height)
 	return true;
 }
 
-/// <summary>ウィンドウ終了時にUI描画リソースを解放する。</summary>
 void UIRenderer::Shutdown()
 {
 	initialized = false;
@@ -444,10 +435,6 @@ void UIRenderer::Shutdown()
 	}
 }
 
-/// <summary>ウィンドウサイズに合わせて合成先を作り直す。</summary>
-/// <param name="width">新しいクライアント領域の幅。</param>
-/// <param name="height">新しいクライアント領域の高さ。</param>
-/// <returns>新しいサイズのリソースを作成できた場合はtrue。</returns>
 bool UIRenderer::Resize(int width, int height)
 {
 	if (!device || width <= 0 || height <= 0)
@@ -466,10 +453,6 @@ bool UIRenderer::Resize(int width, int height)
 	return initialized;
 }
 
-/// <summary>指定IDの画像をワーカー上でデコードする。</summary>
-/// <param name="manifestPath">画像マニフェストのパス。</param>
-/// <param name="imageIds">このシーンで使う画像ID。</param>
-/// <returns>CPU側の画像セット。失敗時は空。</returns>
 UIRenderer::PreparedImages UIRenderer::PrepareAssets(const std::string &manifestPath,
 													 const std::vector<std::string> &imageIds)
 {
@@ -604,9 +587,6 @@ UIRenderer::PreparedImages UIRenderer::PrepareAssets(const std::string &manifest
 	return loadedAssets;
 }
 
-/// <summary>新しい画像セットを作成できた場合だけ表示中のセットと入れ替える。</summary>
-/// <param name="images">ワーカーでデコードした画像。</param>
-/// <returns>登録に成功した場合はtrue。</returns>
 bool UIRenderer::UploadAssets(const PreparedImages &images)
 {
 	std::unordered_map<std::string, ImageAsset> next;
@@ -644,7 +624,6 @@ bool UIRenderer::UploadAssets(const PreparedImages &images)
 	return true;
 }
 
-/// <summary>画像キャッシュだけを解放する。</summary>
 void UIRenderer::UnloadAssets()
 {
 	imageAssets.clear();
@@ -664,9 +643,6 @@ bool UIRenderer::CreateTargetBitmaps()
 	return true;
 }
 
-/// <summary>矩形・文字・画像の描画要求を登録順に合成し、透明なUIレイヤーとして画面へ描く。</summary>
-/// <param name="renderer">最終合成に使うDirect3D11レンダラー。</param>
-/// <param name="commands">矩形・文字・画像の描画要求。</param>
 void UIRenderer::Draw(Renderer &renderer, const std::vector<DrawCommand> &commands)
 {
 	if (!initialized || commands.empty())
@@ -804,27 +780,17 @@ void UIRenderer::Draw(Renderer &renderer, const std::vector<DrawCommand> &comman
 	renderer.DrawFullscreenTexture(compositeTextureView.Get(), surfaceWidth, surfaceHeight);
 }
 
-/// <summary>描画リソースが利用可能か返す。</summary>
-/// <returns>初期化済みならtrue。</returns>
 bool UIRenderer::IsInitialized()
 {
 	return initialized;
 }
 
-/// <summary>名前付きUI画像がロード済みか確認する。</summary>
-/// <param name="imageId">画像一覧JSONに登録された画像名。</param>
-/// <returns>描画可能なDirect2Dビットマップがあればtrue。</returns>
 bool UIRenderer::HasImage(std::string_view imageId)
 {
 	const auto image = imageAssets.find(std::string(imageId));
 	return image != imageAssets.end() && image->second.targetBitmap != nullptr;
 }
 
-/// <summary>描画に使うフォントサイズで文字列の横幅を測る。</summary>
-/// <param name="text">測定するUTF-16文字列。</param>
-/// <param name="fontSize">96 DPI基準の文字サイズ。</param>
-/// <param name="bold">太字フォントを測る場合はtrue。</param>
-/// <returns>文字列の横幅。描画前または失敗時は0。</returns>
 float UIRenderer::MeasureText(std::wstring_view text, float fontSize, bool bold)
 {
 	if (!initialized || text.empty())

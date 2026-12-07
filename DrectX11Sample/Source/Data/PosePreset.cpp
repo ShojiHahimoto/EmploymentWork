@@ -305,8 +305,6 @@ namespace
 	}
 }
 
-/// <summary>保存済みプリセット ID の一覧を assets/PosePreset から取得する。</summary>
-/// <returns>拡張子なしのプリセット ID 一覧。</returns>
 std::vector<std::string> PosePresetStore::ListPresetIds()
 {
 	std::vector<std::string> presetIds;
@@ -333,17 +331,15 @@ std::vector<std::string> PosePresetStore::ListPresetIds()
 		presetIds.push_back(entry.path().stem().string());
 	}
 
+	// ファイルの列挙順に依存しないよう、IDを整列して重複を除く。
 	std::sort(presetIds.begin(), presetIds.end());
 	presetIds.erase(std::unique(presetIds.begin(), presetIds.end()), presetIds.end());
 	return presetIds;
 }
 
-/// <summary>指定 ID の姿勢プリセットを読み込む。</summary>
-/// <param name="presetId">assets/PosePreset 配下の拡張子なし ID。</param>
-/// <param name="outPreset">読み込んだプリセットの書き込み先。</param>
-/// <returns>読み込みに成功した場合は true。</returns>
 bool PosePresetStore::LoadPreset(const std::string& presetId, PosePresetData& outPreset)
 {
+	// 対象ファイルを解決し、JSONのルートがオブジェクトなら出力を組み立てる。
 	std::filesystem::path presetPath;
 	if (!ResolvePresetPath(presetId, presetPath))
 	{
@@ -361,6 +357,7 @@ bool PosePresetStore::LoadPreset(const std::string& presetId, PosePresetData& ou
 	outPreset.presetId = GetString(root, "presetId", presetId);
 	outPreset.displayName = GetString(root, "displayName", outPreset.presetId);
 
+	// 名前がある部位だけを対象に、Quaternionを優先してローカル回転を読み込む。
 	const JsonValue* bones = root.Find("bones");
 	if (bones && bones->IsArray())
 	{
@@ -382,6 +379,7 @@ bool PosePresetStore::LoadPreset(const std::string& presetId, PosePresetData& ou
 			}
 			else
 			{
+				// 旧形式のEuler角は、適用時に使うQuaternionへ変換して保持する。
 				const JsonValue* rotation = boneValue.Find("rotationEulerDegrees");
 				if (!bone.boneName.empty() && rotation && rotation->IsObject())
 				{
@@ -396,10 +394,6 @@ bool PosePresetStore::LoadPreset(const std::string& presetId, PosePresetData& ou
 	return !outPreset.bones.empty();
 }
 
-/// <summary>姿勢プリセットを assets/PosePreset 配下へ保存する。</summary>
-/// <param name="presetId">保存先の拡張子なし ID。</param>
-/// <param name="preset">保存するプリセット。</param>
-/// <returns>保存に成功した場合は true。</returns>
 bool PosePresetStore::SavePreset(const std::string& presetId, const PosePresetData& preset)
 {
 	if (!IsValidPresetId(presetId))
@@ -408,6 +402,7 @@ bool PosePresetStore::SavePreset(const std::string& presetId, const PosePresetDa
 		return false;
 	}
 
+	// IDから保存先を決め、新規保存に必要な親フォルダを作る。
 	const std::filesystem::path savePath = CreatePresetPath(presetId);
 	std::error_code errorCode;
 	std::filesystem::create_directories(savePath.parent_path(), errorCode);
@@ -417,6 +412,7 @@ bool PosePresetStore::SavePreset(const std::string& presetId, const PosePresetDa
 		return false;
 	}
 
+	// 表示名と各部位の回転を組み立てる。回転の書き出しはQuaternionに統一する。
 	std::ostringstream json;
 	json << std::fixed << std::setprecision(3);
 	json << "{\n";
@@ -437,6 +433,7 @@ bool PosePresetStore::SavePreset(const std::string& presetId, const PosePresetDa
 	json << (preset.bones.empty() ? "]\n" : "\n  ]\n");
 	json << "}\n";
 
+	// UTF-8のBOMを先頭に付けて、組み立てたJSONを書き出す。
 	std::ofstream file(savePath, std::ios::binary);
 	if (!file)
 	{
@@ -451,10 +448,9 @@ bool PosePresetStore::SavePreset(const std::string& presetId, const PosePresetDa
 	return true;
 }
 
-/// <summary>新規保存に使う ASCII の安全なプリセット ID を作成する。</summary>
-/// <returns>既存ファイルと衝突しない pose_XXXX 形式の ID。</returns>
 std::string PosePresetStore::CreateUniquePresetId()
 {
+	// 4桁の連番を小さい順に調べ、ファイルが存在しない最初の番号を選ぶ。
 	for (int index = 1; index <= 9999; ++index)
 	{
 		std::ostringstream id;
@@ -468,9 +464,6 @@ std::string PosePresetStore::CreateUniquePresetId()
 	return "pose_overflow";
 }
 
-/// <summary>表示名が既存プリセットと重複しているか確認する。</summary>
-/// <param name="displayName">確認する表示名。</param>
-/// <returns>同じ表示名のプリセットが既に存在する場合は true。</returns>
 bool PosePresetStore::DisplayNameExists(const std::string& displayName)
 {
 	if (displayName.empty())
@@ -478,6 +471,7 @@ bool PosePresetStore::DisplayNameExists(const std::string& displayName)
 		return false;
 	}
 
+	// ファイル名で代用せず、読み込めたプリセットの表示名を比較する。
 	for (const std::string& presetId : ListPresetIds())
 	{
 		PosePresetData preset;
@@ -490,18 +484,12 @@ bool PosePresetStore::DisplayNameExists(const std::string& displayName)
 	return false;
 }
 
-/// <summary>指定 ID のプリセットファイルが既に存在するか確認する。</summary>
-/// <param name="presetId">確認する拡張子なし ID。</param>
-/// <returns>同名プリセットが存在する場合は true。</returns>
 bool PosePresetStore::Exists(const std::string& presetId)
 {
 	std::filesystem::path presetPath;
 	return ResolvePresetPath(presetId, presetPath);
 }
 
-/// <summary>ファイル名として危険な文字を含まないプリセット ID か確認する。</summary>
-/// <param name="presetId">確認するプリセット ID。</param>
-/// <returns>保存 ID として使える場合は true。</returns>
 bool PosePresetStore::IsValidPresetId(const std::string& presetId)
 {
 	if (presetId.empty() || presetId == "." || presetId == "..")

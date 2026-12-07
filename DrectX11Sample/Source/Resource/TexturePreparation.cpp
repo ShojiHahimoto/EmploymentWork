@@ -35,6 +35,7 @@ namespace
 			return E_INVALIDARG;
 		}
 
+		// 画像のメタデータからGPUでsRGBとしてサンプルするか決める。
 		ComPtr<IWICMetadataQueryReader> metadata;
 		if (SUCCEEDED(frame->GetMetadataQueryReader(&metadata)))
 		{
@@ -56,6 +57,7 @@ namespace
 			PropVariantClear(&value);
 		}
 
+		// デコーダーの元形式をRGBA8にそろえ、成功した画像だけを書き戻す。
 		ComPtr<IWICFormatConverter> converter;
 		hr = factory->CreateFormatConverter(&converter);
 		if (FAILED(hr))
@@ -83,10 +85,6 @@ namespace
 	}
 }
 
-/// <summary>COM初期化済みのスレッドで画像をCPUメモリへデコードする。</summary>
-/// <param name="path">画像ファイルのパス。</param>
-/// <param name="image">成功時に更新する画像データ。</param>
-/// <returns>WIC処理の結果。</returns>
 HRESULT TexturePreparation::DecodeFile(const wchar_t *path, Image &image)
 {
 	ComPtr<IWICImagingFactory> factory;
@@ -101,11 +99,6 @@ HRESULT TexturePreparation::DecodeFile(const wchar_t *path, Image &image)
 	return FAILED(hr) ? hr : Decode(factory.Get(), decoder.Get(), image);
 }
 
-/// <summary>COM初期化済みのスレッドでメモリ上の圧縮画像をデコードする。</summary>
-/// <param name="bytes">デコード完了まで有効な入力バイト列。</param>
-/// <param name="size">入力のバイト数。</param>
-/// <param name="image">成功時に更新する画像データ。</param>
-/// <returns>WIC処理の結果。</returns>
 HRESULT TexturePreparation::DecodeMemory(const uint8_t *bytes, UINT size, Image &image)
 {
 	if (!bytes || !size)
@@ -138,11 +131,6 @@ HRESULT TexturePreparation::DecodeMemory(const uint8_t *bytes, UINT size, Image 
 	return FAILED(hr) ? hr : Decode(factory.Get(), decoder.Get(), image);
 }
 
-/// <summary>デコード済み画像から描画用テクスチャを作成する。</summary>
-/// <param name="device">登録先のDirect3Dデバイス。</param>
-/// <param name="image">CPU側のRGBA画像。</param>
-/// <param name="view">作成したビューの受け取り先。</param>
-/// <returns>Direct3D処理の結果。</returns>
 HRESULT TexturePreparation::Upload(ID3D11Device *device, const Image &image, ID3D11ShaderResourceView **view)
 {
 	if (!device || !view || image.pixels.empty())
@@ -150,6 +138,7 @@ HRESULT TexturePreparation::Upload(ID3D11Device *device, const Image &image, ID3
 		return E_INVALIDARG;
 	}
 
+	// RGBAの行幅と色形式を指定し、シェーダーが参照できるテクスチャを作る。
 	D3D11_TEXTURE2D_DESC desc{};
 	desc.Width = image.width;
 	desc.Height = image.height;

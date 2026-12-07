@@ -19,21 +19,12 @@ namespace
 	constexpr int LoadingDotCount = 10;
 }
 
-/// <summary>
-/// SceneManager の唯一のインスタンスを取得する。
-/// </summary>
-/// <returns>SceneManager の参照。</returns>
 SceneManager& SceneManager::GetInstance()
 {
 	static SceneManager instance;
 	return instance;
 }
 
-/// <summary>ロード・保存ワーカーと画面サイズを登録する。</summary>
-/// <param name="worker">Game が起動・停止を管理するロードワーカー。</param>
-/// <param name="writer">Game が起動・停止を管理する保存専用ワーカー。</param>
-/// <param name="width">初期画面幅。</param>
-/// <param name="height">初期画面高さ。</param>
 void SceneManager::Initialize(LoadWorker &worker, SaveWorker &writer, int width, int height)
 {
 	loadWorker = &worker;
@@ -42,10 +33,6 @@ void SceneManager::Initialize(LoadWorker &worker, SaveWorker &writer, int width,
 	this->height = height;
 }
 
-/// <summary>
-/// 次のシーンを予約し、暗転を開始する。
-/// </summary>
-/// <param name="nextScene">次に有効化する Scene。</param>
 void SceneManager::RequestChangeScene(std::unique_ptr<Scene> nextScene)
 {
 	if (!nextScene || pendingScene || !loadWorker)
@@ -59,11 +46,11 @@ void SceneManager::RequestChangeScene(std::unique_ptr<Scene> nextScene)
 	fade.Start(fade.GetOpacity(), 1, currentScene ? SceneFadeFrames : 0);
 }
 
-/// <summary>暗転後にロード画面へ切り替え、素材を非同期で準備する。</summary>
 void SceneManager::BeginLoading()
 {
 	loadingStarted = true;
 
+	// 遷移先から必要素材を集め、使用できないUI画像と準備済みの共有モデルを外す。
 	SceneLoadRequest request;
 	pendingScene->DescribeLoad(request);
 	if (!GameUI::UIRenderer::IsInitialized())
@@ -77,6 +64,7 @@ void SceneManager::BeginLoading()
 
 	pendingBgmId = request.bgmId;
 
+	// 準備対象がある場合だけ遷移優先度でワーカーへ渡し、完了を取得できるようにする。
 	if (!request.bgmId.empty() || !request.models.empty() || !request.textures.empty() || !request.optionalTextures.empty() || !request.characterFolders.empty() ||
 		!request.motionIds.empty() || request.prepareScene || !request.uiImageIds.empty() || !request.effectIds.empty())
 	{
@@ -93,9 +81,6 @@ void SceneManager::BeginLoading()
 	}
 }
 
-/// <summary>モデルと画像をGPUやシーンに触れずに読み込む。</summary>
-/// <param name="request">次のシーンに必要な素材一覧。</param>
-/// <returns>準備済みの素材。必須素材の読み込み失敗時は空。</returns>
 std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const SceneLoadRequest &request)
 {
 	PreparedAssets result;
@@ -113,7 +98,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		}
 	}
 
-	//モデルを読み込む
+	// モデルをCPU側で読み込み、必須モデルを準備できなければ遷移用の結果を返さない。
 	for (const auto &model : request.models)
 	{
 		PreparedModelData data;
@@ -128,7 +113,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		result.models.emplace_back(model, std::move(data));
 	}
 
-	//画像を読み込む
+	// 必須画像を起点に、任意画像とエミッターが参照する画像を重複なく集める。
 	auto texturePaths = request.textures;
 	for (const auto& path : request.optionalTextures)
 	{
@@ -157,6 +142,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		result.effects.emplace(id, std::move(effect));
 	}
 
+	// 画像をデコードし、必須画像の失敗だけを準備全体の失敗として扱う。
 	for (const auto &path : texturePaths)
 	{
 		TexturePreparation::Image image;
@@ -177,7 +163,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		result.textures.emplace_back(path, std::move(image));
 	}
 
-	//キャラクターを読み込む
+	// 同じフォルダは一度だけ読み込み、欠落がある場合も取得済みの項目を保持する。
 	for (const auto &folder : request.characterFolders)
 	{
 		if (result.characters.contains(folder))
@@ -211,7 +197,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		result.motions.emplace(id, std::move(motion));
 	};
 
-	//モーションを読み込む
+	// 明示されたモーションに加え、キャラクターの割り当て技が使うモーションを先読みする。
 	for (const auto &id : request.motionIds)
 	{
 		prepareMotion(id);
@@ -227,6 +213,7 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 
 	if (request.prepareScene)
 	{
+		// シーン固有の準備で追加されたモーションも読み、結果の反映はメイン側に渡す。
 		auto prepared = request.prepareScene();
 		for (const auto &id : prepared.motionIds)
 		{
@@ -236,15 +223,12 @@ std::optional<SceneManager::PreparedAssets> SceneManager::PrepareAssets(const Sc
 		result.applySceneData = std::move(prepared.apply);
 	}
 
-	//読み込み結果を返す
 	return result;
 }
 
-/// <summary>準備済み素材をGPU登録し、次のシーンまたは共通モデルキャッシュへ渡す。</summary>
-/// <param name="assets">ワーカーから受け取ったCPUデータ。</param>
-/// <returns>必須素材のGPU登録に成功した場合はtrue。</returns>
 bool SceneManager::PublishAssets(PreparedAssets &&assets)
 {
+	// メイン側でモデルをGPUに登録し、共用モデルとシーン専用モデルを振り分ける。
 	auto *device = Renderer::GetDevice();
 	std::vector<std::pair<std::string, std::unique_ptr<ModelResource>>> sharedPlayers;
 
@@ -266,6 +250,7 @@ bool SceneManager::PublishAssets(PreparedAssets &&assets)
 		}
 	}
 
+	// デコード済み画像からシェーダー用ビューを作り、遷移先のパス参照へ登録する。
 	for (const auto &[path, image] : assets.textures)
 	{
 		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
@@ -282,6 +267,7 @@ bool SceneManager::PublishAssets(PreparedAssets &&assets)
 		ModelResourceManager::RegisterPreparedPlayer(key, std::move(model));
 	}
 
+	// 読み込み済み定義を引き渡してから、シーン固有のデータを反映する。
 	pendingScene->sceneCharacters = std::move(assets.characters);
 	pendingScene->sceneMotions = std::move(assets.motions);
 	pendingScene->sceneEffects = std::move(assets.effects);
@@ -295,6 +281,7 @@ bool SceneManager::PublishAssets(PreparedAssets &&assets)
 		return false;
 	}
 
+	// BGMを再生可能に登録する。登録できない場合もシーン遷移は続行する。
 	if (!pendingBgmId.empty() &&
 		!SoundManager::GetInstance().RegisterSound(pendingBgmId, std::move(assets.bgm), true, true))
 	{
@@ -304,11 +291,9 @@ bool SceneManager::PublishAssets(PreparedAssets &&assets)
 	return true;
 }
 
-/// <summary>
-/// 予約されている Scene 切り替えを適用し、旧 Scene の終了処理と新 Scene の開始処理を行う。
-/// </summary>
 void SceneManager::ApplyPendingSceneChange()
 {
+	// 黒いロード画面が一度描画されてから、予約済みの遷移を進める。
 	if (transition != Transition::Loading || !pendingScene || !loadingDrawn)
 	{
 		return;
@@ -319,6 +304,7 @@ void SceneManager::ApplyPendingSceneChange()
 		BeginLoading();
 	}
 
+	// 素材の準備を待つ間はこのフレームを抜け、完了したらメイン側へ登録する。
 	const bool loadHadAssets = preparedAssets.valid();
 	if (loadHadAssets)
 	{
@@ -340,6 +326,7 @@ void SceneManager::ApplyPendingSceneChange()
 
 		if (!published)
 		{
+			// 遷移先を破棄し、旧シーンのBGMと画面を復帰させる。
 			DebugLog("[Loading] Scene transition canceled.");
 			pendingScene.reset();
 			pendingBgmId.clear();
@@ -355,6 +342,7 @@ void SceneManager::ApplyPendingSceneChange()
 		GameUI::UIRenderer::UnloadAssets();
 	}
 
+	// 遷移元の終了処理を済ませてから、新しいシーンへ所有権を移す。
 	if (currentScene)
 	{
 		currentScene->Exit();
@@ -366,47 +354,34 @@ void SceneManager::ApplyPendingSceneChange()
 	currentScene->loadWorker = loadWorker;
 	currentScene->saveWorker = saveWorker;
 
+	// 最新サイズでシーンを初期化し、BGMを再生してからフェードインする。
 	currentScene->OnResize(width, height);
 	currentScene->Enter();
 	SoundManager::GetInstance().PlayBGM(currentBgmId);
 	BeginFadeIn();
 }
 
-/// <summary>ロード画面を閉じ、現在のシーンを黒から表示する。</summary>
 void SceneManager::BeginFadeIn()
 {
 	transition = Transition::FadeIn;
 	FadeManager::GetInstance().Start(1, 0, SceneFadeFrames);
 }
 
-/// <summary>
-/// 現在有効な Scene を取得する。
-/// </summary>
-/// <returns>現在の Scene。存在しない場合は nullptr。</returns>
 Scene* SceneManager::GetCurrentScene()
 {
 	return currentScene.get();
 }
 
-/// <summary>
-/// 現在有効な Scene を読み取り専用で取得する。
-/// </summary>
-/// <returns>現在の Scene。存在しない場合は nullptr。</returns>
 const Scene* SceneManager::GetCurrentScene() const
 {
 	return currentScene.get();
 }
 
-/// <summary>
-/// 現在有効な Scene が存在するか確認する。
-/// </summary>
-/// <returns>Scene が存在すれば true。</returns>
 bool SceneManager::HasScene() const
 {
 	return currentScene != nullptr;
 }
 
-/// <summary>フェードを一度進め、暗転とロードが済んだらシーンの更新を再開する。</summary>
 void SceneManager::Update()
 {
 	auto& fade = FadeManager::GetInstance();
@@ -415,6 +390,7 @@ void SceneManager::Update()
 	switch (transition)
 	{
 	case Transition::FadeOut:
+		// 完全に暗転してからロード表示に切り替え、ロード中は無音にする。
 		if (fade.IsFinished())
 		{
 			transition = Transition::Loading;
@@ -428,6 +404,7 @@ void SceneManager::Update()
 		loadingFrame = (loadingFrame + 1) % (LoadingDotCount * 5);
 		break;
 	case Transition::FadeIn:
+		// フェードイン中も新シーンは通常どおり更新し、演出終了時に遷移状態だけを解除する。
 		if (fade.IsFinished())
 		{
 			transition = Transition::None;
@@ -442,10 +419,6 @@ void SceneManager::Update()
 	}
 }
 
-/// <summary>
-/// 現在の Scene の描画処理を呼び出す。
-/// </summary>
-/// <param name="renderer">Scene 描画に使う Renderer。</param>
 void SceneManager::Draw(Renderer& renderer)
 {
 	if (transition == Transition::Loading)
@@ -462,8 +435,6 @@ void SceneManager::Draw(Renderer& renderer)
 	}
 }
 
-/// <summary>黒背景にロード中の文字と時計回りのインジケーターを描画する。</summary>
-/// <param name="renderer">文字の描画に使うレンダラー。</param>
 void SceneManager::DrawLoadingScreen(Renderer& renderer) const
 {
 	using DirectX::SimpleMath::Color;
@@ -502,11 +473,6 @@ void SceneManager::DrawLoadingScreen(Renderer& renderer) const
 	GameUI::UIRenderer::Draw(renderer, {label});
 }
 
-/// <summary>
-/// ウィンドウサイズ変更を現在の Scene に通知する。
-/// </summary>
-/// <param name="width">新しい幅。</param>
-/// <param name="height">新しい高さ。</param>
 void SceneManager::OnResize(int width, int height)
 {
 	this->width = width;
@@ -523,9 +489,6 @@ void SceneManager::OnResize(int width, int height)
 	}
 }
 
-/// <summary>
-/// 予約 Scene と現在 Scene を破棄し、現在 Scene があれば終了処理を呼ぶ。
-/// </summary>
 void SceneManager::Shutdown()
 {
 	loadWorker = nullptr;
@@ -542,15 +505,11 @@ void SceneManager::Shutdown()
 	}
 }
 
-/// <summary>遷移先の準備または切り替えを待っているか確認する。</summary>
-/// <returns>遷移が予約中ならtrue。</returns>
 bool SceneManager::IsLoading() const
 {
 	return transition != Transition::None;
 }
 
-/// <summary>黒いロード画面を表示中か確認する。</summary>
-/// <returns>ロード中の表示を描いている場合はtrue。</returns>
 bool SceneManager::IsShowingLoadingScreen() const
 {
 	return transition == Transition::Loading;

@@ -11,10 +11,11 @@
 /// </summary>
 struct HitBoxRect2D
 {
-	// Transform の位置を基準にした中心オフセット。FacingDirection に応じて X だけ反転して使う。
+	// オブジェクト原点から矩形中心までの距離。向きに応じてXを反転する。
 	DirectX::SimpleMath::Vector2 offset = DirectX::SimpleMath::Vector2::Zero;
-	// AABB の横幅と縦幅。0 以下の場合は判定やデバッグ描画の対象外にする。
+	// 矩形の全幅と全高。両軸が正のとき判定とデバッグ描画に使う。
 	DirectX::SimpleMath::Vector2 size = DirectX::SimpleMath::Vector2::One;
+	// この矩形を有効な判定候補に含める場合はtrue。
 	bool enabled = true;
 };
 
@@ -23,9 +24,9 @@ struct HitBoxRect2D
 /// </summary>
 struct CurrentAttackData
 {
-	// CharacterAttackDataComponent の slotId と対応する。空文字なら現在攻撃スロットなし。
+	// 実行中の技の割り当て先ID。空文字は実行中の技なし。
 	std::string slotId;
-	// 1vs1 前提なので、同じ攻撃中の多段ヒット防止は相手 ID ではなく bool で管理する。
+	// この攻撃中に相手への接触が確定済みならtrue。再判定の抑止に使う。
 	bool hasHit = false;
 };
 
@@ -34,10 +35,10 @@ struct CurrentAttackData
 /// </summary>
 struct HitBoxComponent : public Component
 {
-	// プレイヤー同士や壁との押し合い、めり込み解消に使う矩形。
+	// プレイヤー間や壁との押し合いに使う矩形。
 	HitBoxRect2D pushBox;
-	// 攻撃を受ける側の当たり判定。しゃがみや姿勢変更時はここを書き換える。
+	// 相手の攻撃との接触を調べる被弾判定。
 	HitBoxRect2D hurtBox;
-	// 攻撃中に参照するスロット情報と、この攻撃が既に当たったかどうか。
+	// 実行中の技スロットと接触済みフラグ。
 	CurrentAttackData currentAttack;
 };

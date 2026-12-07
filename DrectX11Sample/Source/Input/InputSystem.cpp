@@ -97,11 +97,6 @@ namespace Input
 	std::array<PlayerInputState, MaxPlayers> InputSystem::players = {};
 	InputActionState InputSystem::emptyActionState = {};
 
-	/// <summary>
-	/// Button 入力を InputValue の 0/1 値に変換する。
-	/// </summary>
-	/// <param name="pressed">ボタンが押されているかどうか。</param>
-	/// <returns>Button 型の InputValue。</returns>
 	InputValue InputValue::Button(bool pressed)
 	{
 		InputValue value;
@@ -111,11 +106,6 @@ namespace Input
 		return value;
 	}
 
-	/// <summary>
-	/// 1 軸入力を InputValue に変換する。
-	/// </summary>
-	/// <param name="value">1 軸の入力値。</param>
-	/// <returns>Axis1D 型の InputValue。</returns>
 	InputValue InputValue::Axis1D(float value)
 	{
 		InputValue inputValue;
@@ -125,11 +115,6 @@ namespace Input
 		return inputValue;
 	}
 
-	/// <summary>
-	/// 2 軸入力を InputValue に変換する。
-	/// </summary>
-	/// <param name="value">2 軸の入力値。</param>
-	/// <returns>Axis2D 型の InputValue。</returns>
 	InputValue InputValue::Axis2D(const Vector2& value)
 	{
 		InputValue inputValue;
@@ -139,11 +124,6 @@ namespace Input
 		return inputValue;
 	}
 
-	/// <summary>
-	/// 入力値がしきい値を超えているか判定する。
-	/// </summary>
-	/// <param name="threshold">入力中とみなすしきい値。</param>
-	/// <returns>入力が有効なら true。</returns>
 	bool InputValue::IsActive(float threshold) const
 	{
 		switch (type)
@@ -157,10 +137,6 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// 初期状態で使うキーボード / ゲームパッド Binding を作る。
-	/// </summary>
-	/// <returns>Gameplay と UI の既定 Binding 配列。</returns>
 	std::vector<InputBinding> CreateDefaultInputBindings()
 	{
 		std::vector<InputBinding> defaultBindings;
@@ -284,9 +260,6 @@ namespace Input
 		return defaultBindings;
 	}
 
-	/// <summary>
-	/// 入力設定、既定 Binding、Player 割り当てを初期化する。
-	/// </summary>
 	void InputSystem::Initialize()
 	{
 		settings = InputSettings{};
@@ -302,15 +275,14 @@ namespace Input
 		players[1].gamepadIndex = 0;
 	}
 
-	/// <summary>
-	/// 1 フレーム分の入力を取得し、ActionState の Trigger / Press / Release を確定する。
-	/// </summary>
 	void InputSystem::Update()
 	{
+		// 前回の値を退避し、現在値を空にしてからパッドの状態を取得する。
 		UpdatePreviousValues();
 		ClearCurrentValues();
 		UpdateGamepadStates();
 
+		// 現在の操作モードに属する割り当てだけをプレイヤーごとに合成する。
 		for (const InputBinding& binding : bindings)
 		{
 			if (binding.actionMap == currentActionMap)
@@ -319,12 +291,10 @@ namespace Input
 			}
 		}
 
+		// 合成した現在値と前回値を比較し、押下状態と押下・解放の瞬間を確定する。
 		FinalizeActionStates();
 	}
 
-	/// <summary>
-	/// InputSystem が保持する Binding と Player 入力状態を破棄する。
-	/// </summary>
 	void InputSystem::Shutdown()
 	{
 		bindings.clear();
@@ -335,10 +305,6 @@ namespace Input
 		currentActionMap = InputActionMapId::Gameplay;
 	}
 
-	/// <summary>
-	/// ゲーム全体で有効な ActionMap を切り替える。
-	/// </summary>
-	/// <param name="actionMap">切り替え先の ActionMap。</param>
 	void InputSystem::SetActionMap(InputActionMapId actionMap)
 	{
 		if (currentActionMap == actionMap)
@@ -356,21 +322,11 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// 現在有効な ActionMap を取得する。
-	/// </summary>
-	/// <returns>現在の ActionMap。</returns>
 	InputActionMapId InputSystem::GetActionMap()
 	{
 		return currentActionMap;
 	}
 
-	/// <summary>
-	/// 指定 Player の指定 Action 状態を取得する。
-	/// </summary>
-	/// <param name="playerIndex">取得する Player 番号。</param>
-	/// <param name="action">取得する Action ID。</param>
-	/// <returns>ActionState。範囲外の場合は空の状態。</returns>
 	const InputActionState& InputSystem::GetActionState(int playerIndex, InputActionId action)
 	{
 		if (!IsValidPlayerIndex(playerIndex))
@@ -387,11 +343,6 @@ namespace Input
 		return players[playerIndex].actions[actionIndex];
 	}
 
-	/// <summary>
-	/// 指定 Player の全 Action 入力状態を取得する。
-	/// </summary>
-	/// <param name="playerIndex">取得する Player 番号。</param>
-	/// <returns>PlayerInputState。範囲外の場合は Player 0 の状態。</returns>
 	const PlayerInputState& InputSystem::GetPlayerInputState(int playerIndex)
 	{
 		if (!IsValidPlayerIndex(playerIndex))
@@ -402,11 +353,6 @@ namespace Input
 		return players[playerIndex];
 	}
 
-	/// <summary>
-	/// 指定 Player が最後に使用した入力デバイス種別を取得する。
-	/// </summary>
-	/// <param name="playerIndex">取得する Player 番号。</param>
-	/// <returns>最後に有効入力を出したデバイス種別。</returns>
 	InputDeviceType InputSystem::GetLastUsedDeviceType(int playerIndex)
 	{
 		if (!IsValidPlayerIndex(playerIndex))
@@ -417,10 +363,6 @@ namespace Input
 		return players[playerIndex].lastUsedDeviceType;
 	}
 
-	/// <summary>
-	/// InputSystem が使う Binding 一式を差し替える。
-	/// </summary>
-	/// <param name="newBindings">新しく使う Binding 配列。</param>
 	void InputSystem::SetBindings(const std::vector<InputBinding>& newBindings)
 	{
 		bindings = newBindings;
@@ -433,55 +375,31 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// 現在設定されている Binding 一覧を取得する。
-	/// </summary>
-	/// <returns>読み取り専用の Binding 配列。</returns>
 	const std::vector<InputBinding>& InputSystem::GetBindings()
 	{
 		return bindings;
 	}
 
-	/// <summary>
-	/// 入力しきい値などの InputSettings を差し替える。
-	/// </summary>
-	/// <param name="newSettings">新しく使う入力設定。</param>
 	void InputSystem::SetSettings(const InputSettings& newSettings)
 	{
 		settings = newSettings;
 	}
 
-	/// <summary>
-	/// 現在の InputSettings を取得する。
-	/// </summary>
-	/// <returns>読み取り専用の入力設定。</returns>
 	const InputSettings& InputSystem::GetSettings()
 	{
 		return settings;
 	}
 
-	/// <summary>
-	/// InputSystem が確認する XInput ゲームパッドの最大数を取得する。
-	/// </summary>
-	/// <returns>XInput のゲームパッド最大数。</returns>
 	int InputSystem::GetMaxGamepadCount()
 	{
 		return MaxXInputGamepads;
 	}
 
-	/// <summary>
-	/// 指定ゲームパッドが現在接続されているか確認する。
-	/// </summary>
-	/// <param name="gamepadIndex">確認する XInput ゲームパッド番号。</param>
-	/// <returns>接続されていれば true。</returns>
 	bool InputSystem::IsGamepadConnected(int gamepadIndex)
 	{
 		return IsValidGamepadIndex(gamepadIndex) && cachedGamepadConnected[gamepadIndex];
 	}
 
-	/// <summary>
-	/// 今フレーム値を前フレーム値へ退避し、Trigger / Press / Release を初期化する。
-	/// </summary>
 	void InputSystem::UpdatePreviousValues()
 	{
 		for (PlayerInputState& player : players)
@@ -497,9 +415,6 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// Binding 適用前に、今フレームの入力値だけを初期化する。
-	/// </summary>
 	void InputSystem::ClearCurrentValues()
 	{
 		for (PlayerInputState& player : players)
@@ -511,10 +426,6 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// Binding に対応する実デバイス入力を読み、Player の ActionState に反映する。
-	/// </summary>
-	/// <param name="binding">適用する入力 Binding。</param>
 	void InputSystem::ApplyBinding(const InputBinding& binding)
 	{
 		if (!IsValidPlayerIndex(binding.playerIndex))
@@ -527,9 +438,6 @@ namespace Input
 		MergeActionValue(players[binding.playerIndex], binding, ReadBinding(binding), deviceType);
 	}
 
-	/// <summary>共有操作にも機器別操作にも同じ物理割り当てを使う。</summary>
-	/// <param name="binding">読み取る物理入力の割り当て。</param>
-	/// <returns>現在の入力値。</returns>
 	InputValue InputSystem::ReadBinding(const InputBinding& binding)
 	{
 		InputValue value;
@@ -574,9 +482,6 @@ namespace Input
 		return value;
 	}
 
-	/// <summary>共通UIマップから指定した機器の値のみを集める。</summary>
-	/// <param name="gamepadIndex">パッド番号。-1の場合はキーボード。</param>
-	/// <returns>他の機器を合流していないUI入力値。</returns>
 	PlayerInputState InputSystem::ReadDeviceUIActions(int gamepadIndex, bool allowDuringGameplay)
 	{
 		PlayerInputState result{};
@@ -586,6 +491,7 @@ namespace Input
 		}
 
 		const bool keyboard = gamepadIndex == -1;
+		// 共通UIの割り当てから、指定されたキーボードまたはパッドの入力だけを集める。
 		for (const auto& binding : bindings)
 		{
 			if (binding.actionMap != InputActionMapId::UI)
@@ -606,9 +512,6 @@ namespace Input
 		return result;
 	}
 
-	/// <summary>
-	/// XInput のゲームパッド接続状態と入力値を、今フレーム用にまとめて取得する。
-	/// </summary>
 	void InputSystem::UpdateGamepadStates()
 	{
 		for (int gamepadIndex = 0; gamepadIndex < MaxXInputGamepads; ++gamepadIndex)
@@ -620,9 +523,6 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// 前フレーム値と今フレーム値を比較し、全 Action の Trigger / Press / Release を確定する。
-	/// </summary>
 	void InputSystem::FinalizeActionStates()
 	{
 		for (PlayerInputState& player : players)
@@ -645,21 +545,11 @@ namespace Input
 		}
 	}
 
-	/// <summary>
-	/// Player 番号が InputSystem の管理範囲内か確認する。
-	/// </summary>
-	/// <param name="playerIndex">確認する Player 番号。</param>
-	/// <returns>範囲内なら true。</returns>
 	bool InputSystem::IsValidPlayerIndex(int playerIndex)
 	{
 		return playerIndex >= 0 && playerIndex < MaxPlayers;
 	}
 
-	/// <summary>
-	/// Win32 API から指定キーボードキーの現在状態を取得する。
-	/// </summary>
-	/// <param name="key">確認するキーボードキー。</param>
-	/// <returns>押されていれば true。</returns>
 	bool InputSystem::IsKeyboardKeyDown(KeyboardKey key)
 	{
 		if (key == KeyboardKey::None)
@@ -670,22 +560,11 @@ namespace Input
 		return (GetAsyncKeyState(static_cast<int>(key)) & 0x8000) != 0;
 	}
 
-	/// <summary>
-	/// XInput のゲームパッド番号が管理範囲内か確認する。
-	/// </summary>
-	/// <param name="gamepadIndex">確認するゲームパッド番号。</param>
-	/// <returns>範囲内なら true。</returns>
 	bool InputSystem::IsValidGamepadIndex(int gamepadIndex)
 	{
 		return gamepadIndex >= 0 && gamepadIndex < MaxXInputGamepads;
 	}
 
-	/// <summary>
-	/// 指定ゲームパッドの指定ボタンが押されているか確認する。
-	/// </summary>
-	/// <param name="gamepadIndex">XInput のゲームパッド番号。</param>
-	/// <param name="button">確認するボタン。</param>
-	/// <returns>接続されていてボタンが押されていれば true。</returns>
 	bool InputSystem::IsGamepadButtonDown(int gamepadIndex, GamepadButton button)
 	{
 		if (!IsValidGamepadIndex(gamepadIndex) || !cachedGamepadConnected[gamepadIndex])
@@ -713,9 +592,6 @@ namespace Input
 		return (gamepad.wButtons & xinputButton) != 0;
 	}
 
-	/// <summary>指定した機器の左スティックをデッドゾーン適用後の値で取得する。</summary>
-	/// <param name="gamepadIndex">XInputの機器番号。</param>
-	/// <returns>左スティック入力。未接続ならゼロ。</returns>
 	Vector2 InputSystem::GetLeftStick(int gamepadIndex)
 	{
 		GamepadAxis2DBinding binding;
@@ -724,11 +600,6 @@ namespace Input
 		return GetGamepadAxis2D(binding);
 	}
 
-	/// <summary>
-	/// 指定ゲームパッド Binding から Axis2D 入力を取得する。
-	/// </summary>
-	/// <param name="binding">ゲームパッド番号と Axis 入力元を持つ Binding。</param>
-	/// <returns>接続されていれば Axis2D、未接続なら Zero。</returns>
 	Vector2 InputSystem::GetGamepadAxis2D(const GamepadAxis2DBinding& binding)
 	{
 		if (!IsValidGamepadIndex(binding.gamepadIndex) || !cachedGamepadConnected[binding.gamepadIndex])
@@ -755,6 +626,7 @@ namespace Input
 			return axis;
 		}
 
+		// スティックの生値を正規化し、入力の大きさに対してデッドゾーンを適用する。
 		const bool useRightStick = binding.source == GamepadAxis2DSource::RightStick;
 		const SHORT rawX = useRightStick ? gamepad.sThumbRX : gamepad.sThumbLX;
 		const SHORT rawY = useRightStick ? gamepad.sThumbRY : gamepad.sThumbLY;
@@ -763,13 +635,6 @@ namespace Input
 		return ApplyRadialDeadZone(rawAxis, settings.axisDeadZone);
 	}
 
-	/// <summary>
-	/// 複数 Binding が同じ Action に割り当てられている場合に、入力値を合成する。
-	/// </summary>
-	/// <param name="player">入力値を反映する PlayerInputState。</param>
-	/// <param name="binding">値の反映先 Action を持つ Binding。</param>
-	/// <param name="value">合成する入力値。</param>
-	/// <param name="deviceType">この入力値を発生させたデバイス種別。</param>
 	void InputSystem::MergeActionValue(PlayerInputState& player, const InputBinding& binding, const InputValue& value, InputDeviceType deviceType)
 	{
 		const size_t actionIndex = static_cast<size_t>(binding.action);

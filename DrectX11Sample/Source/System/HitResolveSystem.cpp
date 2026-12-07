@@ -197,7 +197,7 @@ namespace
 	}
 
 	/// <summary>
-	/// 同一フレーム内に攻撃側と防御側が入れ替わったヒット結果があるか確認する。
+	/// 相打ちを判定する。同一フレーム内に相手側からの攻撃結果があるか確認する。
 	/// </summary>
 	/// <param name="results">HitCollisionSystem が収集した同一フレームのヒット結果一覧。</param>
 	/// <param name="target">相打ち判定したいヒット結果。</param>
@@ -236,10 +236,9 @@ namespace
 	}
 }
 
-/// <summary>HitCollisionSystem が収集したヒット結果を、State や HitBox の結果へ確定する。</summary>
-/// <param name="world">ヒット結果と Component を保持する World。</param>
 void HitResolveSystem::Update(World& world)
 {
+	// 同一フレームの打撃と投げをまとめて参照できるよう、接触結果を取得する。
 	const std::vector<HitCollisionResult> results = world.GetHitCollisionResults();
 	if (results.empty())
 	{
@@ -247,6 +246,7 @@ void HitResolveSystem::Update(World& world)
 		return;
 	}
 
+	// 硬直で攻撃情報が解除される前に、成立した打撃をまとめて接触済みにする。
 	for (const HitCollisionResult& result : results)
 	{
 		if (!result.isThrow)
@@ -262,6 +262,7 @@ void HitResolveSystem::Update(World& world)
 			continue;
 		}
 
+		// 打撃のガード、相打ち、ダメージを判定し、硬直を適用する前の接地状態を控える。
 		const GuardType guardType = ResolveGuardType(world, result);
 		const bool guarded = guardType != GuardType::None;
 		const bool mutualHit = !guarded && HasMutualHitResult(results, result);
@@ -285,6 +286,7 @@ void HitResolveSystem::Update(World& world)
 			" hitbox=",
 			result.hitboxIndex);
 
+		// ガード判定に応じたダメージと演出を反映し、防御側を対応する硬直へ移す。
 		ApplyDamage(world, result.defenderId, resolvedDamage);
 		HitStopSystem::RequestFromResolvedHit(world, result, guarded, mutualHit);
 		world.RequestEffectSpawn(
@@ -302,9 +304,11 @@ void HitResolveSystem::Update(World& world)
 			ApplyHitstun(world, result.defenderId, result.hitstunFrames);
 		}
 
+		// 移動や吹き飛びは、被弾前の接地状態を添えて後続システムへ渡す。
 		QueueHitReaction(world, result, guarded, defenderWasGrounded);
 	}
 
+	// 同じ二人の間で打撃と投げが重なったら打撃を優先する。
 	for (const auto& candidate : results)
 	{
 		if (!candidate.isThrow)
@@ -326,6 +330,7 @@ void HitResolveSystem::Update(World& world)
 			continue;
 		}
 
+		// 逆方向にも投げが成立したかを調べ、最初の有効候補を投げシステムへ渡す。
 		const bool mutual = std::any_of(results.begin(), results.end(), [&candidate](const auto& other)
 		{
 			return other.isThrow && other.attackerId == candidate.defenderId && other.defenderId == candidate.attackerId;
@@ -337,11 +342,6 @@ void HitResolveSystem::Update(World& world)
 	world.ClearHitCollisionResults();
 }
 
-/// <summary>
-/// 攻撃側の currentAttack に、今回の攻撃が既にヒット済みであることを記録する。
-/// </summary>
-/// <param name="world">攻撃側 HitBoxComponent を取得する World。</param>
-/// <param name="attackerId">攻撃側 GameObject ID。</param>
 void HitResolveSystem::MarkAttackAsHit(World& world, GameObjectId attackerId)
 {
 	HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(attackerId);
@@ -353,15 +353,9 @@ void HitResolveSystem::MarkAttackAsHit(World& world, GameObjectId attackerId)
 	hitBox->currentAttack.hasHit = true;
 }
 
-/// <summary>
-/// 防御側 HP を攻撃力分だけ減算し、0 未満にならないように丸める。
-/// </summary>
-/// <param name="world">防御側 HealthComponent を取得する World。</param>
-/// <param name="defenderId">防御側 GameObject ID。</param>
-/// <param name="damage">減算する攻撃力。</param>
 void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int damage)
 {
-	// 決着後にHPを変えない。
+	// ダメージが正で対戦結果が未確定のときだけHPに反映する。
 	if (damage <= 0 || world.HasBattleResult())
 	{
 		return;
@@ -373,6 +367,7 @@ void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int da
 		return;
 	}
 
+	// 実HPは0を下限とし、この時点の残量をログに出す。
 	health->currentHp -= damage;
 	if (health->currentHp < 0)
 	{
@@ -388,10 +383,6 @@ void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int da
 		health->maxHp);
 }
 
-/// <summary>黄色ゲージに直前のHPを残す状態か判定する。</summary>
-/// <param name="world">対戦中の選手と投げの状態。</param>
-/// <param name="playerId">対象の選手。</param>
-/// <returns>黄色を保持するならtrue。</returns>
 bool HitResolveSystem::ShouldHoldDamage(const World& world, GameObjectId playerId)
 {
 	const auto* state = world.GetComponent<StateComponent>(playerId);
@@ -400,6 +391,7 @@ bool HitResolveSystem::ShouldHoldDamage(const World& world, GameObjectId playerI
 		return false;
 	}
 
+	// 硬直・ダウンでは被弾前のゲージを残し、投げ拘束では成立中の被投げ側だけ残す。
 	const auto& pair = world.throwPair;
 	switch (state->currentActionState)
 	{
@@ -416,10 +408,9 @@ bool HitResolveSystem::ShouldHoldDamage(const World& world, GameObjectId playerI
 	}
 }
 
-/// <summary>黄色表示が終わった選手のHPを全回復する。</summary>
-/// <param name="world">トレーニング中の対戦World。</param>
 void HitResolveSystem::RestoreTrainingHealth(World& world)
 {
+	// 被弾中の表示を保持する枠を除き、現在HPを最大値へ戻す。
 	for (int side = 0; side < World::BattlePlayerCount; ++side)
 	{
 		const auto id = world.GetBattlePlayerId(side);
@@ -431,14 +422,9 @@ void HitResolveSystem::RestoreTrainingHealth(World& world)
 	}
 }
 
-/// <summary>
-/// 防御側を被弾状態へ遷移させ、実行中の攻撃情報を消す。
-/// </summary>
-/// <param name="world">防御側 Component を取得する World。</param>
-/// <param name="defenderId">防御側 GameObject ID。</param>
-/// <param name="hitstunFrames">Hitstun を維持するフレーム数。</param>
 void HitResolveSystem::ApplyHitstun(World& world, GameObjectId defenderId, int hitstunFrames)
 {
+	// 接地中の縦追従を解除し、被弾硬直のフレーム管理を初期化する。
 	StateComponent* state = world.GetComponent<StateComponent>(defenderId);
 	if (state)
 	{
@@ -453,6 +439,7 @@ void HitResolveSystem::ApplyHitstun(World& world, GameObjectId defenderId, int h
 		state->hitstunRequested = false;
 	}
 
+	// 防御側が実行中だった攻撃を解除する。
 	HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(defenderId);
 	if (hitBox)
 	{
@@ -461,19 +448,13 @@ void HitResolveSystem::ApplyHitstun(World& world, GameObjectId defenderId, int h
 	}
 }
 
-/// <summary>
-/// 防御側をガード硬直状態へ遷移させ、実行中の攻撃情報を消す。
-/// </summary>
-/// <param name="world">防御側 Component を取得する World。</param>
-/// <param name="defenderId">防御側 GameObject ID。</param>
-/// <param name="guardstunFrames">ガード硬直を維持するフレーム数。</param>
-/// <param name="guardType">立ち/しゃがみのどちらのガード硬直に入れるか。</param>
 void HitResolveSystem::ApplyGuardstun(
 	World& world,
 	GameObjectId defenderId,
 	int guardstunFrames,
 	GuardType guardType)
 {
+	// 成立した立ち・しゃがみガードに対応する硬直を先頭から開始する。
 	StateComponent* state = world.GetComponent<StateComponent>(defenderId);
 	if (state)
 	{
@@ -486,6 +467,7 @@ void HitResolveSystem::ApplyGuardstun(
 		state->hitstunRequested = false;
 	}
 
+	// ガード硬直に持ち越さないよう、実行中の攻撃を解除する。
 	HitBoxComponent* hitBox = world.GetComponent<HitBoxComponent>(defenderId);
 	if (hitBox)
 	{
@@ -494,19 +476,13 @@ void HitResolveSystem::ApplyGuardstun(
 	}
 }
 
-/// <summary>
-/// 確定済みのヒットまたはガードから、位置補正や吹き飛び用の被弾反応リクエストを作る。
-/// </summary>
-/// <param name="world">リクエストを蓄積する World。</param>
-/// <param name="result">HitCollisionSystem が収集した攻撃接触結果。</param>
-/// <param name="guarded">ガードとして解決された場合は true。</param>
-/// <param name="defenderWasGrounded">HitResolve 前の防御側が接地していた場合は true。</param>
 void HitResolveSystem::QueueHitReaction(
 	World& world,
 	const HitCollisionResult& result,
 	bool guarded,
 	bool defenderWasGrounded)
 {
+	// ガード時は通常反応を指定し、移動処理で参照する被弾前の条件を保存する。
 	HitReactionRequest request;
 	request.attackerId = result.attackerId;
 	request.defenderId = result.defenderId;

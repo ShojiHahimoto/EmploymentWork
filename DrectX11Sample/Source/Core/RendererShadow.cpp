@@ -36,8 +36,6 @@ namespace
 	bool shadowReady = false;
 }
 
-/// <summary>シャドウマップと床描画に必要なDirect3Dリソースを作る。</summary>
-/// <returns>生成またはシェーダーコンパイルの結果。</returns>
 HRESULT Renderer::CreateShadowResources()
 {
 	const auto compile = [](const wchar_t *name, const char *entry, const char *target, ID3DBlob **blob)
@@ -179,7 +177,6 @@ HRESULT Renderer::CreateShadowResources()
 	return m_pDevice->CreateBuffer(&buffer, nullptr, &floorBuffer);
 }
 
-/// <summary>シャドウマップと床描画用のGPUリソースを解放する。</summary>
 void Renderer::ReleaseShadowResources()
 {
 	shadowReady = false;
@@ -195,10 +192,6 @@ void Renderer::ReleaseShadowResources()
 	shadowDepth.Reset();
 }
 
-/// <summary>光源視点からモデルの深度を記録し、元の描画先と出力状態を復元する。</summary>
-/// <param name="casters">通常描画と同じワールド・ボーン行列を持つモデル一覧。</param>
-/// <param name="center">光源カメラの注視点。</param>
-/// <param name="coverage">正射影範囲の一辺の長さ。</param>
 void Renderer::DrawShadowMap(std::span<const ShadowCaster> casters, const Vector3 &center, float coverage)
 {
 	shadowReady = false;
@@ -207,12 +200,14 @@ void Renderer::DrawShadowMap(std::span<const ShadowCaster> casters, const Vector
 		return;
 	}
 
+	// 注視点と描画範囲から、光源視点の正射影行列を組み立てる。
 	Vector3 towardLight(0.0f, 0.8f, -0.5f);
 	towardLight.Normalize();
 	const auto lightView = Matrix::CreateLookAt(center + towardLight * LightDistance, center, Vector3::Up);
 	const auto lightProjection = Matrix::CreateOrthographic(coverage, coverage, 1.0f, LightDistance * 2.0f);
 	lightViewProjection = lightView * lightProjection;
 
+	// 深度描画後に戻せるよう、通常描画の出力先とラスタライズ状態を退避する。
 	auto *context = m_pDeviceContext;
 	ComPtr<ID3D11RenderTargetView> oldColor;
 	ComPtr<ID3D11DepthStencilView> oldDepth;
@@ -226,6 +221,7 @@ void Renderer::DrawShadowMap(std::span<const ShadowCaster> casters, const Vector
 	context->RSGetState(oldRasterizer.GetAddressOf());
 	context->RSGetViewports(&viewportCount, oldViewports);
 
+	// 前回の影マップの読み取りを外し、今回は深度の書き込み先として設定する。
 	ID3D11ShaderResourceView *emptyView = nullptr;
 	context->PSSetShaderResources(0, 1, &emptyView);
 	context->OMSetRenderTargets(0, nullptr, shadowDepth.Get());
@@ -241,6 +237,7 @@ void Renderer::DrawShadowMap(std::span<const ShadowCaster> casters, const Vector
 	context->VSSetConstantBuffers(0, 1, &m_pModelConstantBuffer);
 	context->PSSetShader(nullptr, nullptr, 0);
 
+	// 通常描画と同じボーン行列でメッシュを変形し、光源から見た深度を記録する。
 	const UINT stride = sizeof(ModelVertex);
 	const UINT offset = 0;
 	for (const auto &caster : casters)
@@ -267,17 +264,13 @@ void Renderer::DrawShadowMap(std::span<const ShadowCaster> casters, const Vector
 		}
 	}
 
+	// 退避した描画先と状態を戻し、通常描画を続けられるようにする。
 	context->OMSetRenderTargets(1, oldColor.GetAddressOf(), oldDepth.Get());
 	context->OMSetDepthStencilState(oldDepthState.Get(), stencil);
 	context->RSSetState(oldRasterizer.Get());
 	context->RSSetViewports(viewportCount, oldViewports);
 }
 
-/// <summary>描画済みの床にシャドウマップの影だけを合成する。</summary>
-/// <param name="minX">床の左端。</param>
-/// <param name="maxX">床の右端。</param>
-/// <param name="nearZ">床の手前端。</param>
-/// <param name="farZ">床の奥端。</param>
 void Renderer::DrawShadowFloor(float minX, float maxX, float nearZ, float farZ)
 {
 	if (!shadowReady || !floorBuffer)

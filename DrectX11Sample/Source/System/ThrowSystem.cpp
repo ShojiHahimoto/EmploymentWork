@@ -228,7 +228,7 @@ namespace
 
 			locked[role] = true;
 			Vector3 offset = Vector3::Zero;
-			// 役ごとの実移動キーを共通フレームで読む。
+			// 両者の実移動キーを共通フレームで読む。
 			const auto& keys = role == 0 ? slot.attackerMovement : slot.defenderMovement;
 			const auto movement = MovementSystem::SampleAttackMovementOffset(keys, frame);
 			offset = Vector3(movement.x, movement.y, 0.0f);
@@ -240,7 +240,7 @@ namespace
 			// 拘束開始位置に今の移動キーを足す。
 			const float x = positions[role].x;
 			positions[role] = origins[role] + offset;
-			// 各役が壁を越えない補正範囲を求める。
+			// 各者が壁を越えない補正範囲を求める。
 			minShift[role] = x - AvailableSpace(world, ids[role], x, -1.0f) - positions[role].x;
 			maxShift[role] = x + AvailableSpace(world, ids[role], x, 1.0f) - positions[role].x;
 		}
@@ -300,6 +300,7 @@ namespace
 			}
 		}
 
+		//ダメージ処理
 		// 両役が拘束されているフレームだけダメージを適用する。
 		if (locked[0] && locked[1])
 		{
@@ -334,6 +335,7 @@ namespace
 			return;
 		}
 
+		// 成立モーションの移動キーは、この時点の両者の座標を基準にする。
 		pair.phase = ThrowPhase::Executing;
 		pair.frame = 0;
 		pair.attackerStart = TransformSystem::GetLocalPosition(*world.GetTransform(pair.attackerId));
@@ -347,6 +349,7 @@ namespace
 	/// <param name="defender">被投げ側の現在位置。</param>
 	void BeginTech(World& world, const Vector3& attacker, const Vector3& defender)
 	{
+		// 両役の抜け演出のうち長い方に合わせて、共通の拘束時間を決める。
 		auto& pair = world.throwPair;
 		pair.phase = ThrowPhase::TechRecovery;
 		pair.frame = 0;
@@ -358,6 +361,7 @@ namespace
 			SetAction(world, id, PlayerActionState::ThrowLocked);
 		}
 
+		// 現在の並びから離れる方向と壁までの余地を求め、目標の間隔まで両者で距離を分担する。
 		const auto* attackerState = world.GetComponent<StateComponent>(pair.attackerId);
 		const float sign = attacker.x == defender.x
 			? (attackerState->facingDirection == FacingDirection::Right ? 1.0f : -1.0f)
@@ -369,6 +373,7 @@ namespace
 		const float attackerDistance = std::clamp(needed * 0.5f,
 			std::max(0.0f, needed - defenderSpace), std::min(needed, attackerSpace));
 
+		// 抜け演出中の補間に使う開始位置と終了位置を保存する。
 		pair.attackerStart = attacker;
 		pair.defenderStart = defender;
 		pair.attackerEnd = attacker - Vector3(attackerDistance * sign, 0, 0);
@@ -376,12 +381,9 @@ namespace
 	}
 }
 
-/// <summary>打撃との競合に勝った投げを予約し、接触時点の即抜け条件を記録する。</summary>
-/// <param name="world">対象の対戦World。</param>
-/// <param name="contact">採用された投げ接触。</param>
-/// <param name="mutual">双方の投げ判定が届いた場合はtrue。</param>
 void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, bool mutual)
 {
+	// 他の投げが進行中でなく、両者の状態と成立スロットが揃った場合だけ予約する。
 	auto& pair = world.throwPair;
 	const auto* data = world.GetCommonThrow();
 	const auto* defender = world.GetComponent<StateComponent>(contact.defenderId);
@@ -398,6 +400,7 @@ void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, 
 	pair.attackerId = contact.attackerId;
 	pair.slotId = attacker->throwSlotId;
 	pair.defenderId = contact.defenderId;
+	// 相手の投げが発生・持続の終わりより前なら即抜けにし、相互抜けかも記録する。
 	const bool defenderCanTechImmediately = defender->currentActionState == PlayerActionState::ThrowStartup
 		&& defender->actionFrame < GetAttackActiveEndFrameExclusive(data->frame);
 	const bool simultaneousInput = defenderCanTechImmediately && attacker
@@ -407,18 +410,16 @@ void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, 
 	pair.duration = data->throwTechFrames;
 }
 
-/// <summary>投げ抜け受付と後退を、両者に共通のフレームで進める。</summary>
-/// <param name="world">対象の対戦World。</param>
 void ThrowSystem::Update(World& world)
 {
-	//投げ状態を取得
+	// 投げが予約または進行中の場合だけ、ペアの処理を進める。
 	auto& pair = world.throwPair;
 	if (pair.phase == ThrowPhase::None)
 	{
 		return;
 	}
 
-	//コンポーネント取得
+	// どちらかの座標や行動状態が失われたら、残った拘束を解除する。
 	auto* attacker = world.GetTransform(pair.attackerId);
 	auto* defender = world.GetTransform(pair.defenderId);
 	const auto* attackerState = world.GetComponent<StateComponent>(pair.attackerId);
@@ -429,6 +430,7 @@ void ThrowSystem::Update(World& world)
 		return;
 	}
 
+	// 成立演出では共通フレームを一つ進め、移動・ダメージ・解放を反映する。
 	if (pair.phase == ThrowPhase::Executing)
 	{
 		++pair.frame;
@@ -439,21 +441,18 @@ void ThrowSystem::Update(World& world)
 	const auto attackerPosition = TransformSystem::GetLocalPosition(*attacker);
 	const auto defenderPosition = TransformSystem::GetLocalPosition(*defender);
 
-	//投げが発生した場合処理する
+	// 接触予約を即抜け、または掴み待機へ切り替える。
 	if (pair.phase == ThrowPhase::Pending)
 	{
-		//両者が同フレームで投げ入力をしていた場合そのまま投げ抜けに進む
 		if (pair.immediateTech)
 		{
 			BeginTech(world, attackerPosition, defenderPosition);
 		}
 		else
 		{
-			//投げの進行度合いを投げ抜け受け付け中にする
+			// 被投げ側を掴み位置へ寄せ、受付中は両者の操作を拘束する。
 			pair.phase = ThrowPhase::TechWindow;
-			//掴まれた側の座標を補正する
 			MoveDefenderIntoGrab(world, attackerPosition.x, *defender);
-			//投げを行うために、両者の状態を書き換える
 			SetAction(world, pair.attackerId, PlayerActionState::ThrowLocked);
 			SetAction(world, pair.defenderId, PlayerActionState::ThrowLocked);
 			if (pair.duration == 0)
@@ -464,15 +463,13 @@ void ThrowSystem::Update(World& world)
 		return;
 	}
 
-	//投げ抜け受付中
+	// 最終受付フレームでも、時間切れより入力を先に判定する。
 	if (pair.phase == ThrowPhase::TechWindow)
 	{
-		//投げ入力があったら投げ抜けに進む
 		if (HasTechInput(world, pair.defenderId))
 		{
 			BeginTech(world, attackerPosition, defenderPosition);
 		}
-		//猶予フレームが終わったら投げに進む
 		else if (++pair.frame >= pair.duration)
 		{
 			BeginThrow(world);
@@ -481,6 +478,7 @@ void ThrowSystem::Update(World& world)
 	}
 
 	++pair.frame;
+	// 投げ抜け後の間隔を減速する補間で広げ、演出時間が終わったら拘束を解除する。
 	const float t = std::min(1.0f, static_cast<float>(pair.frame) / std::max(1, pair.duration - 1));
 	const float remaining = 1.0f - t;
 	const float eased = 1.0f - remaining * remaining;
@@ -492,10 +490,9 @@ void ThrowSystem::Update(World& world)
 	}
 }
 
-/// <summary>決着後は成立済みの投げと投げ抜け後退だけを進める。</summary>
-/// <param name="world">対象の対戦World。</param>
 void ThrowSystem::UpdateAfterRoundEnd(World& world)
 {
+	// 決着後は新たな成立へ進めず、すでに実行中の演出だけを完了させる。
 	const auto phase = world.throwPair.phase;
 	if (phase == ThrowPhase::Pending || phase == ThrowPhase::TechWindow)
 	{
@@ -506,9 +503,6 @@ void ThrowSystem::UpdateAfterRoundEnd(World& world)
 	Update(world);
 }
 
-/// <summary>投げ側の解放時点で左右が入れ替わるか、移動キーと壁補正から予測する。</summary>
-/// <param name="world">成立中の投げペアを持つWorld。</param>
-/// <returns>投げ開始時と終了時の左右順が逆ならtrue。</returns>
 bool ThrowSystem::PredictAttackerExitSwap(const World& world)
 {
 	const auto& pair = world.throwPair;
@@ -520,7 +514,7 @@ bool ThrowSystem::PredictAttackerExitSwap(const World& world)
 		return false;
 	}
 
-	// 現在位置より先の移動だけを計算する。投げモーション（もしくは投げられモーション）が終わっている場合は現在位置に残す。
+	// 実座標は変更せず、解放予定フレームまで移動を計算する。すでに解放した役は現在位置を使う。
 	Vector3 positions[] = {TransformSystem::GetLocalPosition(*attacker), TransformSystem::GetLocalPosition(*defender)};
 	for (int frame = pair.frame + 1; frame <= motion->totalFrames; ++frame)
 	{
@@ -533,10 +527,6 @@ bool ThrowSystem::PredictAttackerExitSwap(const World& world)
 	return startGap * (positions[1].x - positions[0].x) < 0.0f;
 }
 
-/// <summary>投げのフェーズと担当に合う汎用モーションIDを取得する。</summary>
-/// <param name="world">対象の対戦World。</param>
-/// <param name="playerId">再生するプレイヤー。</param>
-/// <returns>投げに参加していなければnullptr。</returns>
 const char* ThrowSystem::GetMotionId(const World& world, GameObjectId playerId)
 {
 	const auto& pair = world.throwPair;
@@ -546,6 +536,7 @@ const char* ThrowSystem::GetMotionId(const World& world, GameObjectId playerId)
 		return nullptr;
 	}
 
+	// 投げの段階と担当から、受付・成立・抜けのいずれかのモーションを選ぶ。
 	if (pair.phase == ThrowPhase::TechWindow)
 	{
 		return attacker ? WaitMotion : CaughtMotion;

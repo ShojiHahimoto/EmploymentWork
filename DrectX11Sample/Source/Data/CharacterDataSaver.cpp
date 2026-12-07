@@ -237,16 +237,6 @@ namespace
 	}
 }
 
-/// <summary>CharacterData を Parameter.json と AttackList.json に保存する。</summary>
-/// <param name="characterFolderPath">保存先キャラクターフォルダ。
-/// 保存先キャラクターフォルダ。例: assets/CharacterData/CharacterSlot00。</param>
-/// <param name="parameter">保存するキャラクター基本情報。
-/// 保存するキャラクター基本情報。編集画面では主に characterName を変更する。</param>
-/// <param name="attackSlots">保存する技スロット情報。
-/// キャラクターに割り当てる技スロット情報。</param>
-/// <param name="throws">前後の投げの割り当て。</param>
-/// <returns>両方の JSON を保存できた場合は true。</returns>
-/// <remarks>CharacterData を Loader 互換の Parameter.json / AttackList.json として保存する。</remarks>
 bool CharacterDataSaver::SaveCharacterData(
 	const std::string& characterFolderPath,
 	const CharacterParameterData& parameter,
@@ -258,6 +248,7 @@ bool CharacterDataSaver::SaveCharacterData(
 		return false;
 	}
 
+	// 新規スロットの場合は保存先フォルダを作る。
 	const std::filesystem::path characterFolder(characterFolderPath);
 	std::error_code errorCode;
 	std::filesystem::create_directories(characterFolder, errorCode);
@@ -267,6 +258,7 @@ bool CharacterDataSaver::SaveCharacterData(
 		return false;
 	}
 
+	// 基本情報と技・投げの割り当てを別ファイルに書き出し、両方の結果を返す。
 	const bool savedParameter = WriteUtf8BomTextFile(
 		characterFolder / "Parameter.json",
 		BuildParameterJson(parameter));
