@@ -18,7 +18,7 @@ void TitleScene::DescribeLoad(SceneLoadRequest &request) const
 	request.uiImageIds = {"title_v2_logo", "title_v2_normal", "title_v2_selected"};
 	request.models.push_back({PlayerModelKey, "assets/model/Player_01/Player_01_SurfaceAtlas.fbx", true});
 	request.motionIds.emplace_back("Common/Idle");
-	request.motionIds.emplace_back("Common/JumpLoop");
+	request.motionIds.emplace_back("Common/Fall");
 	request.characterFolders.push_back(BattleSetup::BuildCharacterFolderPath(0));
 
 	// 演出設定を先に読み、設定から判明した技モーションを追加のロード対象にする。

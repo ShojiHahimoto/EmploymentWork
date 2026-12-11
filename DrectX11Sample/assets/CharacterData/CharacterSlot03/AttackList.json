@@ -19,7 +19,7 @@
     {
       "slotId": "AttackY",
       "button": "AttackY",
-      "attackDataId": "Ground/slot_01"
+      "attackDataId": "Ground/slot_05"
     }
   ],
   "airAttackSlots": [
@@ -63,7 +63,7 @@
     {
       "slotId": "SpecialY",
       "button": "AttackY",
-      "attackDataId": "Special/slot_03"
+      "attackDataId": "Special/slot_01"
     }
   ],
   "throwSlots": {

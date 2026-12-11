@@ -1,8 +1,8 @@
 ﻿{
-  "roundIntroDelayFrames": 60,
-  "roundDisplayFrames": 120,
+  "roundIntroDelayFrames": 30,
+  "roundDisplayFrames": 90,
   "roundToFightFrames": 10,
-  "fightDisplayFrames": 60,
+  "fightDisplayFrames": 45,
   "fightToControlFrames": 4,
   "roundEndDisplayDelayFrames": 15,
   "roundEndDisplayFrames": 120,

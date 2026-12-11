@@ -107,7 +107,7 @@ void CustomizeCharacterFlowController::DescribeLoad(SceneLoadRequest &request) c
 	request.uiImageIds = {"header", "header_accent", "panel", "button", "button_primary_clean",
 		"button_primary", "number_field", "back", "undo", "redo", "play", "section_accent",
 		"badge_a", "badge_b", "badge_x", "badge_y", "slot_focused"};
-	request.motionIds = {"Common/Idle", "Common/JumpStart", "Common/JumpLoop"};
+	request.motionIds = {"Common/Idle", "Common/JumpStart", "Common/Fall"};
 }
 
 void CustomizeCharacterFlowController::ApplyPrepared(CustomizeCharacterEditorController prepared)

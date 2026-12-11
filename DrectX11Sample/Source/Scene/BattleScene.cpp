@@ -192,7 +192,7 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 		return result;
 	};
 	request.motionIds = {"Common/Idle", "Common/WalkForward", "Common/WalkBack", "Common/Crouch",
-						 "Common/Guard", "Common/CrouchGuard", "Common/JumpStart", "Common/JumpLoop",
+						 "Common/Guard", "Common/CrouchGuard", "Common/JumpStart", "Common/Jump", "Common/Fall",
 						 "Common/Hitstun", "Common/AirHitstun", "Common/AirToDown", "Common/Down", "Common/Wakeup", "Common/Win",
 						 ThrowSystem::WaitMotion, ThrowSystem::CaughtMotion, ThrowSystem::EscapeMotion,
 						 ThrowSystem::CounteredMotion, ThrowData::AttackerMotionId, ThrowData::DefenderMotionId};
@@ -673,7 +673,7 @@ void BattleScene::RunRoundEnding()
 			const auto id = world.GetBattlePlayerId(side);
 			auto* motion = world.GetComponent<MotionPlayerComponent>(id);
 			const auto* state = world.GetComponent<StateComponent>(id);
-			if (motion && state && state->isGrounded && motion->motionDataId == "Common/JumpLoop")
+			if (motion && state && state->isGrounded && motion->motionDataId == "Common/Fall")
 			{
 				const bool down = !timeOver && (doubleKO || side != winner);
 				*motion = {};
@@ -779,7 +779,7 @@ void BattleScene::StartRoundEndPoses(int winner, bool knockOut)
 		state->currentActionState = airborne ? PlayerActionState::Fall
 			: (down ? PlayerActionState::Down : PlayerActionState::Idle);
 		*motion = {};
-		motion->motionDataId = airborne ? "Common/JumpLoop" : (down ? "Common/Down" : "Common/Idle");
+		motion->motionDataId = airborne ? "Common/Fall" : (down ? "Common/Down" : "Common/Idle");
 		motion->looping = airborne || !down;
 		motion->holdFinalFrame = !airborne && down;
 	}

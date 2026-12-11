@@ -127,8 +127,7 @@ public:
 	/// <summary>技の発動条件から、固定の開始・終了姿勢を選ぶ。</summary>
 	/// <param name="usableState">技データの地上・空中条件。
 	/// 技の地上・空中発動条件。</param>
-	/// <returns>基準モーションのID。姿勢はその0Fを使用する。
-	/// 空中はCommon/JumpLoop、それ以外はCommon/Idle。</returns>
+	/// <returns>空中はCommon/Fall、それ以外はCommon/IdleのID。</returns>
 	/// <remarks>技の発動条件に対応する端点姿勢のモーションIDを返す。</remarks>
 	static const char* GetAttackBaseMotionId(AttackUsableState usableState);
 

@@ -1,6 +1,6 @@
 ﻿{
   "attackDataId": "Ground/slot_02",
-  "displayName": "ローキック",
+  "displayName": "カーフキック",
   "attackKind": "Normal",
   "commandId": "None",
   "usableState": "Ground",

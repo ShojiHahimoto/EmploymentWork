@@ -16,19 +16,19 @@
     },
     {
       "boneName": "RShoulder",
-      "rotationQuaternion": { "x": -0.311, "y": -0.686, "z": -0.498, "w": 0.429 }
+      "rotationQuaternion": { "x": 0.190, "y": 0.453, "z": 0.304, "w": -0.816 }
     },
     {
       "boneName": "LShoulder",
-      "rotationQuaternion": { "x": -0.362, "y": 0.638, "z": 0.498, "w": 0.463 }
+      "rotationQuaternion": { "x": -0.194, "y": 0.452, "z": 0.304, "w": 0.816 }
     },
     {
       "boneName": "RElbow",
-      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+      "rotationQuaternion": { "x": 0.009, "y": 0.008, "z": -0.347, "w": 0.938 }
     },
     {
       "boneName": "LElbow",
-      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+      "rotationQuaternion": { "x": 0.007, "y": -0.006, "z": 0.347, "w": 0.938 }
     },
     {
       "boneName": "RHand",
@@ -36,11 +36,11 @@
     },
     {
       "boneName": "LHand",
-      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+      "rotationQuaternion": { "x": -0.000, "y": 0.000, "z": -0.000, "w": 1.000 }
     },
     {
       "boneName": "RHipjoint",
-      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+      "rotationQuaternion": { "x": 0.016, "y": -0.011, "z": -0.076, "w": 0.997 }
     },
     {
       "boneName": "LHipjoint",
@@ -48,7 +48,7 @@
     },
     {
       "boneName": "RKnees",
-      "rotationQuaternion": { "x": 0.000, "y": 0.000, "z": 0.000, "w": 1.000 }
+      "rotationQuaternion": { "x": 0.150, "y": 0.000, "z": -0.005, "w": 0.989 }
     },
     {
       "boneName": "LKnees",

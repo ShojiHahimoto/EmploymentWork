@@ -8,13 +8,13 @@
   "motionDataId": "Attack/Air/slot_01",
   "hitSoundId": "",
   "damage": 300,
-  "hitstunFrames": 23,
-  "guardstunFrames": 16,
+  "hitstunFrames": 29,
+  "guardstunFrames": 22,
   "hitReactionType": "Normal",
   "frame": {
     "startup": 9,
     "active": 6,
-    "recovery": 10
+    "recovery": 16
   },
   "canAttackCancel": false,
   "cancelSetting": {
@@ -25,8 +25,8 @@
   "hitboxes": [
     {
       "offset": {
-        "x": 3.000,
-        "y": 1.400
+        "x": 2.200,
+        "y": 1.900
       },
       "size": {
         "x": 2.750,

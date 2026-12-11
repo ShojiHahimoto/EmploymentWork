@@ -503,7 +503,7 @@ BonePose MotionPose::SampleBoneTrack(
 
 const char* MotionPose::GetAttackBaseMotionId(AttackUsableState usableState)
 {
-	return usableState == AttackUsableState::Air ? "Common/JumpLoop" : "Common/Idle";
+	return usableState == AttackUsableState::Air ? "Common/Fall" : "Common/Idle";
 }
 
 int MotionPose::GetAttackBasePoseFrame(AttackUsableState usableState, const MotionData& motion)

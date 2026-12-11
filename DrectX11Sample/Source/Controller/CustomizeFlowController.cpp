@@ -29,7 +29,7 @@ namespace
 
 #if defined(_DEBUG)
 constexpr const char *CommonMotionLabels[] = {"Idle",		 "WalkForward", "WalkBack", "Crouch",  "Guard",
-											  "CrouchGuard", "JumpStart",	"JumpLoop", "Hitstun", "AirHitstun",
+											  "CrouchGuard", "JumpStart",	"Jump", "Fall", "Hitstun", "AirHitstun",
 											  "AirToDown",	 "Down",		"Wakeup",	"Win",
 											  "ThrowWait", "ThrownWait", "ThrowTechEscape", "ThrowTechCountered"};
 #endif

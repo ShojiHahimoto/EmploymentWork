@@ -1,6 +1,6 @@
 ﻿{
-  "motionDataId": "Common/JumpLoop",
-  "displayName": "JumpLoop",
+  "motionDataId": "Common/Jump",
+  "displayName": "Jump",
   "totalFrames": 30,
   "looping": false,
   "rootOffsetKeys": [],

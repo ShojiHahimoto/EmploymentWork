@@ -8,13 +8,13 @@
   "motionDataId": "Attack/Air/slot_00",
   "hitSoundId": "",
   "damage": 300,
-  "hitstunFrames": 17,
-  "guardstunFrames": 9,
+  "hitstunFrames": 23,
+  "guardstunFrames": 15,
   "hitReactionType": "Normal",
   "frame": {
     "startup": 6,
     "active": 4,
-    "recovery": 8
+    "recovery": 14
   },
   "canAttackCancel": false,
   "cancelSetting": {

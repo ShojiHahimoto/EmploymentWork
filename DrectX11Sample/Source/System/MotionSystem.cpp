@@ -331,19 +331,14 @@ void MotionSystem::SyncMotionPlayerFromState(
 			return;
 		}
 
-		// 通常ジャンプの上昇から落下へは、同じモーションの再生位置を引き継ぐ。
 		const bool sameMotion = player.stateDriven && player.motionDataId == commonMotionDataId;
-		const bool continuesJumpMotion = sameMotion && state->currentActionState == PlayerActionState::Fall
-			&& (player.boundActionState == PlayerActionState::VerticalJump
-				|| player.boundActionState == PlayerActionState::FrontJump
-				|| player.boundActionState == PlayerActionState::BackJump);
 
 		// 新しい被弾は、同じ硬直状態でも再生を先頭からやり直す。
 		const bool hitstun = state->currentActionState == PlayerActionState::Hitstun
 			|| state->currentActionState == PlayerActionState::AirHitstun;
 		const bool newHitstun = hitstun && player.boundHitstunRevision != state->hitstunRevision;
 		const bool restarted = !sameMotion || newHitstun
-			|| (!continuesJumpMotion && player.boundActionState != state->currentActionState);
+			|| player.boundActionState != state->currentActionState;
 		if (restarted)
 		{
 			StartMotionBlend(player, currentPose, player.boundActionState, state->currentActionState);
@@ -502,8 +497,9 @@ const char* MotionSystem::GetCommonMotionDataId(const StateComponent& state)
 	case PlayerActionState::VerticalJump:
 	case PlayerActionState::FrontJump:
 	case PlayerActionState::BackJump:
+		return "Common/Jump";
 	case PlayerActionState::Fall:
-		return "Common/JumpLoop";
+		return "Common/Fall";
 	case PlayerActionState::AirHitstun:
 		return "Common/AirHitstun";
 

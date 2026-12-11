@@ -24,7 +24,7 @@ void CustomizeAttackScene::DescribeLoad(SceneLoadRequest &request) const
 						  "phase_active", "phase_recovery", "section_accent", "undo", "redo", "rotate",
 						  "translate", "add", "delete", "copy", "paste", "mirror", "preset_save",
 						  "preset_load", "select_all", "deselect_all", "keyframe_movement"};
-	request.motionIds = {"Common/Idle", "Common/JumpLoop"};
+	request.motionIds = {"Common/Idle", "Common/Fall"};
 	if (const auto* slot = std::get_if<CustomizeCommonMotionSlot>(&flowController.GetTarget()))
 	{
 		if (slot->name.starts_with("Throw/"))
