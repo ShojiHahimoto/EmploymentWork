@@ -14,7 +14,7 @@
     {
       "slotId": "AttackX",
       "button": "AttackX",
-      "attackDataId": "Ground/slot_04"
+      "attackDataId": "Ground/slot_00"
     },
     {
       "slotId": "AttackY",

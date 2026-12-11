@@ -8,12 +8,12 @@
   "motionDataId": "Attack/Ground/slot_06",
   "hitSoundId": "",
   "damage": 100,
-  "hitstunFrames": 15,
-  "guardstunFrames": 8,
+  "hitstunFrames": 112,
+  "guardstunFrames": 105,
   "hitReactionType": "Normal",
   "frame": {
-    "startup": 100,
-    "active": 3,
+    "startup": 3,
+    "active": 100,
     "recovery": 10
   },
   "canAttackCancel": false,
@@ -26,11 +26,11 @@
     {
       "offset": {
         "x": 2.500,
-        "y": 4.000
+        "y": 5.200
       },
       "size": {
-        "x": 2.000,
-        "y": 2.000
+        "x": 6.900,
+        "y": 11.200
       }
     }
   ],
@@ -39,7 +39,7 @@
       "frame": 111,
       "offset": {
         "x": 0.000,
-        "y": -5.554
+        "y": -3.204
       }
     }
   ]

@@ -811,7 +811,7 @@ void BattleScene::RunActiveRound()
 
 	if (!hitStopActive)
 	{
-		PlayerFacingSystem::Update(world);
+		PlayerFacingSystem::Update(world, true);
 	}
 
 	// 入力履歴を更新する
@@ -827,6 +827,16 @@ void BattleScene::RunActiveRound()
 		StateUpdateSystem::Update(world);
 		// 決定した状態に基づき、行動ごとの処理を行う
 		PlayerControlSystem::Update(world);
+
+		// 移動前の空中状態を記録し、接地補正後に新しく着地した選手だけを再判定する。
+		// 振り向き処理の方が先に判定される仕組み上、ちょうど着地したフレームで判定が1フレーム遅れるため
+		std::array<bool, World::BattlePlayerCount> airborneBeforeMove{};
+		for (int side = 0; side < World::BattlePlayerCount; ++side)
+		{
+			const auto* state = world.GetComponent<StateComponent>(world.GetBattlePlayerId(side));
+			airborneBeforeMove[side] = state && !state->isGrounded;
+		}
+
 		// Velocity を Transform に反映する
 		MovementSystem::Update(world);
 		// 壁と押し合いを補正する。
@@ -834,6 +844,16 @@ void BattleScene::RunActiveRound()
 		// ヒット判定の前に、再生を進めずに接地を処理する。
 		MotionSystem::EvaluateBattleFloor(world, true);
 		EmbedResolveSystem::ResolvePoseGround(world, false);
+
+		// 着地した選手の向きを当たり判定より前に反映する。入力と行動選択は再実行しない。
+		for (int side = 0; side < World::BattlePlayerCount; ++side)
+		{
+			if (airborneBeforeMove[side])
+			{
+				PlayerFacingSystem::UpdateAfterLanding(world, world.GetBattlePlayerId(side));
+			}
+		}
+
 		// プレイヤーの状態を元に、今フレーム攻撃を受けるかを記録する
 		PlayerInvincibilitySystem::Update(world);
 		// 当たり判定を検証し、ヒット結果を作成する

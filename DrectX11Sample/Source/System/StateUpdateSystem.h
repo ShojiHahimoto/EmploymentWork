@@ -36,6 +36,11 @@ struct PlayerActionDecision
 class StateUpdateSystem
 {
 public:
+	/// <summary>次の状態更新で振り向きをできない状態（攻撃中など）が解けるか判定する。</summary>
+	/// <param name="world">現在の行動と技データを保持するWorld。</param>
+	/// <param name="id">確認するプレイヤー。</param>
+	/// <returns>このフレームの行動選択より前に振り向ける場合はtrue。</returns>
+	static bool ReleasesFacingThisFrame(World& world, GameObjectId id);
 	/// <summary>入力履歴と対戦状態から、プレイヤーの行動を更新する。</summary>
 	/// <param name="world">対戦参加者の状態と入力履歴を保持するWorld。</param>
 	static void Update(World& world);

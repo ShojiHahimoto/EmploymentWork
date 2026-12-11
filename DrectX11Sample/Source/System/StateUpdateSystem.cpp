@@ -101,6 +101,41 @@ void StateUpdateSystem::StartAction(World &world, GameObjectId objectId, const P
 		world.GetComponent<CommandBufferComponent>(objectId), decision);
 }
 
+bool StateUpdateSystem::ReleasesFacingThisFrame(World& world, GameObjectId id)
+{
+	const auto* state = world.GetComponent<StateComponent>(id);
+	if (!state || !state->isGrounded || state->hitstunRequested)
+	{
+		return false;
+	}
+
+	// 向きが固定される行動のうち、通常状態へ復帰し得るものだけ調べる。
+	switch (state->currentActionState)
+	{
+	case PlayerActionState::GroundAttack:
+	case PlayerActionState::ThrowStartup:
+	case PlayerActionState::Hitstun:
+	case PlayerActionState::StandGuardstun:
+	case PlayerActionState::CrouchGuardstun:
+	case PlayerActionState::WakeUp:
+	case PlayerActionState::AirAttack:
+		break;
+	default:
+		return false;
+	}
+
+	// 実際のカウンターは変更せず、状態更新で加算した直後の条件を評価する。
+	auto next = *state;
+	++next.actionFrame;
+	if (next.currentActionState == PlayerActionState::AirAttack)
+	{
+		return DecideAirAttackLanding(next, world.GetComponent<HitBoxComponent>(id),
+			world.GetComponent<CharacterAttackDataComponent>(id)).nextActionState == PlayerActionState::Idle;
+	}
+
+	return IsActionFinished(next);
+}
+
 void StateUpdateSystem::UpdatePlayerState(World& world, GameObjectId objectId, bool allowInput)
 {
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);

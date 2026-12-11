@@ -19,7 +19,7 @@
     {
       "slotId": "AttackY",
       "button": "AttackY",
-      "attackDataId": "Ground/slot_01"
+      "attackDataId": "Ground/slot_05"
     }
   ],
   "airAttackSlots": [
@@ -31,17 +31,17 @@
     {
       "slotId": "AirAttackB",
       "button": "AttackB",
-      "attackDataId": "Air/slot_02"
+      "attackDataId": "Air/slot_03"
     },
     {
       "slotId": "AirAttackX",
       "button": "AttackX",
-      "attackDataId": "Air/slot_03"
+      "attackDataId": "Air/slot_00"
     },
     {
       "slotId": "AirAttackY",
       "button": "AttackY",
-      "attackDataId": "Air/slot_03"
+      "attackDataId": "Air/slot_01"
     }
   ],
   "specialAttackSlots": [
@@ -53,12 +53,12 @@
     {
       "slotId": "SpecialB",
       "button": "AttackB",
-      "attackDataId": "Special/slot_05"
+      "attackDataId": "Special/slot_04"
     },
     {
       "slotId": "SpecialX",
       "button": "AttackX",
-      "attackDataId": "Special/slot_03"
+      "attackDataId": "Special/slot_05"
     },
     {
       "slotId": "SpecialY",

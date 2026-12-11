@@ -19,7 +19,7 @@
     {
       "slotId": "AttackY",
       "button": "AttackY",
-      "attackDataId": "Ground/slot_01"
+      "attackDataId": "Ground/slot_05"
     }
   ],
   "airAttackSlots": [

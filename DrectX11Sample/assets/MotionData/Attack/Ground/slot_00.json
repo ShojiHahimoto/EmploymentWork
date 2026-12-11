@@ -6,28 +6,197 @@
   "rootOffsetKeys": [],
   "boneTracks": [
     {
-      "boneName": "RShoulder",
-      "keyframes": [
-        {
-          "frame": 3,
-          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": -0.704100013, "w": 0.710100830 }
-        },
-        {
-          "frame": 5,
-          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": -0.704100013, "w": 0.710100830 }
-        }
-      ]
-    },
-    {
       "boneName": "Head",
       "keyframes": [
         {
           "frame": 3,
-          "rotationQuaternion": { "x": 0.999992013, "y": 0.000000000, "z": 0.000000000, "w": 0.003999968 }
+          "rotationQuaternion": { "x": 0.097088113, "y": -0.447765827, "z": -0.037731227, "w": 0.888063073 }
         },
         {
-          "frame": 5,
-          "rotationQuaternion": { "x": 0.916592717, "y": -0.000000000, "z": -0.000000000, "w": -0.399822354 }
+          "frame": 6,
+          "rotationQuaternion": { "x": 0.097088113, "y": -0.447765827, "z": -0.037731227, "w": 0.888063073 }
+        }
+      ]
+    },
+    {
+      "boneName": "Spine",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.142562717, "y": -0.207806051, "z": -0.104656145, "w": 0.962049723 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.142562717, "y": -0.207806051, "z": -0.104656145, "w": 0.962049723 }
+        }
+      ]
+    },
+    {
+      "boneName": "Waist",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.628315508, "z": 0.000000000, "w": 0.777958632 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.628315508, "z": 0.000000000, "w": 0.777958632 }
+        }
+      ]
+    },
+    {
+      "boneName": "RShoulder",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.505989075, "y": -0.021754444, "z": -0.503404438, "w": 0.700061321 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.505989075, "y": -0.021754444, "z": -0.503404438, "w": 0.700061321 }
+        }
+      ]
+    },
+    {
+      "boneName": "LShoulder",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.158657849, "y": 0.707557499, "z": 0.385352761, "w": 0.570695579 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.158657849, "y": 0.707557499, "z": 0.385352761, "w": 0.570695579 }
+        }
+      ]
+    },
+    {
+      "boneName": "RElbow",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.064003684, "y": 0.035162680, "z": 0.809164524, "w": -0.583026528 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.064003684, "y": 0.035162680, "z": 0.809164524, "w": -0.583026528 }
+        }
+      ]
+    },
+    {
+      "boneName": "LElbow",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.004263577, "y": -0.175751448, "z": 0.000752721, "w": 0.984425068 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.004263577, "y": -0.175751448, "z": 0.000752721, "w": 0.984425068 }
+        }
+      ]
+    },
+    {
+      "boneName": "RHand",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.122150712, "y": -0.012604767, "z": -0.101868376, "w": 0.987189531 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.122150712, "y": -0.012604767, "z": -0.101868376, "w": 0.987189531 }
+        }
+      ]
+    },
+    {
+      "boneName": "LHand",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.090978652, "y": 0.009175722, "z": 0.099926293, "w": 0.990784228 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.090978652, "y": 0.009175722, "z": 0.099926293, "w": 0.990784228 }
+        }
+      ]
+    },
+    {
+      "boneName": "RHipjoint",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.089280441, "y": -0.029487185, "z": -0.120075874, "w": 0.988302231 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.089280441, "y": -0.029487185, "z": -0.120075874, "w": 0.988302231 }
+        }
+      ]
+    },
+    {
+      "boneName": "LHipjoint",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.243824646, "y": 0.111372657, "z": 0.113957964, "w": 0.956639588 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.243824646, "y": 0.111372657, "z": 0.113957964, "w": 0.956639588 }
+        }
+      ]
+    },
+    {
+      "boneName": "RKnees",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.239945009, "y": -0.005621117, "z": 0.003135435, "w": 0.970765173 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": 0.239945009, "y": -0.005621117, "z": 0.003135435, "w": 0.970765173 }
+        }
+      ]
+    },
+    {
+      "boneName": "LKnees",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.308151692, "y": 0.033730492, "z": -0.035366718, "w": 0.950081050 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": 0.308151692, "y": 0.033730492, "z": -0.035366718, "w": 0.950081050 }
+        }
+      ]
+    },
+    {
+      "boneName": "RFeet",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": -0.180745393, "y": -0.017177243, "z": -0.000473055, "w": 0.983379841 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": -0.180745393, "y": -0.017177243, "z": -0.000473055, "w": 0.983379841 }
+        }
+      ]
+    },
+    {
+      "boneName": "LFeet",
+      "keyframes": [
+        {
+          "frame": 3,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": 0.000000000, "w": 1.000000000 }
+        },
+        {
+          "frame": 6,
+          "rotationQuaternion": { "x": 0.000000000, "y": 0.000000000, "z": 0.000000000, "w": 1.000000000 }
         }
       ]
     }

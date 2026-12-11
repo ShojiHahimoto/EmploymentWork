@@ -2,9 +2,10 @@
 
 #include "Component/TransformComponent.h"
 #include "System/TransformSystem.h"
+#include "System/StateUpdateSystem.h"
 #include "Core/World.h"
 
-void PlayerFacingSystem::Update(World& world)
+void PlayerFacingSystem::Update(World& world, bool beforeStateUpdate)
 {
 	// 登録済みの対戦枠だけ、個別の向き更新に渡す。
 	for (int playerIndex = 0; playerIndex < World::BattlePlayerCount; ++playerIndex)
@@ -15,16 +16,29 @@ void PlayerFacingSystem::Update(World& world)
 			continue;
 		}
 
-		UpdatePlayerFacing(world, objectId);
+		UpdatePlayerFacing(world, objectId, beforeStateUpdate);
 	}
 }
 
-void PlayerFacingSystem::UpdatePlayerFacing(World& world, GameObjectId objectId)
+void PlayerFacingSystem::UpdateAfterLanding(World& world, GameObjectId objectId)
+{
+	// 状態更新は済んでいるため、接地確定後の現在状態だけで判断する。
+	UpdatePlayerFacing(world, objectId, false);
+}
+
+void PlayerFacingSystem::UpdatePlayerFacing(World& world, GameObjectId objectId, bool beforeStateUpdate)
 {
 	// 状態と座標を取得し、振り向けない行動では現在の向きを維持する。
 	StateComponent* state = world.GetComponent<StateComponent>(objectId);
 	const TransformComponent* transform = world.GetTransform(objectId);
-	if (!state || !transform || !ShouldUpdateFacing(*state))
+	if (!state || !transform)
+	{
+		return;
+	}
+
+	// 通常の許可状態に加え、フレーム先頭での判定は直後に固定が解ける行動も対象にする。
+	if (!ShouldUpdateFacing(*state)
+		&& !(beforeStateUpdate && StateUpdateSystem::ReleasesFacingThisFrame(world, objectId)))
 	{
 		return;
 	}
@@ -53,7 +67,8 @@ bool PlayerFacingSystem::ShouldUpdateFacing(const StateComponent& state)
 		|| state.currentActionState == PlayerActionState::VerticalJump
 		|| state.currentActionState == PlayerActionState::FrontJump
 		|| state.currentActionState == PlayerActionState::BackJump
-		|| state.currentActionState == PlayerActionState::Fall)
+		|| state.currentActionState == PlayerActionState::Fall
+		|| state.currentActionState == PlayerActionState::LandingRecovery)
 	{
 		return true;
 	}
