@@ -264,7 +264,7 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 		return;
 	}
 
-	// 空中で受けた技は、反応種別に応じて再打ち上げ、吹き飛び、ダウンを選ぶ。
+	// 空中で受けた技は、反応種別に応じた速度で空中被弾へ移す。
 	if (!request.defenderWasGrounded)
 	{
 		PlayerReactionRuntime defender;
@@ -281,8 +281,6 @@ void HitReactionSystem::ApplyReactionRequest(World& world, const HitReactionRequ
 			ApplyAirBurst(world, request, setting.airVelocity, CameraYFollowMode::Ignore);
 			break;
 		case HitReactionType::Down:
-			ApplyDown(world, request.defenderId, DownMotionType::AirToDown);
-			break;
 		case HitReactionType::Normal:
 		case HitReactionType::Unknown:
 		default:
