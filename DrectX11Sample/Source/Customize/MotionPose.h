@@ -128,9 +128,15 @@ public:
 	/// <param name="usableState">技データの地上・空中条件。
 	/// 技の地上・空中発動条件。</param>
 	/// <returns>基準モーションのID。姿勢はその0Fを使用する。
-	/// 空中はCommon/JumpLoop、それ以外はCommon/Idle。基準姿勢には0Fを使う。</returns>
+	/// 空中はCommon/JumpLoop、それ以外はCommon/Idle。</returns>
 	/// <remarks>技の発動条件に対応する端点姿勢のモーションIDを返す。</remarks>
 	static const char* GetAttackBaseMotionId(AttackUsableState usableState);
+
+	/// <summary>攻撃の基準姿勢を取得するフレームを返す。</summary>
+	/// <param name="usableState">攻撃を出せる状態。</param>
+	/// <param name="motion">基準姿勢の取得元となるモーション。</param>
+	/// <returns>空中では最後の姿勢キーのフレーム、それ以外やキーがない場合は0。</returns>
+	static int GetAttackBasePoseFrame(AttackUsableState usableState, const MotionData& motion);
 
 	/// <summary>現在姿勢をモデル読み込み時の bind pose へ戻す。</summary>
 	/// <param name="pose">リセットする姿勢 Component。

@@ -82,6 +82,9 @@ struct StateComponent : public Component
 	// 現在の行動に入ってからの経過フレーム。
 	int actionFrame = 0;
 
+	// 被弾硬直を設定し直すたびに進む更新番号。
+	unsigned int hitstunRevision = 0;
+
 	// 現在の行動の遷移判定に使う継続フレーム数。
 	int actionDurationFrames = 0;
 

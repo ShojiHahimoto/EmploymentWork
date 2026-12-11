@@ -435,6 +435,7 @@ void HitResolveSystem::ApplyHitstun(World& world, GameObjectId defenderId, int h
 
 		state->currentActionState = PlayerActionState::Hitstun;
 		state->actionFrame = 0;
+		++state->hitstunRevision;
 		state->hitstunDurationFrames = hitstunFrames;
 		state->hitstunRequested = false;
 	}

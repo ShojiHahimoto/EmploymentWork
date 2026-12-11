@@ -874,6 +874,7 @@ void CustomizeMotionEditorController::ConfigurePoseSampling(const CustomizePrevi
 	sampleAttackEndpoints = attack;
 	const char* baseId = MotionPose::GetAttackBaseMotionId(usableState);
 	const auto *baseMotion = attack ? MotionDataManager::GetMotionData(baseId) : nullptr;
+	const int baseFrame = baseMotion ? MotionPose::GetAttackBasePoseFrame(usableState, *baseMotion) : 0;
 
 	// 空の汎用モーションでは、プレビューと同じ待機姿勢を初回キーに使う。
 	const bool caughtWait = !attack && draft.motionDataId == "Common/ThrownWait";
@@ -917,7 +918,7 @@ void CustomizeMotionEditorController::ConfigurePoseSampling(const CustomizePrevi
 			const auto* track = FindMotionTrack(*baseMotion, MotionSkeleton::GetBodyPartName(index));
 			if (track)
 			{
-				base = MotionPose::SampleBoneTrack(*track, base, 0, baseMotion->totalFrames, baseMotion->looping);
+				base = MotionPose::SampleBoneTrack(*track, base, baseFrame, baseMotion->totalFrames, baseMotion->looping);
 			}
 		}
 

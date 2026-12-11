@@ -37,6 +37,9 @@ struct MotionPlayerComponent : public Component
 	// 行動連動の再生を最後に同期した行動状態。
 	PlayerActionState boundActionState = PlayerActionState::Idle;
 
+	// 再生に反映済みの被弾硬直の更新番号。
+	unsigned int boundHitstunRevision = 0;
+
 	// 技の切り替え検出に使う、最後に同期した技スロットID。
 	std::string boundAttackSlotId;
 

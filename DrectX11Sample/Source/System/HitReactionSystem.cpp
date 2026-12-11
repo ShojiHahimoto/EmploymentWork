@@ -416,6 +416,7 @@ void HitReactionSystem::ApplyAirBurst(
 	defender.state->currentActionState = PlayerActionState::AirHitstun;
 	defender.state->cameraYFollowMode = cameraYFollowMode;
 	defender.state->actionFrame = 0;
+	++defender.state->hitstunRevision;
 	defender.state->actionDurationFrames = 0;
 	defender.state->isGrounded = false;
 	defender.state->hitstunRequested = false;

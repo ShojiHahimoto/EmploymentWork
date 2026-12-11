@@ -81,9 +81,8 @@ void TitleNavigationController::RequestCustomizeScene()
 
 void TitleNavigationController::RequestTrainingScene()
 {
-	// 既定の対戦設定を使い、デバッグトレーニングの2PをCPUにする。
-	auto setup = BattleSetup::CreateDefaultBattleSetupData();
-	setup.players[1].cpuControlled = true;
+	// 既定の対戦設定から、1Pにキーボード、2Pにゲームパッド1を割り当てる。
+	const auto setup = BattleSetup::CreateDefaultBattleSetupData();
 
 	// セットアップを挟まず、準備した設定でトレーニングを予約する。
 	SceneManager::GetInstance().RequestChangeScene(

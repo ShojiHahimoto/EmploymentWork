@@ -331,10 +331,19 @@ void MotionSystem::SyncMotionPlayerFromState(
 			return;
 		}
 
-		// 再生対象や行動が切り替わったときは、直前姿勢を遷移元として扱う。
-		const bool restarted = !player.stateDriven
-			|| player.motionDataId != commonMotionDataId
-			|| player.boundActionState != state->currentActionState;
+		// 通常ジャンプの上昇から落下へは、同じモーションの再生位置を引き継ぐ。
+		const bool sameMotion = player.stateDriven && player.motionDataId == commonMotionDataId;
+		const bool continuesJumpMotion = sameMotion && state->currentActionState == PlayerActionState::Fall
+			&& (player.boundActionState == PlayerActionState::VerticalJump
+				|| player.boundActionState == PlayerActionState::FrontJump
+				|| player.boundActionState == PlayerActionState::BackJump);
+
+		// 新しい被弾は、同じ硬直状態でも再生を先頭からやり直す。
+		const bool hitstun = state->currentActionState == PlayerActionState::Hitstun
+			|| state->currentActionState == PlayerActionState::AirHitstun;
+		const bool newHitstun = hitstun && player.boundHitstunRevision != state->hitstunRevision;
+		const bool restarted = !sameMotion || newHitstun
+			|| (!continuesJumpMotion && player.boundActionState != state->currentActionState);
 		if (restarted)
 		{
 			StartMotionBlend(player, currentPose, player.boundActionState, state->currentActionState);
@@ -348,6 +357,7 @@ void MotionSystem::SyncMotionPlayerFromState(
 			player.holdFinalFrame = state->currentActionState == PlayerActionState::ThrowLocked;
 		}
 		player.boundActionState = state->currentActionState;
+		player.boundHitstunRevision = state->hitstunRevision;
 		player.boundAttackSlotId.clear();
 		player.looping = player.forceIdleLoop && state->currentActionState == PlayerActionState::Idle;
 		if (restarted)
@@ -593,7 +603,8 @@ bool MotionSystem::ApplyMotionPlayer(
 		const MotionData* idleMotion = MotionDataManager::GetMotionData(MotionPose::GetAttackBaseMotionId(*actionBase));
 		if (idleMotion)
 		{
-			MotionPose::ApplyMotionData(idleBasePose, *idleMotion, 0, model);
+			const int baseFrame = MotionPose::GetAttackBasePoseFrame(*actionBase, *idleMotion);
+			MotionPose::ApplyMotionData(idleBasePose, *idleMotion, baseFrame, model);
 			basePose = &idleBasePose;
 		}
 	}

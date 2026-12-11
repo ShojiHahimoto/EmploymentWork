@@ -17,7 +17,7 @@ namespace
 	constexpr int DownFrames = 30;
 	// 空中被弾や投げで倒れた後のダウン時間。
 	constexpr int AirToDownFrames = 15;
-	constexpr int DefaultWakeUpFrames = 20;
+	constexpr int DefaultWakeUpFrames = 30;
 
 	/// <summary>
 	/// 任意判定用の Decision が、実際に採用すべき内容を持っているか確認する。

@@ -528,6 +528,8 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 			: MotionPose::GetAttackBaseMotionId(attackData.usableState);
 
 		const auto *idleMotion = MotionDataManager::GetMotionData(baseMotionId);
+		const int baseFrame = !editingCommonMotion && idleMotion
+			? MotionPose::GetAttackBasePoseFrame(attackData.usableState, *idleMotion) : 0;
 
 		// 掴まれ待機は、待機1F目を鏡映した左向きの姿勢から編集する。
 		if (editingCaughtWait && idleMotion)
@@ -546,7 +548,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 			}
 			else
 			{
-				MotionPose::ApplyMotionData(ghostSkeletonPose, *idleMotion, 0, *previewModel);
+				MotionPose::ApplyMotionData(ghostSkeletonPose, *idleMotion, baseFrame, *previewModel);
 			}
 			MotionPose::UpdateSkinningMatrices(ghostSkeletonPose, *previewModel);
 			ghostSkinningMatrices = &ghostSkeletonPose.skinningMatrices;
@@ -562,7 +564,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 				}
 				else
 				{
-					MotionPose::ApplyMotionData(skeletonPose, *idleMotion, 0, *previewModel);
+					MotionPose::ApplyMotionData(skeletonPose, *idleMotion, baseFrame, *previewModel);
 				}
 				MotionPose::UpdateSkinningMatrices(skeletonPose, *previewModel);
 				previewSkinningMatrices = &skeletonPose.skinningMatrices;
@@ -586,7 +588,7 @@ void CustomizePreviewController::Render(Renderer &renderer, const RECT *region, 
 				// 空の下書きは初回キーと同じ待機姿勢で表示する。
 				if (idleMotion && !basePose && (!editingCommonMotion || motion->boneTracks.empty()))
 				{
-					MotionPose::ApplyMotionData(idleBasePose, *idleMotion, 0, *previewModel);
+					MotionPose::ApplyMotionData(idleBasePose, *idleMotion, baseFrame, *previewModel);
 					basePose = &idleBasePose;
 				}
 

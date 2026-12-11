@@ -506,6 +506,26 @@ const char* MotionPose::GetAttackBaseMotionId(AttackUsableState usableState)
 	return usableState == AttackUsableState::Air ? "Common/JumpLoop" : "Common/Idle";
 }
 
+int MotionPose::GetAttackBasePoseFrame(AttackUsableState usableState, const MotionData& motion)
+{
+	if (usableState != AttackUsableState::Air)
+	{
+		return 0;
+	}
+
+	// 全ボーンの姿勢キーを比較し、最後に姿勢が置かれたフレームを選ぶ。
+	int lastPoseFrame = 0;
+	for (const auto& track : motion.boneTracks)
+	{
+		if (!track.keyframes.empty())
+		{
+			lastPoseFrame = std::max(lastPoseFrame, track.keyframes.back().frame);
+		}
+	}
+
+	return lastPoseFrame;
+}
+
 Matrix MotionPose::CreateLocalMatrix(const BonePose& pose)
 {
 	return Matrix::CreateScale(pose.localScale)
