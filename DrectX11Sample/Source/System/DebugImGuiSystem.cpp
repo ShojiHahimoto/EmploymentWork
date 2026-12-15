@@ -17,7 +17,6 @@
 #include <chrono>
 #include <filesystem>
 
-#if defined(_DEBUG)
 #include "ThirdParty/imgui-docking/imgui.h"
 #include "ThirdParty/imgui-docking/backends/imgui_impl_dx11.h"
 #include "ThirdParty/imgui-docking/backends/imgui_impl_win32.h"
@@ -28,12 +27,11 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 	UINT message,
 	WPARAM wParam,
 	LPARAM lParam);
-#endif
 
 using namespace DirectX::SimpleMath;
 
 bool DebugImGuiSystem::initialized = false;
-bool DebugImGuiSystem::drawHitBoxes = true;
+bool DebugImGuiSystem::drawHitBoxes = false;
 
 #if defined(_DEBUG)
 namespace
@@ -123,7 +121,6 @@ namespace
 
 bool DebugImGuiSystem::Init(HWND windowHandle, ID3D11Device* device, ID3D11DeviceContext* deviceContext)
 {
-#if defined(_DEBUG)
 	if (initialized)
 	{
 		return true;
@@ -138,6 +135,7 @@ bool DebugImGuiSystem::Init(HWND windowHandle, ID3D11Device* device, ID3D11Devic
 	ImGui::CreateContext();
 
 	ImGuiIO& io = ImGui::GetIO();
+#if defined(_DEBUG)
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
@@ -152,6 +150,10 @@ bool DebugImGuiSystem::Init(HWND windowHandle, ID3D11Device* device, ID3D11Devic
 		style.WindowRounding = 0.0f;
 		style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 	}
+#else
+	// 製品版ではギズモとプレビューの描画だけに使い、ウィンドウ設定は保存しない。
+	io.IniFilename = nullptr;
+#endif
 
 	if (!ImGui_ImplWin32_Init(windowHandle))
 	{
@@ -166,23 +168,18 @@ bool DebugImGuiSystem::Init(HWND windowHandle, ID3D11Device* device, ID3D11Devic
 		return false;
 	}
 
+#if defined(_DEBUG)
 	fpsSampleStarted = false;
 	fpsSampleReady = false;
 	renderedFrameIntervals = 0;
 	measuredFps = 0.0;
+#endif
 	initialized = true;
 	return true;
-#else
-	(void)windowHandle;
-	(void)device;
-	(void)deviceContext;
-	return false;
-#endif
 }
 
 void DebugImGuiSystem::Shutdown()
 {
-#if defined(_DEBUG)
 	if (!initialized)
 	{
 		return;
@@ -192,7 +189,6 @@ void DebugImGuiSystem::Shutdown()
 	ImGui_ImplWin32_Shutdown();
 	ImGui::DestroyContext();
 	initialized = false;
-#endif
 }
 
 bool DebugImGuiSystem::IsInitialized()
@@ -202,7 +198,6 @@ bool DebugImGuiSystem::IsInitialized()
 
 bool DebugImGuiSystem::HandleWndProc(HWND windowHandle, UINT message, WPARAM wParam, LPARAM lParam)
 {
-#if defined(_DEBUG)
 	if (!initialized)
 	{
 		return false;
@@ -215,6 +210,7 @@ bool DebugImGuiSystem::HandleWndProc(HWND windowHandle, UINT message, WPARAM wPa
 	{
 		return true;
 	}
+#if defined(_DEBUG)
 	if (!handledByImGui)
 	{
 		return false;
@@ -269,22 +265,20 @@ bool DebugImGuiSystem::HandleWndProc(HWND windowHandle, UINT message, WPARAM wPa
 		return false;
 	}
 #else
-	(void)windowHandle;
-	(void)message;
-	(void)wParam;
-	(void)lParam;
+	// ギズモ用に入力を記録した後、専用UIにも同じ入力を渡す。
+	(void)handledByImGui;
 	return false;
 #endif
 }
 
 void DebugImGuiSystem::BeginFrame()
 {
-#if defined(_DEBUG)
 	if (!initialized)
 	{
 		return;
 	}
 
+#if defined(_DEBUG)
 	auto &io = ImGui::GetIO();
 	if (Application::IsFullscreen())
 	{
@@ -294,12 +288,15 @@ void DebugImGuiSystem::BeginFrame()
 	{
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 	}
+#endif
 
+	// エディターのギズモとプレビュー用に描画フレームを開始する。
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 	ImGuizmo::BeginFrame();
 
+#if defined(_DEBUG)
 	// 中央領域を透過して、ゲーム画面を ImGui の背景で覆わないようにする。
 	// デバッグウィンドウだけをドッキング・分離できる状態に保つ。
 	ImGui::DockSpaceOverViewport(
@@ -312,17 +309,17 @@ void DebugImGuiSystem::BeginFrame()
 
 void DebugImGuiSystem::Render()
 {
-#if defined(_DEBUG)
 	if (!initialized)
 	{
 		return;
 	}
 
-	ImGuiIO& io = ImGui::GetIO();
-
+	// ギズモを含む描画リストをゲーム画面に重ねる。
 	ImGui::Render();
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
+#if defined(_DEBUG)
+	const ImGuiIO& io = ImGui::GetIO();
 	// The next frame checks this even when viewports have just been re-enabled.
 	ImGui::UpdatePlatformWindows();
 	if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
