@@ -109,12 +109,6 @@ void ClampAttackDataValues(AttackData &attackData)
 				  return left.frame < right.frame;
 			  });
 
-	attackData.cancelSetting.startFrame = std::max(0, attackData.cancelSetting.startFrame);
-	attackData.cancelSetting.startFrame = std::min(attackData.cancelSetting.startFrame, maxActionFrame);
-	attackData.cancelSetting.endFrame =
-		std::max(attackData.cancelSetting.startFrame, attackData.cancelSetting.endFrame);
-	attackData.cancelSetting.endFrame = std::min(attackData.cancelSetting.endFrame, maxActionFrame);
-
 	attackData.cancelSetting.cancelTypes.erase(std::remove(attackData.cancelSetting.cancelTypes.begin(),
 														   attackData.cancelSetting.cancelTypes.end(),
 														   AttackCancelType::Unknown),

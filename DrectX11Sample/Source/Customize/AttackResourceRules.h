@@ -40,7 +40,7 @@ struct AttackResourceRules
 	// 判定の位置と寸法の入力範囲。
 	int offsetMin{}, offsetMax{}, sizeMin{}, sizeMax{};
 	// キャンセルを許可したときの消費ポイント。
-	int cancelPoints{};
+	int specialCancelPoints{}, jumpCancelPoints{};
 	// 波動から一回転までのコマンド別上限加算。
 	std::array<int, 6> commandBonuses{};
 };
@@ -49,7 +49,7 @@ struct AttackResourceCost
 {
 	// 各設定項目の消費ポイント。
 	int damage{}, startup{}, active{}, recovery{};
-	int hitAdvantage{}, guardAdvantage{}, hitboxes{}, cancel{};
+	int hitAdvantage{}, guardAdvantage{}, hitboxes{}, specialCancel{}, jumpCancel{};
 	// 消費合計とコマンド加算後の上限。
 	int used{}, limit{};
 };

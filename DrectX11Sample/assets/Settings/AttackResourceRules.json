@@ -82,5 +82,8 @@
     "sizeMin": 0,
     "sizeMax": 100
   },
-  "cancelPoints": 250
+  "cancel": {
+    "special": 250,
+    "jump": 300
+  }
 }

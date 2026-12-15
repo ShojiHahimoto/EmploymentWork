@@ -275,26 +275,26 @@ bool AttackDataSaver::SaveAttackData(const std::string& attackDataId, const Atta
 	json << "    \"active\": " << attackData.frame.active << ",\n";
 	json << "    \"recovery\": " << attackData.frame.recovery << "\n";
 	json << "  },\n";
-	// キャンセルの有効フラグと、編集した区間・許可種別を保存する。
-	json << "  \"canAttackCancel\": " << (attackData.canAttackCancel ? "true" : "false") << ",\n";
+	// 有効な遷移先だけを保存し、受付区間は実行時に決める。
 	json << "  \"cancelSetting\": {\n";
-	json << "    \"startFrame\": " << attackData.cancelSetting.startFrame << ",\n";
-	json << "    \"endFrame\": " << attackData.cancelSetting.endFrame << ",\n";
 	json << "    \"cancelTypes\": [";
-	for (size_t cancelIndex = 0; cancelIndex < attackData.cancelSetting.cancelTypes.size(); ++cancelIndex)
+	bool wroteCancel = false;
+	if (attackData.canAttackCancel)
 	{
-		if (cancelIndex > 0)
+		for (const auto type : attackData.cancelSetting.cancelTypes)
 		{
-			json << ", ";
-		}
+			if (type != AttackCancelType::Special && type != AttackCancelType::Jump)
+			{
+				continue;
+			}
 
-		const AttackCancelType cancelType = attackData.cancelSetting.cancelTypes[cancelIndex];
-		const char* cancelText = cancelType == AttackCancelType::Special
-			? "Special"
-			: cancelType == AttackCancelType::Jump
-				? "Jump"
-				: "Normal";
-		json << "\"" << cancelText << "\"";
+			if (wroteCancel)
+			{
+				json << ", ";
+			}
+			json << (type == AttackCancelType::Special ? "\"Special\"" : "\"Jump\"");
+			wroteCancel = true;
+		}
 	}
 	json << "]\n";
 	json << "  },\n";

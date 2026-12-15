@@ -628,12 +628,10 @@ namespace
 	/// <summary>
 	/// JSON Object から単数のキャンセル設定を読み込む。
 	/// </summary>
-	/// <param name="source">startFrame / endFrame / cancelTypes を含む JSON Object。</param>
+	/// <param name="source">cancelTypes を含む JSON Object。</param>
 	/// <param name="outCancelSetting">読み込んだキャンセル設定の書き込み先。</param>
 	void LoadCancelSettingObject(const JsonValue& source, AttackCancelSettingData& outCancelSetting)
 	{
-		outCancelSetting.startFrame = GetInt(source, "startFrame", outCancelSetting.startFrame);
-		outCancelSetting.endFrame = GetInt(source, "endFrame", outCancelSetting.endFrame);
 		outCancelSetting.cancelTypes.clear();
 
 		const JsonValue* cancelTypes = source.Find("cancelTypes");
@@ -643,7 +641,11 @@ namespace
 			{
 				if (cancelTypeValue.IsString())
 				{
-					outCancelSetting.cancelTypes.push_back(ParseCancelType(cancelTypeValue.AsString()));
+					const auto type = ParseCancelType(cancelTypeValue.AsString());
+					if (type == AttackCancelType::Special || type == AttackCancelType::Jump)
+					{
+						outCancelSetting.cancelTypes.push_back(type);
+					}
 				}
 			}
 		}
@@ -662,6 +664,12 @@ namespace
 		if (cancelSetting && cancelSetting->IsObject())
 		{
 			LoadCancelSettingObject(*cancelSetting, outAttackData.cancelSetting);
+			// 旧形式のマスターOFFを尊重し、新形式は種別の有無で判断する。
+			if (root.Find("canAttackCancel") && !outAttackData.canAttackCancel)
+			{
+				outAttackData.cancelSetting.cancelTypes.clear();
+			}
+			outAttackData.canAttackCancel = !outAttackData.cancelSetting.cancelTypes.empty();
 			return;
 		}
 
@@ -682,7 +690,11 @@ namespace
 			if (settingValue.IsObject())
 			{
 				LoadCancelSettingObject(settingValue, outAttackData.cancelSetting);
-				outAttackData.canAttackCancel = true;
+				if (root.Find("canAttackCancel") && !outAttackData.canAttackCancel)
+				{
+					outAttackData.cancelSetting.cancelTypes.clear();
+				}
+				outAttackData.canAttackCancel = !outAttackData.cancelSetting.cancelTypes.empty();
 				return;
 			}
 		}

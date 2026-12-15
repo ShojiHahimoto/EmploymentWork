@@ -323,7 +323,7 @@ PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 	}
 
 	const CharacterAssignedAttackData* currentAttack = FindAssignedAttack(attackData, hitBox->currentAttack.slotId);
-	if (!currentAttack || !IsAttackCancelWindowActive(currentAttack->attack, state.actionFrame))
+	if (!currentAttack || !CanCancelCurrentAttack(currentAttack->attack, state.actionFrame, hitBox->currentAttack.hasHit))
 	{
 		return {};
 	}
@@ -335,7 +335,7 @@ PlayerActionDecision StateUpdateSystem::DecideAttackCancelAction(
 		inputFrame,
 		commandBuffer,
 		attackData,
-		cancelSetting);
+		*currentAttack);
 	if (HasExplicitDecision(attackDecision))
 	{
 		return attackDecision;
@@ -371,7 +371,7 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 	const InputHistoryFrame& inputFrame,
 	const CommandBufferComponent* commandBuffer,
 	const CharacterAttackDataComponent* attackData,
-	const AttackCancelSettingData& cancelSetting)
+	const CharacterAssignedAttackData& currentAttack)
 {
 	if (!commandBuffer || !attackData)
 	{
@@ -391,7 +391,11 @@ PlayerActionDecision StateUpdateSystem::DecideBufferedCancelAttack(
 		}
 
 		const CharacterAssignedAttackData* candidateAttack = FindAssignedAttack(attackData, command.attackSlotId);
-		if (!candidateAttack || !HasCancelType(cancelSetting, GetAttackCancelType(*candidateAttack)))
+		if (!candidateAttack || candidateAttack->attack.attackKind != AttackKind::Special
+			|| candidateAttack->slotId == currentAttack.slotId
+			|| (!currentAttack.attack.attackDataId.empty()
+				&& candidateAttack->attack.attackDataId == currentAttack.attack.attackDataId)
+			|| !HasCancelType(currentAttack.attack.cancelSetting, AttackCancelType::Special))
 		{
 			continue;
 		}
@@ -617,6 +621,7 @@ bool StateUpdateSystem::TrySelectBufferedAttack(
 
 bool StateUpdateSystem::IsBufferedAttackUsableInCurrentState(AttackUsableState usableState, const StateComponent& state)
 {
+	//候補の攻撃属性と現状の攻撃属性が一致していればtrueを返す
 	switch (usableState)
 	{
 	case AttackUsableState::Ground:
@@ -675,38 +680,17 @@ bool StateUpdateSystem::IsAttackActionState(PlayerActionState actionState)
 		|| actionState == PlayerActionState::AirAttack;
 }
 
-bool StateUpdateSystem::IsAttackCancelWindowActive(const AttackData& attack, int actionFrame)
+bool StateUpdateSystem::CanCancelCurrentAttack(const AttackData& attack, int actionFrame, bool hasContact)
 {
-	if (!attack.canAttackCancel || attack.cancelSetting.cancelTypes.empty())
-	{
-		return false;
-	}
-
-	const int totalLastFrame = GetAttackTotalFrames(attack.frame) - 1;
-	const int startFrame = std::max(0, attack.cancelSetting.startFrame);
-	const int endFrame = std::min(std::max(startFrame, attack.cancelSetting.endFrame), totalLastFrame);
-	return startFrame <= totalLastFrame
-		&& actionFrame >= startFrame
-		&& actionFrame <= endFrame;
+	// ヒット・ガード成立後、技の実行中だけキャンセルを許可する。
+	return hasContact && attack.canAttackCancel && actionFrame >= 0
+		&& actionFrame < GetAttackTotalFrames(attack.frame);
 }
 
 bool StateUpdateSystem::HasCancelType(const AttackCancelSettingData& cancelSetting, AttackCancelType cancelType)
 {
 	return cancelType != AttackCancelType::Unknown
 		&& std::find(cancelSetting.cancelTypes.begin(), cancelSetting.cancelTypes.end(), cancelType) != cancelSetting.cancelTypes.end();
-}
-
-AttackCancelType StateUpdateSystem::GetAttackCancelType(const CharacterAssignedAttackData& attack)
-{
-	switch (attack.attack.attackKind)
-	{
-	case AttackKind::Normal:
-		return AttackCancelType::Normal;
-	case AttackKind::Special:
-		return AttackCancelType::Special;
-	default:
-		return AttackCancelType::Unknown;
-	}
 }
 
 bool StateUpdateSystem::IsLockedAction(PlayerActionState actionState)

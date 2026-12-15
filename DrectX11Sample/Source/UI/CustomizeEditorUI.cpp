@@ -471,35 +471,24 @@ void CustomizeEditorUI::BuildHitboxes(const AttackResourceCost* cost)
 void CustomizeEditorUI::BuildCancel(const AttackResourceCost* cost)
 {
 	Section("キャンセル設定");
-	if (cost)
+	const auto* rules = GetAttackEditorResourceRules();
+
+	// 許可種別ごとにチェック欄と消費ポイントを並べる。
+	root.AddCheckbox("specialCancel", {12, rowY, panelWidth - 96, rowY + 32}, "必殺技キャンセル", specialCancel);
+	if (cost && rules)
 	{
-		AddResourceBadge(root, "resource/cancel", {panelWidth - 80, rowY - 32, panelWidth - 16, rowY - 6},
-			cost->cancel, 0, false);
+		AddResourceBadge(root, "resource/specialCancel", {panelWidth - 82, rowY + 3, panelWidth - 16, rowY + 29},
+			cost->specialCancel, 0, false);
 	}
-
-	const int half = panelWidth / 2;
-	root.AddCheckbox("cancel", {12, rowY, half, rowY + 32}, "キャンセルを有効にする", edit.attackData.canAttackCancel);
-
-	if (!edit.attackData.canAttackCancel)
-	{
-		rowY += 36;
-
-		return;
-	}
-
-	const int total = std::max(1, GetAttackTotalFrames(edit.attackData.frame));
-	const int endX = panelWidth * 74 / 100;
-	root.AddLabel("cancelStart/label", {half - 4, rowY, half + 36, rowY + 32}, "開始", true, 16);
-	root.AddIntegerInput("cancelStart", {half + 36, rowY, endX - 8, rowY + 32}, cancelStart, 1, total);
-	root.AddLabel("cancelEnd/label", {endX - 4, rowY, endX + 36, rowY + 32}, "終了", true, 16);
-	root.AddIntegerInput("cancelEnd", {endX + 36, rowY, panelWidth - 16, rowY + 32}, cancelEnd, 1, total);
 	rowY += 36;
 
-	const int column = (panelWidth - 24) / 3;
-	root.AddCheckbox("normalCancel", {12, rowY, 12 + column, rowY + 30}, "通常技", normalCancel);
-	root.AddCheckbox("specialCancel", {12 + column, rowY, 12 + column * 2, rowY + 30}, "必殺技", specialCancel);
-	root.AddCheckbox("jumpCancel", {12 + column * 2, rowY, panelWidth - 12, rowY + 30}, "ジャンプ", jumpCancel);
-	rowY += 34;
+	root.AddCheckbox("jumpCancel", {12, rowY, panelWidth - 96, rowY + 32}, "ジャンプキャンセル", jumpCancel);
+	if (cost && rules)
+	{
+		AddResourceBadge(root, "resource/jumpCancel", {panelWidth - 82, rowY + 3, panelWidth - 16, rowY + 29},
+			cost->jumpCancel, 0, false);
+	}
+	rowY += 36;
 }
 
 CustomizeAttackEditorAction CustomizeEditorUI::GetRequestedAction() const
@@ -557,15 +546,10 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 	reactionIndex = IndexOf(Reactions, data.hitReactionType);
 	commandIndex = IndexOf(Commands, data.commandId);
 	usableIndex = data.usableState == AttackUsableState::Air ? 1 : 0;
-	cancelStart = data.cancelSetting.startFrame + 1;
-	cancelEnd = data.cancelSetting.endFrame + 1;
-
-	const auto &types = data.cancelSetting.cancelTypes;
-	normalCancel = std::find(types.begin(), types.end(), AttackCancelType::Normal) != types.end();
-	specialCancel = std::find(types.begin(), types.end(), AttackCancelType::Special) != types.end();
-	jumpCancel = std::find(types.begin(), types.end(), AttackCancelType::Jump) != types.end();
-
-	const bool hadCancel = data.canAttackCancel;
+	// 旧データで無効だった設定はチェックを付けない。
+	const auto& types = data.cancelSetting.cancelTypes;
+	specialCancel = data.canAttackCancel && std::find(types.begin(), types.end(), AttackCancelType::Special) != types.end();
+	jumpCancel = data.canAttackCancel && std::find(types.begin(), types.end(), AttackCancelType::Jump) != types.end();
 
 	const AttackEditorRegions regions = MakeRegions(width, height);
 	const int split = regions.split;
@@ -931,35 +915,17 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 	data.hitReactionType = Reactions[reactionIndex];
 	data.commandId = Commands[commandIndex];
 
-	if (hadCancel)
+	// チェックされている遷移先だけを下書きに反映する。
+	data.cancelSetting.cancelTypes.clear();
+	if (specialCancel)
 	{
-		data.cancelSetting.startFrame = cancelStart - 1;
-		data.cancelSetting.endFrame = std::max(cancelStart, cancelEnd) - 1;
-		data.cancelSetting.cancelTypes.clear();
-
-		if (normalCancel)
-		{
-			data.cancelSetting.cancelTypes.push_back(AttackCancelType::Normal);
-		}
-
-		if (specialCancel)
-		{
-			data.cancelSetting.cancelTypes.push_back(AttackCancelType::Special);
-		}
-
-		if (jumpCancel)
-		{
-			data.cancelSetting.cancelTypes.push_back(AttackCancelType::Jump);
-		}
-	}
-
-	if (!hadCancel && data.canAttackCancel && data.cancelSetting.startFrame == 0 && data.cancelSetting.endFrame == 0 &&
-		data.cancelSetting.cancelTypes.empty())
-	{
-		data.cancelSetting.startFrame = GetAttackActiveEndFrameExclusive(data.frame);
-		data.cancelSetting.endFrame = std::max(data.cancelSetting.startFrame, GetAttackTotalFrames(data.frame) - 1);
 		data.cancelSetting.cancelTypes.push_back(AttackCancelType::Special);
 	}
+	if (jumpCancel)
+	{
+		data.cancelSetting.cancelTypes.push_back(AttackCancelType::Jump);
+	}
+	data.canAttackCancel = specialCancel || jumpCancel;
 
 	// 部品はDrawまでスナップショットを参照する。配列の追加削除は別コピーへ適用して参照切れを防ぐ。
 	auto result = edit;

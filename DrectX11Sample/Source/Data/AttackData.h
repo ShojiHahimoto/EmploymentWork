@@ -178,11 +178,7 @@ inline bool IsAttackFrameActive(const AttackFrameData& frame, int actionFrame)
 /// </summary>
 struct AttackCancelSettingData
 {
-	// キャンセルを許可する区間の開始フレーム。
-	int startFrame = 0;
-	// キャンセルを許可する区間の終了フレーム。
-	int endFrame = 0;
-	// 区間内で許可する遷移先の分類。
+	// ヒットまたはガード成立後に許可する遷移先の分類。
 	std::vector<AttackCancelType> cancelTypes;
 };
 

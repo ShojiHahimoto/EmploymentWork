@@ -8,18 +8,15 @@
   "motionDataId": "Attack/Ground/slot_00",
   "hitSoundId": "",
   "damage": 200,
-  "hitstunFrames": 14,
-  "guardstunFrames": 9,
+  "hitstunFrames": 13,
+  "guardstunFrames": 8,
   "hitReactionType": "Normal",
   "frame": {
     "startup": 4,
     "active": 3,
     "recovery": 7
   },
-  "canAttackCancel": true,
   "cancelSetting": {
-    "startFrame": 8,
-    "endFrame": 9,
     "cancelTypes": ["Special"]
   },
   "hitboxes": [

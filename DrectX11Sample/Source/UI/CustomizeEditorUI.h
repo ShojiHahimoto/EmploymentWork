@@ -190,8 +190,8 @@ class CustomizeEditorUI
 	bool timelineKeyMoved = false;
 	AttackEditState edit; // UI部品が参照する当フレームの編集スナップショット。
 	int heightIndex = 0, usableIndex = 0, reactionIndex = 0, commandIndex = 0;
-	int cancelStart = 1, cancelEnd = 1;
-	bool normalCancel = false, specialCancel = false, jumpCancel = false;
+	// 必殺技・ジャンプキャンセルの編集中のチェック状態。
+	bool specialCancel = false, jumpCancel = false;
 	int scroll = 0, contentHeight = 1400, rowY = 0, panelWidth = 0;
 	std::string message; // 専用画面に表示する日本語の保存結果。
 };

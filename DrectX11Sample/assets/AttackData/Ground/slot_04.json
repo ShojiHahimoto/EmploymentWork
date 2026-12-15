@@ -7,7 +7,7 @@
   "attackHeight": "High",
   "motionDataId": "Attack/Ground/slot_04",
   "hitSoundId": "",
-  "damage": 300,
+  "damage": 500,
   "hitstunFrames": 22,
   "guardstunFrames": 18,
   "hitReactionType": "Normal",
@@ -16,10 +16,7 @@
     "active": 3,
     "recovery": 15
   },
-  "canAttackCancel": false,
   "cancelSetting": {
-    "startFrame": 10,
-    "endFrame": 19,
     "cancelTypes": []
   },
   "hitboxes": [

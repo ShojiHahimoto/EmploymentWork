@@ -84,18 +84,21 @@ bool LoadAttackResourceRules(const std::string& path, AttackResourceRules& rules
 	const auto baseLimit = ReadInt(root, "baseLimit");
 	const auto* guard = parameters ? parameters->Find("guardAdvantage") : nullptr;
 	const auto guardPositive = guard ? ReadInt(*guard, "aboveZero") : std::nullopt;
-	const auto cancel = ReadInt(root, "cancelPoints");
+	const auto* cancel = root.Find("cancel");
+	const auto specialCancel = cancel ? ReadInt(*cancel, "special") : std::nullopt;
+	const auto jumpCancel = cancel ? ReadInt(*cancel, "jump") : std::nullopt;
 	const auto* boxes = root.Find("hitboxes");
 	const auto* area = boxes ? boxes->Find("baseArea") : nullptr;
 	if (!parameters || !commands || !baseLimit || *baseLimit <= 0 || !guardPositive || *guardPositive < 0
-		|| !cancel || *cancel < 0 || !area || !area->IsNumber() || !std::isfinite(area->AsNumber()) || area->AsNumber() <= 0)
+		|| !specialCancel || *specialCancel < 0 || !jumpCancel || *jumpCancel < 0 || !area || !area->IsNumber() || !std::isfinite(area->AsNumber()) || area->AsNumber() <= 0)
 	{
 		error = path + ": invalid resource settings";
 		return false;
 	}
 	loaded.baseLimit = *baseLimit;
 	loaded.guardPositivePoints = *guardPositive;
-	loaded.cancelPoints = *cancel;
+	loaded.specialCancelPoints = *specialCancel;
+	loaded.jumpCancelPoints = *jumpCancel;
 	// 判定の基準面積と編集範囲を取得する。
 	loaded.baseArea = area->AsNumber();
 	const auto points = ReadInt(*boxes, "basePoints");
@@ -192,9 +195,17 @@ AttackResourceCost EvaluateAttackResource(const AttackResourceRules& rules, cons
 		}
 	}
 	result.hitboxes = static_cast<int>(std::ceil(area * rules.areaBasePoints / rules.baseArea));
-	result.cancel = attack.canAttackCancel ? rules.cancelPoints : 0;
+	// 有効なキャンセル種別の消費をそれぞれ加える。
+	if (attack.canAttackCancel)
+	{
+		const auto& types = attack.cancelSetting.cancelTypes;
+		result.specialCancel = std::find(types.begin(), types.end(), AttackCancelType::Special) != types.end()
+			? rules.specialCancelPoints : 0;
+		result.jumpCancel = std::find(types.begin(), types.end(), AttackCancelType::Jump) != types.end()
+			? rules.jumpCancelPoints : 0;
+	}
 	result.used = result.damage + result.startup + result.active + result.recovery
-		+ result.hitAdvantage + result.guardAdvantage + result.hitboxes + result.cancel;
+		+ result.hitAdvantage + result.guardAdvantage + result.hitboxes + result.specialCancel + result.jumpCancel;
 
 	// 必殺技のコマンドは、消費量を変えずに上限を増やす。
 	const int command = static_cast<int>(attack.commandId) - static_cast<int>(AttackCommandId::Hadouken);

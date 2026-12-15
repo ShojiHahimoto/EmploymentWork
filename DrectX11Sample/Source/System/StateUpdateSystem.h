@@ -134,14 +134,14 @@ private:
 	/// <param name="inputFrame">現在フレーム番号を持つ入力履歴。</param>
 	/// <param name="commandBuffer">攻撃入力から作られた先行入力候補。</param>
 	/// <param name="attackData">候補 slotId から技種別を確認する CharacterAttackDataComponent。</param>
-	/// <param name="cancelSetting">現在技が許可しているキャンセル設定。</param>
+	/// <param name="currentAttack">同じ技を除外するための実行中の技。</param>
 	/// <returns>キャンセル可能な攻撃候補があれば攻撃 Decision。なければ空 Decision。</returns>
 	static PlayerActionDecision DecideBufferedCancelAttack(
 		const StateComponent& state,
 		const InputHistoryFrame& inputFrame,
 		const CommandBufferComponent* commandBuffer,
 		const CharacterAttackDataComponent* attackData,
-		const AttackCancelSettingData& cancelSetting);
+		const CharacterAssignedAttackData& currentAttack);
 	/// <summary>
 	/// Jump Cancel が許可されている時に、方向入力からジャンプ移行状態を選ぶ。
 	/// </summary>
@@ -245,8 +245,9 @@ private:
 	/// </summary>
 	/// <param name="attack">現在実行中の技データ。</param>
 	/// <param name="actionFrame">攻撃ボタンを押したフレームを 0 とする内部経過フレーム。</param>
-	/// <returns>キャンセル設定が有効で、現在フレームが範囲内なら true。</returns>
-	static bool IsAttackCancelWindowActive(const AttackData& attack, int actionFrame);
+	/// <param name="hasContact">現在の技がヒットまたはガードされた場合は true。</param>
+	/// <returns>接触済みで、キャンセル可能な技の実行中なら true。</returns>
+	static bool CanCancelCurrentAttack(const AttackData& attack, int actionFrame, bool hasContact);
 	/// <summary>
 	/// キャンセル設定に指定種別が含まれているか確認する。
 	/// </summary>
@@ -254,12 +255,6 @@ private:
 	/// <param name="cancelType">探すキャンセル種別。</param>
 	/// <returns>指定種別が許可されていれば true。</returns>
 	static bool HasCancelType(const AttackCancelSettingData& cancelSetting, AttackCancelType cancelType);
-	/// <summary>
-	/// 次に出そうとしている技データから、キャンセル種別を取得する。
-	/// </summary>
-	/// <param name="attack">候補技の割り当てデータ。</param>
-	/// <returns>通常技なら Normal、必殺技なら Special。不明な場合は Unknown。</returns>
-	static AttackCancelType GetAttackCancelType(const CharacterAssignedAttackData& attack);
 	/// <summary>
 	/// CharacterAttackDataComponent から指定 slotId の技データを探す。
 	/// </summary>
