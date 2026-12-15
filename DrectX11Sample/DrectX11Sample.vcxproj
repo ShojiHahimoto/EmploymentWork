@@ -31,6 +31,7 @@
     <ClCompile Include="Source\Data\CharacterDataSaver.cpp" />
     <ClCompile Include="Source\Data\EffectDataLoader.cpp" />
     <ClCompile Include="Source\Data\JsonValue.cpp" />
+    <ClCompile Include="Source\Customize\AttackResourceRules.cpp" />
     <ClCompile Include="Source\Data\MotionDataLoader.cpp" />
     <ClCompile Include="Source\Data\PosePreset.cpp" />
     <ClCompile Include="Source\Data\MotionSkeletonDefinition.cpp" />
@@ -137,6 +138,7 @@
     <ClInclude Include="Source\Data\EffectData.h" />
     <ClInclude Include="Source\Data\EffectDataLoader.h" />
     <ClInclude Include="Source\Data\JsonValue.h" />
+    <ClInclude Include="Source\Customize\AttackResourceRules.h" />
     <ClInclude Include="Source\Data\MotionData.h" />
     <ClInclude Include="Source\Data\KeyframeSearch.h" />
     <ClInclude Include="Source\Data\MotionDataLoader.h" />

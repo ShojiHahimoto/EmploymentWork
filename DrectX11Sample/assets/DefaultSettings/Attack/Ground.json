@@ -4,14 +4,14 @@
   "commandId": "None",
   "usableState": "Ground",
   "attackHeight": "High",
-  "damage": 100,
-  "hitstunFrames": 15,
-  "guardstunFrames": 8,
+  "damage": 300,
+  "hitstunFrames": 20,
+  "guardstunFrames": 13,
   "hitReactionType": "Normal",
   "frame": {
     "startup": 5,
     "active": 3,
-    "recovery": 10
+    "recovery": 15
   },
   "hitboxes": [
     {
@@ -20,8 +20,8 @@
         "y": 4
       },
       "size": {
-        "x": 2,
-        "y": 2
+        "x": 3,
+        "y": 3
       }
     }
   ],

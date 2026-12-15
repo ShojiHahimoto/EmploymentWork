@@ -1,4 +1,5 @@
 ﻿#include "UI/CustomizeEditorUI.h"
+#include "Customize/AttackResourceRules.h"
 #pragma execution_character_set("utf-8")
 #include "Controller/CustomizeMotionEditorController.h"
 #include "Controller/CustomizePreviewController.h"
@@ -209,15 +210,81 @@ void CustomizeEditorUI::Integer(const char *id, const char *label, int &value, i
 	root.AddIntegerInput(id, Row(id, label), value, minimum, maximum);
 }
 
-void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
+namespace
+{
+	/// <summary>ポイント背景と、基準からの変化に応じた色の数値を表示する。</summary>
+	void AddResourceBadge(GameUI::Root& root, const std::string& id, const GameUI::Rect& bounds,
+		int points, int basePoints, bool withinTwoSteps)
+	{
+		using DirectX::SimpleMath::Color;
+		const Color color = withinTwoSteps || points == basePoints ? Color(1, 1, 1, 1)
+			: points < basePoints ? Color(0.60f, 0.94f, 0.42f, 1) : Color(1, 0.48f, 0.43f, 1);
+		root.AddNineSliceImage(id + "/background", bounds, "resource_badge");
+		root.AddLabel(id, bounds, std::to_string(points) + " pt", true, 14, true, true, color);
+	}
+
+	/// <summary>配点が変わる区切りを数え、3段階目から消費に応じて色を変える。</summary>
+	void AddParameterResource(GameUI::Root& root, const std::string& id, const GameUI::Rect& bounds,
+		int value, int points, const AttackResourceRule& rule)
+	{
+		const auto delta = static_cast<long long>(value) - rule.baseValue;
+		const auto steps = delta < 0 ? 1 + (-delta - 1) / rule.step : delta / rule.step;
+		AddResourceBadge(root, id, bounds, points, rule.basePoints, steps <= 2);
+	}
+}
+
+void CustomizeEditorUI::BuildResourceSummary(const AttackResourceCost& cost, int left, int top, int right)
+{
+	// 合計と上限を表示し、超過時は文字でも区別する。
+	using DirectX::SimpleMath::Color;
+	const bool over = cost.used > cost.limit;
+	const Color textColor = over ? Color(1, 0.48f, 0.43f, 1) : Color(1, 1, 1, 1);
+	root.AddNineSliceImage("resource/summary", {left, top, right, top + 60}, "resource_panel");
+	root.AddLabel("resource/title", {left + 12, top + 2, right, top + 32},
+		"総リソース", true, 17, false, true, Color(1, 1, 1, 1));
+	std::string usage = std::to_string(cost.used) + " / " + std::to_string(cost.limit) + " pt";
+	if (over)
+	{
+		usage += "  超過 +" + std::to_string(cost.used - cost.limit);
+	}
+	root.AddLabel("resource/usage", {left + 110, top + 2, right - 8, top + 32},
+		usage, true, 16, true, true, textColor);
+
+	// ゲージは上限で止め、消費ゼロの場合は下地だけを表示する。
+	const int trackLeft = left + 12;
+	const int trackRight = right - 12;
+	const int fillWidth = static_cast<int>((trackRight - trackLeft)
+		* std::clamp(static_cast<double>(cost.used) / cost.limit, 0.0, 1.0));
+	root.AddNineSliceImage("resource/track", {trackLeft, top + 36, trackRight, top + 51}, "resource_track");
+	if (fillWidth > 0)
+	{
+		root.AddNineSliceImage("resource/fill", {trackLeft, top + 36, trackLeft + fillWidth, top + 51}, "resource_fill");
+	}
+}
+
+void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category, const AttackResourceCost* cost)
 {
 	auto &data = edit.attackData;
+	// 共通投げは既存の入力範囲を使う。
+	const auto* rules = edit.throwTechFrames ? nullptr : GetAttackEditorResourceRules();
+	const auto* damage = rules ? &(category == CustomizeAttackCategory::Special ? rules->specialDamage : rules->normalDamage) : nullptr;
 	Section("基本設定");
 	root.AddTextInput("name", Row("name", "技名"), data.displayName,
 					  CustomizeAttackEditorController::AttackNameBufferSize - 1);
 	const int half = panelWidth / 2;
+	const int badgeWidth = cost ? 54 : 0;
+	// 幅が狭いときはダメージと属性を別の行にして入力幅を保つ。
+	const bool stackDamage = cost && panelWidth < 460;
+	const int damageRight = stackDamage ? panelWidth - 16 : half - 8;
 	root.AddLabel("damage/label", {20, rowY, 114, rowY + 32}, "ダメージ", true, 16);
-	root.AddIntegerInput("damage", {114, rowY, half - 8, rowY + 32}, data.damage, 0, std::numeric_limits<int>::max());
+	root.AddIntegerInput("damage", {114, rowY, damageRight - badgeWidth, rowY + 32}, data.damage,
+						 damage ? damage->min.value_or(0) : 0,
+						 damage ? damage->max.value_or(10000) : std::numeric_limits<int>::max());
+	if (cost && damage)
+	{
+		AddParameterResource(root, "resource/damage", {damageRight - 50, rowY + 3, damageRight, rowY + 29},
+			data.damage, cost->damage, *damage);
+	}
 	if (edit.throwTechFrames)
 	{
 		root.AddLabel("tech/label", {half + 8, rowY, half + 126, rowY + 32}, "投げ抜け受付", true, 16);
@@ -225,8 +292,14 @@ void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
 	}
 	else
 	{
-		root.AddLabel("height/label", {half + 8, rowY, half + 104, rowY + 32}, "攻撃属性", true, 16);
-		root.AddDropdown("height", {half + 104, rowY, panelWidth - 16, rowY + 32}, {"上段", "中段", "下段"}, heightIndex);
+		if (stackDamage)
+		{
+			rowY += 36;
+		}
+		const int labelLeft = stackDamage ? 20 : half + 8;
+		const int inputLeft = stackDamage ? 114 : half + 104;
+		root.AddLabel("height/label", {labelLeft, rowY, inputLeft, rowY + 32}, "攻撃属性", true, 16);
+		root.AddDropdown("height", {inputLeft, rowY, panelWidth - 16, rowY + 32}, {"上段", "中段", "下段"}, heightIndex);
 	}
 	rowY += 36;
 	Section("フレーム設定");
@@ -239,16 +312,28 @@ void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
 		int *values[] = {&data.frame.startup, &data.frame.active, &data.frame.recovery};
 
 		const int minimums[] = {2, 0, 0};
+		const AttackResourceRule* ranges[] = {rules ? &rules->startup : nullptr,
+			rules ? &rules->active : nullptr, rules ? &rules->recovery : nullptr};
+		const int costs[] = {cost ? cost->startup : 0, cost ? cost->active : 0, cost ? cost->recovery : 0};
 
 		for (int i = 0; i < 3; ++i)
 		{
 			root.AddLabel(std::string("frame/") + ids[i] + "/label", {columnX[i], rowY, columnX[i] + 48, rowY + 32},
 						  labels[i], true, 16);
-			root.AddIntegerInput(ids[i], {columnX[i] + 48, rowY, columnX[i] + columnWidth, rowY + 32}, *values[i],
-								 minimums[i], 100000);
+			const int inputY = rowY + (cost ? 25 : 0);
+			const int inputX = columnX[i] + (cost ? 0 : 48);
+			const int endX = columnX[i] + columnWidth;
+			root.AddIntegerInput(ids[i], {inputX, inputY, endX - badgeWidth, inputY + 32}, *values[i],
+								 ranges[i] ? ranges[i]->min.value_or(minimums[i]) : minimums[i],
+								 ranges[i] ? ranges[i]->max.value_or(100000) : 100000);
+			if (cost && ranges[i])
+			{
+				AddParameterResource(root, std::string("resource/") + ids[i],
+					{endX - 50, inputY + 3, endX, inputY + 29}, *values[i], costs[i], *ranges[i]);
+			}
 		}
 
-		rowY += 36;
+		rowY += cost ? 61 : 36;
 	}
 
 	if (edit.throwTechFrames)
@@ -258,20 +343,37 @@ void CustomizeEditorUI::BuildParameters(CustomizeAttackCategory category)
 
 	Section("硬直差");
 	{
+		// 保存時のスタンが負にならない範囲まで入力下限を引き上げる。
+		const int minimumAdvantage = -GetAttackerRemainingFramesOnFirstActiveHit(data.frame);
 		const int gap = 12;
 		const int columnWidth = std::max(1, (panelWidth - 24 - gap) / 2);
+		// 狭い場合は見出しを入力の上に置き、数値と消費の横幅を確保する。
+		const bool stackLabels = cost && panelWidth < 460;
+		const int inputY = rowY + (stackLabels ? 25 : 0);
 		root.AddLabel("hitAdvantage/label", {12, rowY, 104, rowY + 32}, "ヒット時", true, 16);
-		root.AddIntegerInput("hitAdvantage", {104, rowY, 12 + columnWidth, rowY + 32}, edit.hitFrameAdvantage, -100000,
-							 100000);
+		root.AddIntegerInput("hitAdvantage", {stackLabels ? 12 : 104, inputY, 12 + columnWidth - badgeWidth, inputY + 32}, edit.hitFrameAdvantage,
+							 rules ? std::max(minimumAdvantage, rules->hitAdvantage.min.value_or(-100000)) : -100000,
+							 rules ? rules->hitAdvantage.max.value_or(100000) : 100000);
 		const int secondX = 12 + columnWidth + gap;
 		root.AddLabel("guardAdvantage/label", {secondX, rowY, secondX + 92, rowY + 32}, "ガード時", true, 16);
-		root.AddIntegerInput("guardAdvantage", {secondX + 92, rowY, secondX + columnWidth, rowY + 32},
-							 edit.guardFrameAdvantage, -100000, 100000);
-		rowY += 36;
+		root.AddIntegerInput("guardAdvantage", {secondX + (stackLabels ? 0 : 92), inputY, secondX + columnWidth - badgeWidth, inputY + 32},
+							 edit.guardFrameAdvantage,
+							 rules ? std::max(minimumAdvantage, rules->guardAdvantage.min.value_or(-100000)) : -100000,
+							 rules ? rules->guardAdvantage.max.value_or(100000) : 100000);
+		if (cost && rules)
+		{
+			const int hitRight = 12 + columnWidth;
+			const int guardRight = secondX + columnWidth;
+			AddParameterResource(root, "resource/hit", {hitRight - 50, inputY + 3, hitRight, inputY + 29},
+				edit.hitFrameAdvantage, cost->hitAdvantage, rules->hitAdvantage);
+			AddParameterResource(root, "resource/guard", {guardRight - 50, inputY + 3, guardRight, inputY + 29},
+				edit.guardFrameAdvantage, cost->guardAdvantage, rules->guardAdvantage);
+		}
+		rowY = inputY + 36;
 	}
 }
 
-void CustomizeEditorUI::BuildBehavior(CustomizeAttackCategory category)
+void CustomizeEditorUI::BuildBehavior(CustomizeAttackCategory category, const AttackResourceCost* cost)
 {
 	auto &data = edit.attackData;
 	Section("攻撃の挙動");
@@ -298,15 +400,34 @@ void CustomizeEditorUI::BuildBehavior(CustomizeAttackCategory category)
 
 	if (category == CustomizeAttackCategory::Special)
 	{
-		root.AddDropdown("command", Row("command", "コマンド"),
+		auto bounds = Row("command", "コマンド");
+		if (const auto* rules = GetAttackEditorResourceRules(); cost && rules)
+		{
+			const int right = bounds.right;
+			bounds.right -= 96;
+			root.AddLabel("resource/command", {right - 92, bounds.top, right, bounds.bottom},
+				"上限 +" + std::to_string(cost->limit - rules->baseLimit), true, 15, true, true);
+		}
+		root.AddDropdown("command", bounds,
 						 {"なし", "波動", "竜巻", "昇竜", "ヨガ", "逆ヨガ", "一回転"},
 						 commandIndex);
 	}
 }
 
-void CustomizeEditorUI::BuildHitboxes()
+void CustomizeEditorUI::BuildHitboxes(const AttackResourceCost* cost)
 {
+	// 打撃技の判定入力には配点設定と同じ範囲を使う。
+	const auto* rules = edit.throwTechFrames ? nullptr : GetAttackEditorResourceRules();
+	const float offsetMin = rules ? static_cast<float>(rules->offsetMin) : -1.0e6f;
+	const float offsetMax = rules ? static_cast<float>(rules->offsetMax) : 1.0e6f;
+	const float sizeMin = rules ? static_cast<float>(rules->sizeMin) : 0.0f;
+	const float sizeMax = rules ? static_cast<float>(rules->sizeMax) : 100.0f;
 	Section("攻撃判定");
+	if (cost && rules)
+	{
+		AddResourceBadge(root, "resource/boxes", {panelWidth - 80, rowY - 32, panelWidth - 16, rowY - 6},
+			cost->hitboxes, rules->areaBasePoints, std::abs(cost->hitboxes - rules->areaBasePoints) <= 2);
+	}
 
 	for (size_t i = 0; i < edit.attackData.hitboxes.size(); ++i)
 	{
@@ -332,13 +453,13 @@ void CustomizeEditorUI::BuildHitboxes()
 			root.AddLabel(id + "/horizontal/" + std::to_string(axisRow),
 						  {labelEnd + 12, rowY, labelEnd + 50, rowY + 30}, "横", true, 16);
 			root.AddFloatInput(id + (position ? "/x" : "/w"), {labelEnd + 50, rowY, middle - 8, rowY + 30},
-							   position ? box.offset.x : box.size.x, position ? -1.0e6f : 0.0f,
-							   position ? 1.0e6f : 100.0f, .05f, 2, true, true);
+							   position ? box.offset.x : box.size.x, position ? offsetMin : sizeMin,
+							   position ? offsetMax : sizeMax, .05f, 2, true, true);
 			root.AddLabel(id + "/vertical/" + std::to_string(axisRow), {middle + 8, rowY, middle + 46, rowY + 30}, "縦",
 						  true, 16);
 			root.AddFloatInput(id + (position ? "/y" : "/h"), {middle + 46, rowY, panelWidth - 16, rowY + 30},
-							   position ? box.offset.y : box.size.y, position ? -1.0e6f : 0.0f,
-							   position ? 1.0e6f : 100.0f, .05f, 2, true, true);
+							   position ? box.offset.y : box.size.y, position ? offsetMin : sizeMin,
+							   position ? offsetMax : sizeMax, .05f, 2, true, true);
 			rowY += 34;
 		}
 	}
@@ -347,9 +468,14 @@ void CustomizeEditorUI::BuildHitboxes()
 	rowY += 34;
 }
 
-void CustomizeEditorUI::BuildCancel()
+void CustomizeEditorUI::BuildCancel(const AttackResourceCost* cost)
 {
 	Section("キャンセル設定");
+	if (cost)
+	{
+		AddResourceBadge(root, "resource/cancel", {panelWidth - 80, rowY - 32, panelWidth - 16, rowY - 6},
+			cost->cancel, 0, false);
+	}
 
 	const int half = panelWidth / 2;
 	root.AddCheckbox("cancel", {12, rowY, half, rowY + 32}, "キャンセルを有効にする", edit.attackData.canAttackCancel);
@@ -512,19 +638,29 @@ void CustomizeEditorUI::Update(CustomizeAttackEditorController &controller, Cust
 	}
 	else
 	{
+		// 同じ下書きから全表示の消費を計算し、合計だけをスクロール領域の外に置く。
+		std::optional<AttackResourceCost> resourceCost;
+		int parameterTop = headerHeight + 12;
+		if (const auto* rules = GetAttackEditorResourceRules(); !commonMotion && !edit.throwTechFrames && rules)
+		{
+			resourceCost = EvaluateAttackResource(*rules, data, edit.hitFrameAdvantage, edit.guardFrameAdvantage);
+			BuildResourceSummary(*resourceCost, split + 12, parameterTop, width - 12);
+			parameterTop += 66;
+		}
+		const auto* cost = resourceCost ? &*resourceCost : nullptr;
 		root.BeginScrollArea("parameters",
-							 {split + 8, headerHeight + 12, width - 8, std::max(headerHeight + 13, actionTop - 34)},
+							 {split + 8, parameterTop, width - 8, std::max(parameterTop + 1, actionTop - 34)},
 							 contentHeight, scroll);
-		BuildParameters(controller.GetSelectedCategory());
+		BuildParameters(controller.GetSelectedCategory(), cost);
 		if (edit.throwTechFrames)
 		{
-			BuildHitboxes();
+			BuildHitboxes(cost);
 		}
 		else
 		{
-			BuildBehavior(controller.GetSelectedCategory());
-			BuildHitboxes();
-			BuildCancel();
+			BuildBehavior(controller.GetSelectedCategory(), cost);
+			BuildHitboxes(cost);
+			BuildCancel(cost);
 		}
 		contentHeight = rowY + 16;
 

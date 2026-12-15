@@ -16,11 +16,11 @@
     "active": 3,
     "recovery": 7
   },
-  "canAttackCancel": false,
+  "canAttackCancel": true,
   "cancelSetting": {
     "startFrame": 8,
     "endFrame": 9,
-    "cancelTypes": ["Special", "Jump"]
+    "cancelTypes": ["Special"]
   },
   "hitboxes": [
     {

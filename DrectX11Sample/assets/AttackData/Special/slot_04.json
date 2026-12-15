@@ -18,8 +18,8 @@
   },
   "canAttackCancel": false,
   "cancelSetting": {
-    "startFrame": 0,
-    "endFrame": 0,
+    "startFrame": 19,
+    "endFrame": 38,
     "cancelTypes": []
   },
   "hitboxes": [

@@ -1,4 +1,5 @@
 ﻿#include "Controller/CustomizeAttackFlowController.h"
+#include "Customize/AttackResourceRules.h"
 
 #pragma execution_character_set("utf-8")
 #include "Input/InputSystem.h"
@@ -419,6 +420,35 @@ void CustomizeAttackFlowController::SaveDraftMotion()
 				: std::string("投げの移動キーとダメージ発生Fを保存できませんでした。");
 		});
 		return;
+	}
+
+	// 打撃技は両ファイルの保存を予約する前に入力範囲を確認する。
+	if (!editingCommonMotion && !attackEditor.GetEditState().throwTechFrames)
+	{
+		const auto* rules = GetAttackEditorResourceRules();
+		if (!rules)
+		{
+			statusMessage = "技のリソース設定を読み込めません。";
+			return;
+		}
+
+		const auto edit = attackEditor.GetEditState();
+		if (!IsAttackResourceInputValid(*rules, edit.attackData, edit.hitFrameAdvantage, edit.guardFrameAdvantage))
+		{
+			statusMessage = "設定範囲外の技パラメータがあります。";
+			return;
+		}
+
+		// コマンド加算後の上限を超えた技は、下書きを保持したまま保存を中止する。
+		const auto resourceCost = EvaluateAttackResource(
+			*rules, edit.attackData, edit.hitFrameAdvantage, edit.guardFrameAdvantage);
+		if (resourceCost.used > resourceCost.limit)
+		{
+			statusMessage = "総リソース超過：" + std::to_string(resourceCost.used)
+				+ " / " + std::to_string(resourceCost.limit) + " pt（"
+				+ std::to_string(resourceCost.used - resourceCost.limit) + " pt超過）";
+			return;
+		}
 	}
 
 	const std::string motionId = GetEditingMotionDataId();

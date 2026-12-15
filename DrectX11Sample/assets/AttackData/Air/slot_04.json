@@ -1,0 +1,38 @@
+﻿{
+  "attackDataId": "Air/slot_04",
+  "displayName": "ドロップキック",
+  "attackKind": "Normal",
+  "commandId": "None",
+  "usableState": "Air",
+  "attackHeight": "Mid",
+  "motionDataId": "Attack/Air/slot_04",
+  "hitSoundId": "",
+  "damage": 600,
+  "hitstunFrames": 31,
+  "guardstunFrames": 29,
+  "hitReactionType": "Normal",
+  "frame": {
+    "startup": 20,
+    "active": 7,
+    "recovery": 20
+  },
+  "canAttackCancel": false,
+  "cancelSetting": {
+    "startFrame": 0,
+    "endFrame": 0,
+    "cancelTypes": []
+  },
+  "hitboxes": [
+    {
+      "offset": {
+        "x": 3.000,
+        "y": 5.250
+      },
+      "size": {
+        "x": 5.900,
+        "y": 2.550
+      }
+    }
+  ],
+  "movementKeys": []
+}

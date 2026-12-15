@@ -169,14 +169,17 @@ class CustomizeEditorUI
 	void Integer(const char *id, const char *label, int &value, int minimum, int maximum);
 	/// <summary>基本情報、フレーム設定、硬直差の編集欄を登録する。</summary>
 	/// <param name="category">通常地上・通常空中・必殺技の区別。</param>
-	void BuildParameters(CustomizeAttackCategory category);
+	void BuildParameters(CustomizeAttackCategory category, const struct AttackResourceCost* cost);
 	/// <summary>技の種類、被弾時の挙動、必殺技コマンドを独立した欄へ登録する。</summary>
 	/// <param name="category">編集中の技分類。</param>
-	void BuildBehavior(CustomizeAttackCategory category);
+	void BuildBehavior(CustomizeAttackCategory category, const struct AttackResourceCost* cost);
 	/// <summary>各攻撃判定の位置とサイズ、追加削除操作を登録する。</summary>
-	void BuildHitboxes();
+	void BuildHitboxes(const struct AttackResourceCost* cost);
 	/// <summary>内部0始まりのキャンセル設定を表示上1始まりで登録する。</summary>
-	void BuildCancel();
+	void BuildCancel(const struct AttackResourceCost* cost);
+
+	/// <summary>設定スクロール領域の外に総リソースを表示する。</summary>
+	void BuildResourceSummary(const struct AttackResourceCost& cost, int left, int top, int right);
 
 	GameUI::Root root;					 // 入力捕捉と描画部品。Drawまで参照先を維持する。
 	bool timelineDragging = false;

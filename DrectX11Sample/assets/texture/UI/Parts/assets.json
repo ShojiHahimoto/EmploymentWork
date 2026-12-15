@@ -6,6 +6,10 @@
     "bottom"
   ],
   "assets": [
+    {"name":"resource_panel","file":"resource_panel.png","slice":[18,18,18,18]},
+    {"name":"resource_badge","file":"resource_badge.png","slice":[7,7,7,7]},
+    {"name":"resource_track","file":"resource_track.png","slice":[10,0,10,0]},
+    {"name":"resource_fill","file":"resource_fill.png","slice":[10,0,10,0]},
     { "name": "slot_focused", "file": "SlotSelect/focused.png", "slice": [28,28,28,28] },
     { "name": "slot_forward", "file": "SlotSelect/forward.png", "slice": [0,0,0,0] },
     { "name": "badge_a", "file": "SlotSelect/badge_a.png", "slice": [0,0,0,0] },

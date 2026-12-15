@@ -2,7 +2,7 @@
   "attackDataId": "Special/slot_02",
   "displayName": "ビッグバン",
   "attackKind": "Special",
-  "commandId": "Yoga",
+  "commandId": "FullRotate",
   "usableState": "Ground",
   "attackHeight": "High",
   "motionDataId": "Attack/Special/slot_02",

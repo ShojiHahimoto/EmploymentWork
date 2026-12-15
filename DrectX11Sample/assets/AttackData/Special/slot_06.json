@@ -1,0 +1,38 @@
+﻿{
+  "attackDataId": "Special/slot_06",
+  "displayName": "大車輪",
+  "attackKind": "Special",
+  "commandId": "ReverseYoga",
+  "usableState": "Air",
+  "attackHeight": "High",
+  "motionDataId": "Attack/Special/slot_06",
+  "hitSoundId": "",
+  "damage": 400,
+  "hitstunFrames": 32,
+  "guardstunFrames": 25,
+  "hitReactionType": "Normal",
+  "frame": {
+    "startup": 7,
+    "active": 15,
+    "recovery": 15
+  },
+  "canAttackCancel": false,
+  "cancelSetting": {
+    "startFrame": 0,
+    "endFrame": 0,
+    "cancelTypes": []
+  },
+  "hitboxes": [
+    {
+      "offset": {
+        "x": 0.200,
+        "y": 4.850
+      },
+      "size": {
+        "x": 7.950,
+        "y": 8.000
+      }
+    }
+  ],
+  "movementKeys": []
+}

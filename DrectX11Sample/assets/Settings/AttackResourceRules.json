@@ -1,0 +1,86 @@
+﻿{
+  "baseLimit": 1000,
+  "parameters": {
+    "normalDamage": {
+      "baseValue": 300,
+      "basePoints": 75,
+      "step": 100,
+      "below": -50,
+      "above": 50,
+      "min": 100,
+      "max": 10000
+    },
+    "specialDamage": {
+      "baseValue": 600,
+      "basePoints": 75,
+      "step": 100,
+      "below": -50,
+      "above": 50,
+      "min": 100,
+      "max": 10000
+    },
+    "startup": {
+      "baseValue": 5,
+      "basePoints": 150,
+      "step": 1,
+      "below": 20,
+      "above": -20,
+      "min": 2,
+      "max": 100000
+    },
+    "active": {
+      "baseValue": 3,
+      "basePoints": 60,
+      "step": 1,
+      "below": -15,
+      "above": 5,
+      "min": 1,
+      "max": 30
+    },
+    "recovery": {
+      "baseValue": 15,
+      "basePoints": 150,
+      "step": 1,
+      "below": 10,
+      "above": -10,
+      "min": 7,
+      "max": 100000
+    },
+    "hitAdvantage": {
+      "baseValue": 3,
+      "basePoints": 75,
+      "step": 1,
+      "below": -5,
+      "above": 20,
+      "min": -100000,
+      "max": 100000
+    },
+    "guardAdvantage": {
+      "baseValue": -4,
+      "basePoints": 60,
+      "step": 1,
+      "below": -15,
+      "above": 10,
+      "min": -100000,
+      "max": 100000,
+      "aboveZero": 25
+    }
+  },
+  "commands": {
+    "Hadouken": 100,
+    "Tatsumaki": 150,
+    "Shoryuu": 250,
+    "Yoga": 300,
+    "ReverseYoga": 350,
+    "FullRotate": 500
+  },
+  "hitboxes": {
+    "baseArea": 9,
+    "basePoints": 30,
+    "offsetMin": -1000000,
+    "offsetMax": 1000000,
+    "sizeMin": 0,
+    "sizeMax": 100
+  },
+  "cancelPoints": 250
+}

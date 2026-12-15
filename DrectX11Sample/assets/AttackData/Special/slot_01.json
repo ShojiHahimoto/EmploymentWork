@@ -20,7 +20,7 @@
   "cancelSetting": {
     "startFrame": 19,
     "endFrame": 38,
-    "cancelTypes": ["Special", "Jump"]
+    "cancelTypes": ["Special"]
   },
   "hitboxes": [
     {
