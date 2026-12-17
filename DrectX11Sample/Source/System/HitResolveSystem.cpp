@@ -236,6 +236,33 @@ namespace
 	}
 }
 
+void HitResolveSystem::UpdateCombos(World& world, bool endCombos)
+{
+	for (int side = 0; side < World::BattlePlayerCount; ++side)
+	{
+		// 既に終了した表示だけ残り時間を進める。
+		const auto id = world.GetBattlePlayerId(side);
+		auto* health = world.GetComponent<HealthComponent>(id);
+		const auto* state = world.GetComponent<StateComponent>(id);
+		if (!health || !state)
+		{
+			continue;
+		}
+
+		if (health->comboHits < 2 && health->comboDisplayFrames > 0)
+		{
+			--health->comboDisplayFrames;
+		}
+
+		// 硬直が解けたフレームから、新しい打撃は別のコンボに数える。
+		const auto action = state->currentActionState;
+		if (endCombos || (action != PlayerActionState::Hitstun && action != PlayerActionState::AirHitstun))
+		{
+			health->comboHits = 0;
+		}
+	}
+}
+
 void HitResolveSystem::Update(World& world)
 {
 	// 同一フレームの打撃と投げをまとめて参照できるよう、接触結果を取得する。
@@ -301,6 +328,17 @@ void HitResolveSystem::Update(World& world)
 		{
 			SoundManager::GetInstance().PlaySE(
 				result.hitSoundId.empty() ? GetDefaultHitSoundId(result.attackKind) : result.hitSoundId);
+			// 被弾状態を書き換える前に打撃を数え、2ヒット目から表示を差し替える。
+			if (auto* health = world.GetComponent<HealthComponent>(result.defenderId))
+			{
+				++health->comboHits;
+				if (health->comboHits >= 2)
+				{
+					constexpr int holdFrames = 30;
+					health->displayComboHits = health->comboHits;
+					health->comboDisplayFrames = holdFrames + ComboFadeFrames;
+				}
+			}
 			ApplyHitstun(world, result.defenderId, result.hitstunFrames);
 		}
 
@@ -355,14 +393,26 @@ void HitResolveSystem::MarkAttackAsHit(World& world, GameObjectId attackerId)
 
 void HitResolveSystem::ApplyDamage(World& world, GameObjectId defenderId, int damage)
 {
-	// ダメージが正で対戦結果が未確定のときだけHPに反映する。
-	if (damage <= 0 || world.HasBattleResult())
+	// 決着後はHPとダメージの蓄積を維持する。
+	if (world.HasBattleResult())
 	{
 		return;
 	}
 
 	HealthComponent* health = world.GetComponent<HealthComponent>(defenderId);
 	if (!health)
+	{
+		return;
+	}
+
+	// 前の硬直が解けていたら、今回の減算前のHPから新しい蓄積を始める。
+	if (!ShouldHoldDamage(world, defenderId))
+	{
+		health->damageGroupStartHp = health->currentHp;
+	}
+
+	// 削りが0のガードでは蓄積の基準だけ更新し、HPは維持する。
+	if (damage <= 0)
 	{
 		return;
 	}
@@ -418,6 +468,7 @@ void HitResolveSystem::RestoreTrainingHealth(World& world)
 		if (health && !ShouldHoldDamage(world, id))
 		{
 			health->currentHp = health->maxHp;
+			health->damageGroupStartHp = health->currentHp;
 		}
 	}
 }

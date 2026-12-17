@@ -502,6 +502,41 @@ namespace
 	}
 }
 
+namespace
+{
+	/// <summary>被弾側のHPバー下にコンボ数を描画する。</summary>
+	/// <param name="texture">0から9まで横に並ぶ数字テクスチャ。</param>
+	/// <param name="health">表示するコンボ数と残り時間。</param>
+	/// <param name="right">右側のHPバーに揃える場合はtrue。</param>
+	/// <param name="width">画面幅。</param>
+	/// <param name="scale">基準解像度に対する倍率。</param>
+	void DrawComboCount(ID3D11ShaderResourceView* texture, const HealthComponent& health,
+		bool right, float width, float scale)
+	{
+		// 2ヒット以上の数字が残っている場合だけ描く。
+		if (!texture || health.displayComboHits < 2 || health.comboDisplayFrames <= 0)
+		{
+			return;
+		}
+
+		// HPバーの外側に揃え、右側も数字列は左から右に描く。
+		const auto digits = std::to_string(health.displayComboHits);
+		const float digitWidth = 56.0f * scale;
+		const float inset = 86.0f * scale;
+		float x = right ? width - inset - digitWidth * static_cast<float>(digits.size()) : inset;
+
+		// 表示時間の末尾だけ透明度を下げる。
+		const float alpha = std::min(1.0f, static_cast<float>(health.comboDisplayFrames) /
+			HitResolveSystem::ComboFadeFrames);
+		for (const char digit : digits)
+		{
+			DrawNumberDigit(texture, 192, 216, digit - '0', x, 112.0f * scale,
+				digitWidth, 63.0f * scale, Color(1, 1, 1, alpha));
+			x += digitWidth;
+		}
+	}
+}
+
 void BattleHUDSystem::Update(World& world, int screenWidth, int screenHeight, bool holdDamage)
 {
 	(void)screenHeight;
@@ -520,7 +555,7 @@ void BattleHUDSystem::Update(World& world, int screenWidth, int screenHeight, bo
 
 void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWidth, int screenHeight,
 	ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints,
-	bool isBattle, const BattleSetup::BattleSetupData& setup)
+	bool isBattle, bool showCombos, const BattleSetup::BattleSetupData& setup)
 {
 	// 基準解像度から倍率を求め、タイマー用の中央幅を空けて左右のHPバーを配置する。
 	const float width = static_cast<float>(screenWidth);
@@ -582,6 +617,18 @@ void BattleHUDSystem::Draw(Renderer& renderer, const World& world, int screenWid
 				DrawNumberDigit(textures[8], 128, 144, digit - '0', x, 33.0f * scale,
 					digitWidth, 69.0f * scale, Color(1, 1, 1, 1));
 				x += digitWidth;
+			}
+		}
+	}
+
+	// HPバー直下に数字を置き、さらに下にあるトレーニングの入力履歴と分ける。
+	if (showCombos)
+	{
+		for (int side = 0; side < World::BattlePlayerCount; ++side)
+		{
+			if (const auto* health = world.GetComponent<HealthComponent>(world.GetBattlePlayerId(side)))
+			{
+				DrawComboCount(textures.back(), *health, side == 1, width, scale);
 			}
 		}
 	}
@@ -708,7 +755,7 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 		return;
 	}
 
-	// 初回は両方を現在HPに合わせ、以後は保持条件の間だけ被ダメージ前の長さを残す。
+	// 実HPを反映し、保持中の黄色は対戦側が記録した蓄積開始時のHPまで描く。
 	const float currentRatio = CalculateHealthRatio(*health);
 	if (!gauge.initialized)
 	{
@@ -719,11 +766,11 @@ void BattleHUDSystem::UpdateHealthGauge(World& world, GameObject& object, Health
 	else
 	{
 		gauge.healthRatio = currentRatio;
-		// 投げの拘束から空中被弾やダウンへ移っても黄色を保持する。
 		if (holdDamage && HitResolveSystem::ShouldHoldDamage(world, targetPlayerId))
 		{
-			// 保持中は黄色ゲージに減る前の長さを残す。
-			gauge.damageRatio = std::max(gauge.damageRatio, gauge.healthRatio);
+			const float startRatio = static_cast<float>(health->damageGroupStartHp) /
+				static_cast<float>(std::max(1, health->maxHp));
+			gauge.damageRatio = std::clamp(startRatio, currentRatio, 1.0f);
 		}
 		else
 		{

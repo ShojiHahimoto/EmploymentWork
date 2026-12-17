@@ -1,6 +1,7 @@
 ﻿#include "System/ThrowSystem.h"
 
 #include "Component/StateComponent.h"
+#include "Component/HealthComponent.h"
 #include "Component/HitBoxComponent.h"
 #include "Component/VelocityComponent.h"
 #include "Component/InputHistoryComponent.h"
@@ -333,6 +334,12 @@ namespace
 		{
 			ReleasePair(world);
 			return;
+		}
+
+		// 成立時のHPを控え、後から入る投げのダメージをこの値から表示する。
+		if (auto* health = world.GetComponent<HealthComponent>(pair.defenderId))
+		{
+			health->damageGroupStartHp = health->currentHp;
 		}
 
 		// 成立モーションの移動キーは、この時点の両者の座標を基準にする。

@@ -94,6 +94,7 @@ namespace
 		HealthComponent health;
 		health.maxHp = characterData.parameter.maxHp > 0 ? characterData.parameter.maxHp : 1;
 		health.currentHp = health.maxHp;
+		health.damageGroupStartHp = health.currentHp;
 		world.AddComponent<HealthComponent>(objectId, health);
 
 		// 割り当て技と押し合い・被弾判定を、対戦中に参照するコンポーネントへ移す。

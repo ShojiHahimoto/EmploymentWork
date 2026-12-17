@@ -18,6 +18,13 @@ public:
 	/// <summary>HitCollisionSystem が収集したヒット結果を、State や HitBox の結果へ確定する。</summary>
 	/// <param name="world">ヒット結果と Component を保持する World。</param>
 	static void Update(World& world);
+	// 終了後の表示をフェードさせるフレーム数。
+	static constexpr int ComboFadeFrames = 10;
+
+	/// <summary>被弾硬直が解けたコンボを終了し、終了済みの表示時間を進める。</summary>
+	/// <param name="world">対戦中の選手を保持するWorld。</param>
+	/// <param name="endCombos">ラウンド終了によりすべてのコンボを閉じる場合はtrue。</param>
+	static void UpdateCombos(World& world, bool endCombos = false);
 	/// <summary>
 	/// 防御側 HP を攻撃力分だけ減算し、0 未満にならないように丸める。
 	/// </summary>

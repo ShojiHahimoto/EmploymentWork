@@ -621,7 +621,7 @@ bool StateUpdateSystem::TrySelectBufferedAttack(
 
 bool StateUpdateSystem::IsBufferedAttackUsableInCurrentState(AttackUsableState usableState, const StateComponent& state)
 {
-	//候補の攻撃属性と現状の攻撃属性が一致していればtrueを返す
+	//地上技なら地上、空中技なら空中にいる場合trueを返す
 	switch (usableState)
 	{
 	case AttackUsableState::Ground:

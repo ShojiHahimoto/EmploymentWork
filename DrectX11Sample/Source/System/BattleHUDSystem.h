@@ -41,7 +41,8 @@ public:
 		"assets/texture/UI/Parts/SlotSelect/badge_x.png",
 		"assets/texture/UI/Parts/SlotSelect/badge_y.png",
 		"assets/texture/UI/Parts/Battle/PlayerPlate_P2.png",
-		"assets/texture/UI/Parts/Battle/Round_Won.png"
+		"assets/texture/UI/Parts/Battle/Round_Won.png",
+		"assets/texture/UI/Parts/Battle/Combo_Digits.png"
 	};
 	using Textures = std::array<ID3D11ShaderResourceView*, TexturePaths.size()>;
 	/// <summary>HPバーとプレイヤー表示を描き、モード別にタイマー・取得ラウンドか入力履歴を表示する。</summary>
@@ -53,10 +54,11 @@ public:
 	/// <param name="textures">TexturePathsと同じ順序のHUD素材。</param>
 	/// <param name="roundPoints">1P、2Pの順の取得ラウンド数。</param>
 	/// <param name="isBattle">通常対戦ならtrue、トレーニングならfalse。</param>
+	/// <param name="showCombos">コンボ表示を合成する場合はtrue。</param>
 	/// <param name="setup">入力履歴を表示する人間側の判定に使う対戦設定。</param>
 	static void Draw(Renderer& renderer, const World& world, int screenWidth, int screenHeight,
 		ID3D11ShaderResourceView* numberTexture, const Textures& textures, const std::array<int, 2>& roundPoints,
-		bool isBattle, const BattleSetup::BattleSetupData& setup);
+		bool isBattle, bool showCombos, const BattleSetup::BattleSetupData& setup);
 	/// <summary>人間側のリザルト選択肢とフォーカス、決定済み表示を描画する。</summary>
 	/// <param name="renderer">専用UIの合成先。</param>
 	/// <param name="width">描画幅。</param>

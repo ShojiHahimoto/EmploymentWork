@@ -128,14 +128,15 @@ inline int GetAttackTotalFrames(const AttackFrameData& frame)
 }
 
 /// <summary>
-/// 攻撃判定の発生 1F 目でヒットした時、攻撃側に残っている操作不能フレーム数を取得する。
+/// 攻撃判定の発生 1F 目から攻撃側が操作可能になるまでのフレーム差を取得する。
 /// </summary>
 /// <param name="frame">確認する技フレーム情報。</param>
-/// <returns>ヒットフレームの次フレーム以降、攻撃側が操作可能になるまでの残りフレーム数。</returns>
+/// <returns>命中フレームを0とした場合の、攻撃側が最初に操作可能になるフレーム。</returns>
 inline int GetAttackerRemainingFramesOnFirstActiveHit(const AttackFrameData& frame)
 {
+	// 技の総フレームに達した更新で行動できるため、初段の命中時点との差を返す。
 	const int firstActiveFrame = GetAttackActiveStartFrame(frame);
-	return std::max(0, GetAttackTotalFrames(frame) - firstActiveFrame - 1);
+	return GetAttackTotalFrames(frame) - firstActiveFrame;
 }
 
 /// <summary>

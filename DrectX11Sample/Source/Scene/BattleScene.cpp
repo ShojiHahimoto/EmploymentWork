@@ -586,6 +586,12 @@ void BattleScene::RunRoundEnding()
 		postStopMotionStarted = true;
 	}
 
+	// KO停止中は最後のヒット数を残し、停止解除後に表示時間を進める。
+	if (postStopMotionStarted)
+	{
+		HitResolveSystem::UpdateCombos(world, true);
+	}
+
 	if (postStopMotionStarted && victoryStartFrame < 0)
 	{
 		// 入力と新規ヒットを止めたまま、決着時の行動を進める。
@@ -856,6 +862,14 @@ void BattleScene::RunActiveRound()
 
 		// プレイヤーの状態を元に、今フレーム攻撃を受けるかを記録する
 		PlayerInvincibilitySystem::Update(world);
+		// 着地や硬直明けを反映した状態で、次の打撃を数える前にコンボを区切る。
+		HitResolveSystem::UpdateCombos(world);
+		// 硬直明けと同じフレームの打撃は、前のダメージを回復してから受ける。
+		if (!isBattle)
+		{
+			HitResolveSystem::RestoreTrainingHealth(world);
+		}
+
 		// 当たり判定を検証し、ヒット結果を作成する
 		HitCollisionSystem::Update(world);
 		// ヒット結果を元に、ダメージやスタン値に反映する
@@ -872,6 +886,12 @@ void BattleScene::RunActiveRound()
 		BattleCameraSystem::Update(world);
 		// Transformコンポーネントの値を元に、画面に反映する
 		TransformSystem::UpdateWorldTransforms(world.GetGameObjects());
+	}
+
+	else
+	{
+		// 停止中は被弾状態を保ったまま、終了済みの表示時間だけ進める。
+		HitResolveSystem::UpdateCombos(world);
 	}
 
 	if (isBattle)
@@ -1088,7 +1108,8 @@ void BattleScene::DrawBattleHUD(Renderer& renderer)
 		textures[index] = FindSceneTexture(BattleHUDSystem::TexturePaths[index]);
 	}
 
-	BattleHUDSystem::Draw(renderer, world, width, height, hudNumberTexture, textures, visibleRoundPoints, isBattle, setupData);
+	BattleHUDSystem::Draw(renderer, world, width, height, hudNumberTexture, textures, visibleRoundPoints,
+		isBattle, !resultMenu.active, setupData);
 }
 
 void BattleScene::OnResize(int newWidth, int newHeight)

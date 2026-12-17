@@ -8,7 +8,7 @@
   "motionDataId": "Attack/Ground/slot_00",
   "hitSoundId": "",
   "damage": 200,
-  "hitstunFrames": 13,
+  "hitstunFrames": 14,
   "guardstunFrames": 8,
   "hitReactionType": "Normal",
   "frame": {
