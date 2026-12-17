@@ -1,6 +1,7 @@
 ﻿#include "System/ThrowSystem.h"
 
 #include "Component/StateComponent.h"
+#include "Manager/SoundManager.h"
 #include "Component/HealthComponent.h"
 #include "Component/HitBoxComponent.h"
 #include "Component/VelocityComponent.h"
@@ -145,6 +146,10 @@ namespace
 		}
 
 		HitResolveSystem::ApplyDamage(world, pair.defenderId, data.damage);
+		if (data.damage > 0 && !world.HasBattleResult())
+		{
+			SoundManager::GetInstance().PlaySE(SoundIds::HitHard);
+		}
 	}
 
 	/// <summary>投げの移動が終わった側を拘束から解放する。</summary>
@@ -359,6 +364,7 @@ namespace
 		// 両役の抜け演出のうち長い方に合わせて、共通の拘束時間を決める。
 		auto& pair = world.throwPair;
 		pair.phase = ThrowPhase::TechRecovery;
+		SoundManager::GetInstance().PlaySE(SoundIds::ThrowTech);
 		pair.frame = 0;
 		pair.duration = 1;
 		for (const auto id : {pair.attackerId, pair.defenderId})
@@ -402,6 +408,7 @@ void ThrowSystem::QueueContact(World& world, const HitCollisionResult& contact, 
 	}
 
 	pair.phase = ThrowPhase::Pending;
+	SoundManager::GetInstance().PlaySE(SoundIds::ThrowGrab);
 	// 掴みから成立まで、二体を同じ基準で鏡映する。
 	pair.mirrorPose = attacker->facingDirection == FacingDirection::Left;
 	pair.attackerId = contact.attackerId;

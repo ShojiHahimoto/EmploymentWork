@@ -24,6 +24,8 @@ namespace SoundIds
 	inline constexpr const char* ResultBgm01 = "BGM/BGM_Result_01_maou";
 	inline constexpr const char* HitNormal = "SE/Battle/SE_Hit_Normal_maou";
 	inline constexpr const char* HitHard = "SE/Battle/SE_Hit_Hard_maou";
+	inline constexpr const char* ThrowGrab = "SE/Battle/SE_Grap_maou";
+	inline constexpr const char* ThrowTech = "SE/Battle/SE_TechEscape_maou";
 }
 
 class SoundManager

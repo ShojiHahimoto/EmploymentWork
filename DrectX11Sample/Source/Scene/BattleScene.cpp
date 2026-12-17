@@ -149,6 +149,12 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			SoundManager::PrepareSound(SoundIds::HitNormal));
 		auto hardHit = std::make_shared<SoundManager::PreparedSound>(
 			SoundManager::PrepareSound(SoundIds::HitHard));
+		constexpr std::array extraSounds{SoundIds::ThrowGrab, SoundIds::ThrowTech};
+		auto preparedSounds = std::make_shared<std::array<SoundManager::PreparedSound, extraSounds.size()>>();
+		for (size_t index = 0; index < extraSounds.size(); ++index)
+		{
+			(*preparedSounds)[index] = SoundManager::PrepareSound(extraSounds[index]);
+		}
 
 		PreparedSceneLoad result;
 		auto throwData = std::make_shared<ThrowData>();
@@ -175,7 +181,8 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			}
 		}
 
-		result.apply = [normalHit, hardHit, resultMusic, throwData, loadedThrow, slots = std::move(slots)](Scene &scene)
+		result.apply = [normalHit, hardHit, resultMusic, extraSounds, preparedSounds, throwData, loadedThrow,
+			slots = std::move(slots)](Scene &scene)
 		{
 			if (loadedThrow)
 			{
@@ -187,6 +194,10 @@ void BattleScene::DescribeLoad(SceneLoadRequest &request) const
 			sound.RegisterSound(SoundIds::ResultBgm01, std::move(*resultMusic), true, true);
 			sound.RegisterSound(SoundIds::HitNormal, std::move(*normalHit), false, false);
 			sound.RegisterSound(SoundIds::HitHard, std::move(*hardHit), false, false);
+			for (size_t index = 0; index < extraSounds.size(); ++index)
+			{
+				sound.RegisterSound(extraSounds[index], std::move((*preparedSounds)[index]), false, false);
+			}
 		};
 
 		return result;
